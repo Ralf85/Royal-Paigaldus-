@@ -79,6 +79,7 @@
   #aeg.peatatud { opacity: .45; }
   #aeg.vaike { color: var(--kuld); text-shadow: 0 0 5vh rgba(251,191,36,.35); }
   #aeg.labi { color: var(--punane); animation: vilgu 1s infinite; font-size: 8vh; }
+  #aeg.paus { color: var(--kuld); text-shadow: 0 0 5vh rgba(251,191,36,.35); }
   #riba-wrap { width: 100%; }
   #riba { height: .8vh; border-radius: 1vh; background: rgba(255,255,255,.07); overflow: hidden; margin-top: 1vh; }
   #riba div { height: 100%; width: 0; background: linear-gradient(90deg, #16a34a, var(--lime)); transition: width .5s linear; }
@@ -146,7 +147,16 @@
     #pinge-list { flex: none; }
     #puhkab { max-width: none; white-space: normal; }
   }
+  /* Pasun */
+  #heliKate { position: fixed; top: 2.4vh; left: 50%; transform: translateX(-50%); z-index: 20; background: #b91c1c; color: #fff; border: none; border-radius: 1.4vh;
+    padding: 1.6vh 2.4vw; font-size: 2.6vh; font-weight: 900; letter-spacing: .08em; cursor: pointer; font-family: inherit; box-shadow: 0 1vh 4vh rgba(0,0,0,.5); animation: tukse 1.6s infinite; }
+  @keyframes tukse { 50% { box-shadow: 0 0 0 1.2vh rgba(239,68,68,.25), 0 1vh 4vh rgba(0,0,0,.5); } }
+  #heliNupp { position: fixed; left: 1vw; bottom: 1vh; background: rgba(255,255,255,.06); color: var(--hall); border: 1px solid rgba(255,255,255,.08);
+    border-radius: .8vh; padding: .6vh .8vw; font-size: 1.5vh; cursor: pointer; font-family: inherit; z-index: 5; opacity: .35; transition: opacity .3s; }
+  #heliNupp:hover { opacity: 1; }
+  #heliNupp.vaikne { opacity: 1; color: #fca5a5; border-color: rgba(239,68,68,.4); }
 </style>
+<script src="/pasun.js"></script>
 </head>
 <body>
 <div id="ekraan">
@@ -184,6 +194,8 @@
 </div>
 <div id="teade"></div>
 <button id="taisekraan" onclick="taisekraan()">⛶ Täisekraan</button>
+<button id="heliKate" style="display:none" onclick="lylitaHeliSisse()">🔊 VAJUTA SIIA — PASUN SISSE</button>
+<button id="heliNupp" onclick="lylitaVaigistus()"></button>
 
 <script>
 var VOTI = new URLSearchParams(location.search).get('voti') || '';
@@ -333,8 +345,23 @@ function renderPoodium(read) {
 }
 
 var piiksutud = {};
+// Pasun käivitub käimasoleva vooru lõpuaja järgi — ka siis, kui server jõudis automaatrežiimis
+// järgmise vooru juba käima panna enne, kui see ekraan "AEG LÄBI" jõudis näidata.
+var ootelLopp = null;
+function kontrolliLoppu() {
+  var t = D.turniir, nyyd = Date.now() + ajaNihe;
+  if (t.voor_algus && t.aktiivne_voor && t.staatus !== 'lopetatud') {
+    var algus = new Date(t.voor_algus).getTime(), lopp = algus + t.mangu_aeg * 60 * 1000;
+    if (nyyd >= algus && nyyd < lopp) ootelLopp = { voti: t.voor_algus + '|' + t.aktiivne_voor, lopp: lopp };
+  }
+  if (ootelLopp && nyyd >= ootelLopp.lopp) {
+    if (!piiksutud[ootelLopp.voti]) { piiksutud[ootelLopp.voti] = true; if (nyyd - ootelLopp.lopp < 10000) pasun.mangi(); if (t.auto_voor) setTimeout(laadi, 1200); }
+    ootelLopp = null;
+  }
+}
 function kell() {
   if (!D) return;
+  kontrolliLoppu();
   var t = D.turniir, nr = praeguneVoor();
   var aeg = document.getElementById('aeg'), riba = document.querySelector('#riba div');
   var kaib = t.voor_algus && t.aktiivne_voor === nr && t.staatus !== 'lopetatud';
@@ -347,12 +374,22 @@ function kell() {
     riba.style.width = '0';
     return;
   }
-  var jaanud = Math.round((kogu * 1000 - (Date.now() + ajaNihe - new Date(t.voor_algus).getTime())) / 1000);
+  var kulunud = Date.now() + ajaNihe - new Date(t.voor_algus).getTime();
+  if (kulunud < 0) {
+    // Vahetuspaus — järgmine voor algab ise
+    var p = Math.ceil(-kulunud / 1000);
+    silt.innerHTML = 'VÄLJAKUTE VAHETUS<b>VOOR ' + nr + ' ALGAB</b>';
+    aeg.className = 'num paus'; aeg.textContent = Math.floor(p / 60) + ':' + String(p % 60).padStart(2, '0');
+    riba.style.width = '0';
+    var av = t.voor_algus + '|algus';
+    if (p <= 1 && !piiksutud[av]) { piiksutud[av] = true; setTimeout(function() { if (!pasun.vaigistatud()) pasun.proovi(); }, 900); }
+    return;
+  }
+  var jaanud = Math.round((kogu * 1000 - kulunud) / 1000);
   silt.innerHTML = 'MÄNG KÄIB<b>VOOR ' + nr + '</b>';
   if (jaanud <= 0) {
     aeg.className = 'num labi'; aeg.textContent = 'AEG LÄBI'; riba.style.width = '100%';
-    var v = t.voor_algus + '|' + nr;
-    if (!piiksutud[v]) { piiksutud[v] = true; piiks(); }
+    if (t.auto_voor && D.voorud[nr + 1]) silt.innerHTML = 'AEG LÄBI<b>VOOR ' + (nr + 1) + ' ALGAB…</b>';
     return;
   }
   aeg.className = 'num' + (jaanud <= 60 ? ' vaike' : '');
@@ -360,20 +397,23 @@ function kell() {
   riba.style.width = Math.min(100, (1 - jaanud / kogu) * 100) + '%';
 }
 
-// Aja lõpu signaal (töötab, kui lehel on vähemalt korra klikitud — brauser nõuab seda)
-var audio = null;
-document.addEventListener('click', function() { try { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {} });
-function piiks() {
-  if (!audio) return;
-  try {
-    [0, .35, .7].forEach(function(nihe) {
-      var o = audio.createOscillator(), g = audio.createGain();
-      o.frequency.value = 880; o.connect(g); g.connect(audio.destination);
-      g.gain.setValueAtTime(.25, audio.currentTime + nihe); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + nihe + .3);
-      o.start(audio.currentTime + nihe); o.stop(audio.currentTime + nihe + .3);
-    });
-  } catch (e) {}
+// ── PASUN ─────────────────────────────────────────────────────────────
+// Brauser lubab heli alles pärast klikki — seni on üleval punane nupp "PASUN SISSE".
+function uuendaHeliNupud() {
+  var vaikne = pasun.vaigistatud();
+  document.getElementById('heliKate').style.display = (!vaikne && !pasun.lubatud()) ? '' : 'none';
+  var n = document.getElementById('heliNupp');
+  n.textContent = vaikne ? '🔇 Pasun väljas' : '🔊 Pasun sees';
+  n.className = vaikne ? 'vaikne' : '';
 }
+function lylitaHeliSisse() { pasun.ava(); pasun.seaVaigistus(false); setTimeout(function() { pasun.proovi(); uuendaHeliNupud(); }, 80); }
+function lylitaVaigistus() {
+  var vaikne = !pasun.vaigistatud();
+  pasun.seaVaigistus(vaikne);
+  if (!vaikne) { pasun.ava(); setTimeout(pasun.proovi, 80); }
+  uuendaHeliNupud();
+}
+setInterval(uuendaHeliNupud, 1000);
 function taisekraan() {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(function() {});

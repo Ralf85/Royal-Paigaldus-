@@ -106,11 +106,17 @@
   .kell .aeg.labi { color: var(--punane); }
   .kell .aeg.vaike { color: var(--kuld); }
   .kell .aeg.ootab { color: var(--text3); }
-  .kell-nupud { display: flex; gap: 8px; flex-wrap: wrap; }
+  .kell .aeg.paus { color: var(--kuld); }
+  .kell .paus-silt { font-size: 12px; font-weight: 800; color: var(--kuld); letter-spacing: .5px; text-transform: uppercase; display: block; }
+  .auto-rida { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 18px; border-bottom: 0.5px solid var(--border); font-size: 12px; color: var(--text3); }
+  .valik { display: inline-flex; background: var(--bg3); border-radius: 8px; padding: 2px; gap: 2px; }
+  .valik button { background: none; border: none; color: var(--text2); font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-family: inherit; }
+  .valik button.on { background: var(--groen); color: #06240f; }
+  .kell-nupud { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .play { background: var(--groen); color: #06240f; border: none; border-radius: 12px; padding: 14px 26px; font-size: 17px; font-weight: 900; letter-spacing: .5px; cursor: pointer; font-family: inherit; box-shadow: 0 0 0 4px rgba(74,222,128,.15); }
   .play:active { transform: scale(.97); }
   .play:disabled { opacity: .6; }
-  @media (max-width: 420px) { .kell .play { width: 100%; } .kell .aeg { font-size: 40px; } }
+  @media (max-width: 420px) { .kell .kell-nupud { width: 100%; } .kell .play { flex: 1; } .kell .aeg { font-size: 40px; } }
   .valjakud-grid { display: grid; grid-template-columns: 1fr; gap: 12px; padding: 14px 18px; }
   .valjak { background: var(--bg3); border-radius: 12px; padding: 12px; }
   .valjak-nr { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .6px; font-weight: 800; margin-bottom: 10px; }
@@ -184,6 +190,7 @@
   }
 </style>
   <script src="/dialoog.js"></script>
+  <script src="/pasun.js"></script>
 </head>
 <body>
   <div class="topbar">
@@ -248,6 +255,26 @@
             <button class="nupp hall" type="button" onclick="lisaVabaNimi()">Lisa</button>
           </div>
           <div class="valitud-loend chipid" id="vabadNimed"></div>
+        </div>
+      </div>
+      <div class="samm">
+        <div class="samm-nr">4</div>
+        <div class="samm-sisu">
+          <div class="samm-pealkiri">Järgmine voor algab</div>
+          <div class="valik" id="uusAuto">
+            <button type="button" class="on" onclick="valiUusAuto(false)">Käsitsi (▶ nupuga)</button>
+            <button type="button" onclick="valiUusAuto(true)">Automaatselt</button>
+          </div>
+          <div id="uusPausRida" style="display:none;margin-top:10px">
+            <div class="vihje" style="margin:0 0 6px">Vahetuspaus pärast pasunat (mängijad vahetavad väljakuid):</div>
+            <div class="valik" id="uusPaus">
+              <button type="button" class="on" onclick="valiUusPaus(0)">Kohe</button>
+              <button type="button" onclick="valiUusPaus(30)">30 s</button>
+              <button type="button" onclick="valiUusPaus(60)">1 min</button>
+              <button type="button" onclick="valiUusPaus(120)">2 min</button>
+            </div>
+          </div>
+          <div class="vihje" id="uusAutoVihje">Iga vooru kell pannakse käima ▶ ALUSTA VOORU nupuga.</div>
         </div>
       </div>
       <div class="samm" style="display:block">
@@ -319,6 +346,7 @@
 <script>
 // ── REŽIIM ────────────────────────────────────────────────────────────────
 var ADMIN = location.pathname.indexOf('/padel-americano-admin') === 0;
+if (!ADMIN) pasun.vaikimisiVaikne();
 var LEHT = ADMIN ? '/padel-americano-admin' : '/padel-americano';
 var TOKEN = ADMIN ? (localStorage.getItem('adminToken') || '') : (localStorage.getItem('workerToken') || localStorage.getItem('adminToken') || '');
 if (!TOKEN) window.location.replace(ADMIN ? '/admin-login' : '/');
@@ -449,6 +477,21 @@ function koikOsalejad() {
   vabadNimed.forEach(function(n) { l.push({ nimi: n }); });
   return l;
 }
+var uusAuto = false, uusPaus = 0;
+function valiUusAuto(b) {
+  uusAuto = b;
+  var nupud = document.querySelectorAll('#uusAuto button');
+  nupud[0].classList.toggle('on', !b); nupud[1].classList.toggle('on', b);
+  document.getElementById('uusPausRida').style.display = b ? '' : 'none';
+  document.getElementById('uusAutoVihje').textContent = b
+    ? 'Paned ainult 1. vooru kella käima — edasi algab iga järgmine voor pärast pasunat ise.'
+    : 'Iga vooru kell pannakse käima ▶ ALUSTA VOORU nupuga.';
+}
+function valiUusPaus(s) {
+  uusPaus = s;
+  var v = [0, 30, 60, 120];
+  document.querySelectorAll('#uusPaus button').forEach(function(b, i) { b.classList.toggle('on', v[i] === s); });
+}
 function muudaValjakud(d) { valjakud = Math.max(1, Math.min(10, valjakud + d)); document.getElementById('valjakudArv').textContent = valjakud; uuendaKokkuvotet(); }
 function pane(id, v) { document.getElementById(id).value = v; uuendaKokkuvotet(); }
 function uuendaKokkuvotet() {
@@ -483,6 +526,8 @@ async function looTurniir() {
     kuupaev: document.getElementById('tKuupaev').value,
     valjakud: valjakud,
     kogu_aeg: document.getElementById('koguAeg').value,
+    auto_voor: uusAuto,
+    vahepaus: uusPaus,
     mangu_aeg: document.getElementById('manguAeg').value,
     osalejad: osalejad
   }) });
@@ -498,14 +543,15 @@ var valitudVoor = null;
 var ajaNihe = 0;         // serveri kell - telefoni kell (ms)
 var uuendusTaimer = null, kellaTaimer = null;
 var kellLopetatudTeavitatud = {};
+var eelmineAktiivne = null;
 
-function peataUuendus() { clearInterval(uuendusTaimer); clearInterval(kellaTaimer); uuendusTaimer = kellaTaimer = null; }
+function peataUuendus() { ootelLopp = null; clearInterval(uuendusTaimer); clearInterval(kellaTaimer); uuendusTaimer = kellaTaimer = null; }
 
 async function avaTurniir(id, urlilt) {
   peataUuendus();
   if (!urlilt) seaUrl(id);
   naita('vaadeTurniir');
-  T = null; valitudVoor = null;
+  T = null; valitudVoor = null; eelmineAktiivne = null;
   document.getElementById('pingerida').innerHTML = '<div class="laadimine">Laadimine...</div>';
   ['voorud', 'voorSisu', 'liveRiba', 'tPealkiri', 'tStaatus', 'tAlam'].forEach(function(x) { document.getElementById(x).innerHTML = ''; });
   await laadiTurniir(id);
@@ -527,6 +573,9 @@ async function laadiTurniir(id, vaikne) {
   T.voorud = {};
   r.mangud.forEach(function(g) { (T.voorud[g.voor] = T.voorud[g.voor] || []).push(g); });
   T.voorNrid = Object.keys(T.voorud).map(Number).sort(function(a, b) { return a - b; });
+  // Kui kell liikus (nt automaatselt) järgmisele voorule ja vaatasid käimasolevat vooru, liigu kaasa
+  if (eelmineAktiivne && T.turniir.aktiivne_voor && T.turniir.aktiivne_voor !== eelmineAktiivne && valitudVoor === eelmineAktiivne) valitudVoor = T.turniir.aktiivne_voor;
+  eelmineAktiivne = T.turniir.aktiivne_voor;
   if (!valitudVoor || !T.voorud[valitudVoor]) valitudVoor = vaikimisiVoor();
   renderTurniir();
 }
@@ -644,7 +693,7 @@ function nimiHtml(id) {
 function renderVoor() {
   var mangud = T.voorud[valitudVoor] || [];
   var muuda = saabSkoori();
-  var html = '<div class="kell" id="kellRida"></div><div class="valjakud-grid">';
+  var html = '<div class="kell" id="kellRida"></div><div class="auto-rida" id="autoRida"></div><div class="valjakud-grid">';
   html += mangud.map(function(g) {
     var aVoit = g.skoor_a != null && g.skoor_b != null && g.skoor_a > g.skoor_b;
     var bVoit = g.skoor_a != null && g.skoor_b != null && g.skoor_b > g.skoor_a;
@@ -670,6 +719,7 @@ function renderVoor() {
   if (puhkavad.length) html += '<div class="puhkavad">☕ Puhkab: <b>' + puhkavad.map(function(m) { return escH(m.nimi); }).join(', ') + '</b></div>';
   document.getElementById('voorSisu').innerHTML = html;
   var kr = document.getElementById('kellRida'); if (kr) kr.removeAttribute('data-html');
+  renderAutoRida();
   uuendaKell();
 }
 
@@ -720,7 +770,23 @@ async function salvestaSkoor(id) {
 // ── VOORU KELL ───────────────────────────────────────────────────────────
 // Kella saab juhtida admin alati ja mängijad LIVE turniiril — suur PLAY nupp.
 function saabKella() { return ADMIN || T.turniir.staatus === 'kaimas'; }
+// Pasun käivitub käimasoleva vooru lõpuaja järgi — sõltumata sellest, millist vooru parasjagu vaatad
+// ja kas server jõudis vahepeal (automaatrežiimis) juba järgmise vooru käima panna.
+var ootelLopp = null;
+function kontrolliLoppu() {
+  if (!T) return;
+  var t = T.turniir, nyyd = Date.now() + ajaNihe;
+  if (t.voor_algus && t.aktiivne_voor && t.staatus !== 'lopetatud') {
+    var algus = new Date(t.voor_algus).getTime(), lopp = algus + t.mangu_aeg * 60 * 1000;
+    if (nyyd >= algus && nyyd < lopp) ootelLopp = { voti: t.id + '-' + t.aktiivne_voor + '-' + t.voor_algus, lopp: lopp };
+  }
+  if (ootelLopp && nyyd >= ootelLopp.lopp) {
+    teavitaLopp(ootelLopp.voti, Math.round((ootelLopp.lopp - nyyd) / 1000));
+    ootelLopp = null;
+  }
+}
 function uuendaKell() {
+  kontrolliLoppu();
   var div = document.getElementById('kellRida');
   if (!div || !T) return;
   var t = T.turniir;
@@ -731,28 +797,86 @@ function uuendaKell() {
   var kaibMuu = t.voor_algus && t.aktiivne_voor !== valitudVoor;
   var html;
   if (kaibSee) {
-    var jaanud = Math.round((t.mangu_aeg * 60 * 1000 - (Date.now() + ajaNihe - new Date(t.voor_algus).getTime())) / 1000);
-    if (jaanud <= 0) {
-      teavitaLopp(t.id + '-' + valitudVoor + '-' + t.voor_algus);
+    var kulunud = Date.now() + ajaNihe - new Date(t.voor_algus).getTime();
+    var jaanud = Math.round((t.mangu_aeg * 60 * 1000 - kulunud) / 1000);
+    if (kulunud < 0) {
+      // Vahetuspaus — voor algab peagi ise
+      var p = Math.ceil(-kulunud / 1000);
+      html = '<span class="aeg paus"><span class="paus-silt">Väljakute vahetus · voor ' + valitudVoor + ' algab</span>' + Math.floor(p / 60) + ':' + String(p % 60).padStart(2, '0') + '</span>'
+        + '<div class="kell-nupud">' + heliNuppHtml() + (juhib ? '<button class="nupp hall pisike" onclick="kell(' + valitudVoor + ')">▶ Alusta kohe</button>' : '') + '</div>';
+      alguseToit(t.id + '-' + valitudVoor + '-' + t.voor_algus, p);
+    } else if (jaanud <= 0) {
       var jargmine = T.voorud[valitudVoor + 1] ? valitudVoor + 1 : null;
+      var autoTekst = t.auto_voor && jargmine ? '<span style="font-size:13px;color:var(--text3)">⏭ Voor ' + jargmine + ' algab ise…</span>' : '';
       html = '<span class="aeg labi">AEG LÄBI</span>'
-        + (juhib && jargmine ? '<button class="play" onclick="kell(' + jargmine + ')">▶ ALUSTA VOORU ' + jargmine + '</button>' : '');
+        + '<div class="kell-nupud">' + autoTekst + heliNuppHtml() + (juhib && jargmine && !t.auto_voor ? '<button class="play" onclick="kell(' + jargmine + ')">▶ ALUSTA VOORU ' + jargmine + '</button>' : '') + '</div>';
     } else {
       var kl = 'aeg' + (jaanud <= 60 ? ' vaike' : '');
       html = '<span class="' + kl + '">' + Math.floor(jaanud / 60) + ':' + String(jaanud % 60).padStart(2, '0') + '</span>'
-        + (juhib ? '<div class="kell-nupud"><button class="nupp hall pisike" onclick="kell(' + valitudVoor + ', true)">↺ Algusest</button><button class="nupp hall pisike" onclick="kell(null)">⏹ Peata</button></div>' : '');
+        + (juhib ? '<div class="kell-nupud">' + heliNuppHtml() + '<button class="nupp hall pisike" onclick="kell(' + valitudVoor + ', true)">↺ Algusest</button><button class="nupp hall pisike" onclick="kell(null)">⏹ Peata</button></div>' : '');
     }
   } else {
     html = '<span class="aeg ootab">' + t.mangu_aeg + ':00</span>'
-      + (juhib ? '<button class="play" onclick="kell(' + valitudVoor + ')">▶ ALUSTA VOORU ' + valitudVoor + '</button>'
+      + (juhib ? '<div class="kell-nupud">' + heliNuppHtml() + '<button class="play" onclick="kell(' + valitudVoor + ')">▶ ALUSTA VOORU ' + valitudVoor + '</button></div>'
                : '<span style="font-size:13px;color:var(--text3)">' + (kaibMuu ? 'Praegu käib voor ' + t.aktiivne_voor : 'Voor pole veel alanud') + '</span>');
   }
   if (div.getAttribute('data-html') !== html) { div.innerHTML = html; div.setAttribute('data-html', html); }
 }
-function teavitaLopp(voti) {
+// Vahetuspausi lõpus lühike toit (voor algab)
+var algusToidud = {};
+function alguseToit(voti, sekundeid) {
+  if (sekundeid > 1 || algusToidud[voti]) return;
+  algusToidud[voti] = true;
+  setTimeout(function() { if (!pasun.vaigistatud()) pasun.proovi(); }, 900);
+}
+
+// Voorude vahetuse seadistus (admin muudab, mängijad näevad)
+function renderAutoRida() {
+  var div = document.getElementById('autoRida');
+  if (!div || !T) return;
+  var t = T.turniir;
+  if (t.staatus === 'lopetatud') { div.style.display = 'none'; return; }
+  div.style.display = '';
+  if (!ADMIN) {
+    div.innerHTML = t.auto_voor ? '⏭ Järgmine voor algab automaatselt' + (t.vahepaus ? ' (' + pausTekst(t.vahepaus) + ' vahetuspausiga)' : ' kohe pärast pasunat') : '';
+    div.style.display = t.auto_voor ? '' : 'none';
+    return;
+  }
+  var pausid = [0, 30, 60, 120];
+  div.innerHTML = '<span>Järgmine voor:</span>'
+    + '<span class="valik"><button class="' + (t.auto_voor ? '' : 'on') + '" onclick="muudaAuto(false)">Käsitsi</button><button class="' + (t.auto_voor ? 'on' : '') + '" onclick="muudaAuto(true)">Automaatselt</button></span>'
+    + (t.auto_voor ? '<span>paus:</span><span class="valik">' + pausid.map(function(s) {
+        return '<button class="' + ((t.vahepaus || 0) === s ? 'on' : '') + '" onclick="muudaPaus(' + s + ')">' + (s ? pausTekst(s) : 'Kohe') + '</button>';
+      }).join('') + '</span>' : '');
+}
+function pausTekst(s) { return s >= 60 ? (s / 60) + ' min' : s + ' s'; }
+async function muudaAuto(b) {
+  var r = await api('/api/padel-americano/' + T.turniir.id + '/seaded', { method: 'PUT', body: JSON.stringify({ auto_voor: b, vahepaus: T.turniir.vahepaus || 0 }) });
+  if (!r.ok) { rpTeata(r.veateade || 'Viga'); return; }
+  await laadiTurniir(T.turniir.id, true);
+}
+async function muudaPaus(s) {
+  var r = await api('/api/padel-americano/' + T.turniir.id + '/seaded', { method: 'PUT', body: JSON.stringify({ auto_voor: true, vahepaus: s }) });
+  if (!r.ok) { rpTeata(r.veateade || 'Viga'); return; }
+  await laadiTurniir(T.turniir.id, true);
+}
+// Aja lõpp: pasun (kui selles seadmes sees) — ainult siis, kui aeg sai otsa just praegu, mitte hiljem lehte avades.
+function teavitaLopp(voti, jaanud) {
   if (kellLopetatudTeavitatud[voti]) return;
   kellLopetatudTeavitatud[voti] = true;
-  try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch (e) {}
+  if (jaanud > -10 && !pasun.mangi()) { try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch (e) {} }
+  if (T && T.turniir.auto_voor) setTimeout(function() { if (T) laadiTurniir(T.turniir.id, true); }, 1200);
+}
+function heliNuppHtml() {
+  var vaikne = pasun.vaigistatud();
+  return '<button class="nupp hall pisike" onclick="lylitaPasun()" title="Pasun, kui aeg saab otsa">' + (vaikne ? '🔇 Pasun väljas' : '🔊 Pasun') + '</button>';
+}
+function lylitaPasun() {
+  var vaikne = !pasun.vaigistatud();
+  pasun.seaVaigistus(vaikne);
+  if (!vaikne) pasun.proovi();
+  var kr = document.getElementById('kellRida'); if (kr) kr.removeAttribute('data-html');
+  uuendaKell();
 }
 async function kell(voor, uuesti) {
   if (uuesti && !await rpKysi('Alustada vooru ' + voor + ' kell uuesti algusest?')) return;
