@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#04140b">
+<title>PADEL AMERICANO — LIVE</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<!--
+  PADEL AMERICANO — SUURE EKRAANI LIVE-VAADE (nagu pokker-tv.html).
+  Avatakse administ ("Pane LIVE" / "Suur ekraan") aadressil /padel-live?voti=...
+  Sisselogimist pole vaja — salajane võti on lingis. Andmed uuenevad iga 3 s järel.
+  Vasakul pingerida, keskel kell + käimasolev voor väljakute kaupa, all järgmise vooru paarid.
+  Lõpetatud turniiril näidatakse keskel poodiumit.
+-->
+<style>
+  :root {
+    --roheline: #4ade80; --lime: #d9f99d; --tume: #052e16;
+    --pind: rgba(255,255,255,.035); --pind2: rgba(255,255,255,.06); --joon: rgba(74,222,128,.14);
+    --tekst: #f0fdf4; --hall: #86a397; --kuld: #fbbf24; --hobe: #cbd5e1; --pronks: #d97706; --punane: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; color: var(--tekst);
+    background: radial-gradient(ellipse at 70% 0%, #0f3d24 0%, #06180e 45%, #020805 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .num { font-variant-numeric: tabular-nums; }
+  /* Taustal õrn väljaku joonis */
+  body::before { content: ''; position: fixed; inset: 6vh 4vw; border: 2px solid rgba(74,222,128,.04); border-radius: 2vh; pointer-events: none;
+    background: linear-gradient(90deg, transparent calc(50% - 1px), rgba(74,222,128,.04) calc(50% - 1px), rgba(74,222,128,.04) calc(50% + 1px), transparent calc(50% + 1px)); }
+
+  #ekraan { position: relative; display: grid; height: 100vh; padding: 2.4vh 2vw 2.2vh; gap: 1.8vh 1.6vw;
+    grid-template-columns: max(300px, 31vw) minmax(0, 1fr); grid-template-rows: auto 1fr auto; }
+
+  /* PÄIS */
+  #pais { grid-column: 1 / -1; display: flex; align-items: center; gap: 1.6vw; }
+  .logo { width: 7.4vh; height: 7.4vh; border-radius: 1.8vh; background: linear-gradient(145deg, #22c55e, #15803d); display: flex; align-items: center; justify-content: center;
+    font-size: 4.2vh; box-shadow: 0 0 4vh rgba(74,222,128,.25); flex-shrink: 0; }
+  .tiitel { flex: 1; min-width: 0; }
+  .tiitel .yl { font-size: 1.7vh; letter-spacing: .5em; color: var(--roheline); font-weight: 800; }
+  .tiitel h1 { font-size: 4.4vh; font-weight: 900; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.1; }
+  .pais-info { display: flex; align-items: center; gap: 1.2vw; }
+  .voor-silt { font-size: 2.6vh; font-weight: 800; letter-spacing: .18em; color: var(--hall); }
+  .voor-silt b { color: var(--tekst); font-size: 3.4vh; }
+  .live { display: inline-flex; align-items: center; gap: .6vw; font-size: 2.2vh; font-weight: 900; letter-spacing: .3em; color: #fff;
+    background: #dc2626; padding: .8vh 1.2vw; border-radius: .9vh; }
+  .live i { width: 1.3vh; height: 1.3vh; border-radius: 50%; background: #fff; animation: vilgu 1.2s infinite; }
+  .live.ootel { background: #a16207; } .live.ootel i { animation: none; opacity: .6; }
+  .live.lopp { background: #334155; } .live.lopp i { display: none; }
+  @keyframes vilgu { 50% { opacity: .2; } }
+
+  /* PINGERIDA */
+  #pinge { grid-row: 2 / 4; background: linear-gradient(180deg, rgba(74,222,128,.07), rgba(0,0,0,.25)); border: 1px solid var(--joon); border-radius: 1.6vh;
+    padding: 1.8vh 1vw 1.4vh; display: flex; flex-direction: column; min-height: 0; }
+  .plokk-pealkiri { font-size: 1.8vh; letter-spacing: .4em; font-weight: 800; color: var(--roheline); margin-bottom: 1.2vh; display: flex; justify-content: space-between; align-items: baseline; }
+  .plokk-pealkiri small { letter-spacing: .1em; color: var(--hall); font-size: 1.5vh; }
+  .pinge-pais, .pr { display: grid; grid-template-columns: 1.7em 1fr 1.5em 2.3em 2.1em; align-items: center; gap: .6vw; }
+  .pinge-pais { --fs: 2.2vh; white-space: nowrap; font-size: 1.3vh; color: var(--hall); letter-spacing: .2em; font-weight: 800; padding: 0 .7vw .6vh; }
+  .pinge-pais span:nth-child(n+3) { text-align: right; }
+  #pinge-list { flex: 1; display: flex; flex-direction: column; gap: .45vh; min-height: 0; }
+  .pr { flex: 1; max-height: 6.2vh; min-height: 0; padding: 0 .7vw; border-radius: 1vh; background: var(--pind); border: 1px solid rgba(255,255,255,.035);
+    font-size: var(--fs, 2.3vh); font-weight: 650; transition: background .4s; }
+  .pr .k { font-weight: 900; text-align: center; color: var(--hall); }
+  .pr .n { display: flex; align-items: center; gap: .6vw; min-width: 0; }
+  .pr .n span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pr .m, .pr .d { text-align: right; color: var(--hall); font-size: .82em; }
+  .pr .p { text-align: right; font-weight: 900; color: var(--roheline); font-size: 1.15em; }
+  .pr.k1 { background: linear-gradient(90deg, rgba(251,191,36,.28), rgba(251,191,36,.04)); border-color: rgba(251,191,36,.55); }
+  .pr.k1 .k { color: var(--kuld); } .pr.k2 .k { color: var(--hobe); } .pr.k3 .k { color: var(--pronks); }
+  .pr.lahk { opacity: .4; } .pr.lahk .n span { text-decoration: line-through; }
+  .av { border-radius: 50%; object-fit: cover; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(74,222,128,.12); color: var(--roheline); font-weight: 800; }
+
+  /* KESKMINE: kell + väljakud */
+  #kesk { display: flex; flex-direction: column; gap: 1.8vh; min-height: 0; }
+  #kell { display: flex; align-items: center; gap: 2vw; background: var(--pind); border: 1px solid var(--joon); border-radius: 1.6vh; padding: 1.4vh 2vw; }
+  #kell .silt { font-size: 1.9vh; letter-spacing: .4em; font-weight: 800; color: var(--hall); }
+  #kell .silt b { display: block; color: var(--tekst); font-size: 4.2vh; letter-spacing: .12em; margin-top: .2vh; }
+  #aeg { font-size: 11vh; font-weight: 900; line-height: 1; letter-spacing: -.01em; margin-left: auto; text-shadow: 0 0 5vh rgba(74,222,128,.25); }
+  #aeg.peatatud { opacity: .45; }
+  #aeg.vaike { color: var(--kuld); text-shadow: 0 0 5vh rgba(251,191,36,.35); }
+  #aeg.labi { color: var(--punane); animation: vilgu 1s infinite; font-size: 8vh; }
+  #riba-wrap { width: 100%; }
+  #riba { height: .8vh; border-radius: 1vh; background: rgba(255,255,255,.07); overflow: hidden; margin-top: 1vh; }
+  #riba div { height: 100%; width: 0; background: linear-gradient(90deg, #16a34a, var(--lime)); transition: width .5s linear; }
+  #kell .vasak { flex: 1; min-width: 0; }
+
+  #valjakud { flex: 1; display: grid; gap: 1.6vh 1.4vw; min-height: 0; grid-auto-rows: 1fr; }
+  .vk { position: relative; background: linear-gradient(160deg, rgba(34,197,94,.13), rgba(5,46,22,.35)); border: 1px solid rgba(74,222,128,.22); border-radius: 1.8vh;
+    padding: 1.6vh 1.6vw; padding: min(1.6vh, 5cqh) 1.6vw; display: flex; flex-direction: column; min-height: 0; overflow: hidden; container-type: size; }
+  
+  .vk { container-type: size; }
+  .vk-nr { font-size: 1.8vh; font-size: min(1.8vh, 6.5cqh); letter-spacing: .45em; font-weight: 900; color: var(--roheline); margin-bottom: 1vh; margin-bottom: min(1vh, 3cqh); }
+  .vk-sisu { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1.2vh; gap: min(1.2vh, 3cqh); min-height: 0; position: relative; z-index: 1; }
+  .vk-tiim { display: flex; align-items: center; gap: 1.2vw; background: rgba(0,0,0,.22); border-radius: 1.2vh; padding: 1vh 1vw; padding: min(1vh, 3cqh) 1vw; min-width: 0; border: 1px solid transparent; }
+  .vk-tiim.voit { border-color: rgba(251,191,36,.55); background: linear-gradient(90deg, rgba(251,191,36,.16), rgba(0,0,0,.2)); }
+  .vk-paar { flex: 1; display: flex; flex-direction: column; gap: .8vh; gap: min(.8vh, 2cqh); min-width: 0; }
+  .vk-m { display: flex; align-items: center; gap: .8vw; font-size: var(--vfs, 3.4vh); font-size: min(var(--vfs, 3.4vh), 9.5cqh); line-height: 1.25; font-weight: 800; min-width: 0; max-width: 100%; }
+  .vk-tiim .pt { font-size: var(--sfs, 7vh); font-size: min(var(--sfs, 7vh), 25cqh); font-weight: 900; min-width: 1.6em; text-align: right; line-height: 1; }
+  .vk-tiim .pt.tyhi { color: rgba(255,255,255,.15); }
+  .vk-tiim.voit .pt { color: var(--kuld); }
+  .vk-m span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vk-m.lahk { opacity: .4; text-decoration: line-through; }
+  .vk-tiim.voit .vk-m span { color: #fff; }
+
+  /* ALL: järgmine voor */
+  #jargmine { grid-column: 2; background: var(--pind); border: 1px solid var(--joon); border-radius: 1.6vh; padding: 1.2vh 1.2vw 1.3vh; display: flex; flex-direction: column; gap: 1vh; min-width: 0; }
+  #jargmine .rida1 { display: flex; align-items: baseline; justify-content: space-between; gap: 1vw; }
+  #jargmine .plokk-pealkiri { margin: 0; white-space: nowrap; gap: 1vw; }
+  #jargmine-list { display: grid; gap: 1vh 1vw; min-width: 0; grid-template-columns: repeat(var(--jv, 2), minmax(0, 1fr)); }
+  .jv { display: grid; grid-template-columns: auto 1fr; column-gap: .8vw; align-items: center; background: rgba(0,0,0,.25); border-radius: 1vh; padding: .8vh .9vw; font-size: var(--jfs, 2vh); font-weight: 700; min-width: 0; }
+  .jv .nr { grid-row: 1 / 3; color: var(--roheline); font-weight: 900; font-size: .85em; letter-spacing: .1em; }
+  .jv .pp { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }
+  .jv .pp i { font-style: normal; color: var(--hall); font-size: .7em; font-weight: 900; margin-right: .4em; }
+  #puhkab { font-size: 1.8vh; color: var(--hall); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #puhkab b { color: var(--tekst); }
+  #puhkab b { color: var(--tekst); }
+
+  /* POODIUM (lõpetatud) */
+  #poodium { flex: 1; min-width: 0; display: none; align-items: flex-end; justify-content: center; gap: 2.4vw; padding-bottom: 2vh; min-height: 0; }
+  .pd { display: flex; flex-direction: column; align-items: center; gap: 1.4vh; flex: 1; max-width: 20vw; min-width: 0; }
+  .pd .nimi { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pd .medal { font-size: 6vh; }
+  .pd .nimi { font-size: 3.6vh; font-weight: 900; text-align: center; }
+  .pd .pp { font-size: 2.6vh; color: var(--roheline); font-weight: 800; }
+  .pd .post { width: 100%; border-radius: 1.6vh 1.6vh 0 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 2vh; font-size: 8vh; font-weight: 900; color: rgba(255,255,255,.85); }
+  .pd.p1 .post { height: 34vh; background: linear-gradient(180deg, rgba(251,191,36,.55), rgba(251,191,36,.08)); }
+  .pd.p2 .post { height: 24vh; background: linear-gradient(180deg, rgba(203,213,225,.45), rgba(203,213,225,.06)); }
+  .pd.p3 .post { height: 17vh; background: linear-gradient(180deg, rgba(217,119,6,.45), rgba(217,119,6,.06)); }
+
+  #teade { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; font-size: 3vh; color: var(--hall); padding: 4vw; }
+  #taisekraan { position: fixed; right: 1vw; bottom: 1vh; background: rgba(255,255,255,.06); color: var(--hall); border: 1px solid rgba(255,255,255,.08);
+    border-radius: .8vh; padding: .6vh .8vw; font-size: 1.5vh; cursor: pointer; opacity: 0; transition: opacity .3s; font-family: inherit; z-index: 5; }
+  body:hover #taisekraan { opacity: 1; }
+  .uuendatud { animation: valgus 1.6s ease-out; }
+  @keyframes valgus { 0% { box-shadow: 0 0 0 0 rgba(251,191,36,.0); background-color: rgba(251,191,36,.35); } 100% { box-shadow: none; } }
+
+  /* Kitsam ekraan (telefon/tahvel püsti) — kõik üksteise alla, kerimine lubatud */
+  @media (max-aspect-ratio: 1/1) {
+    html, body { overflow: auto; }
+    #ekraan { height: auto; min-height: 100vh; grid-template-columns: 1fr; grid-template-rows: auto; }
+    #pinge { grid-row: auto; order: 3; } #kesk { order: 1; } #jargmine { grid-column: 1; order: 2; flex-direction: column; align-items: stretch; }
+    #jargmine-list { grid-template-columns: 1fr; }
+    #valjakud { grid-template-columns: 1fr !important; grid-auto-rows: auto; }
+    .vk { min-height: 18vh; }
+    .pr { min-height: 4.6vh; }
+    #pinge-list { flex: none; }
+    #puhkab { max-width: none; white-space: normal; }
+  }
+</style>
+</head>
+<body>
+<div id="ekraan">
+  <div id="pais">
+    <div class="logo">🎾</div>
+    <div class="tiitel"><div class="yl">PADEL AMERICANO</div><h1 id="nimi">—</h1></div>
+    <div class="pais-info">
+      <span class="voor-silt num" id="voorSilt"></span>
+      <span class="live" id="liveSilt"><i></i><span>LIVE</span></span>
+    </div>
+  </div>
+
+  <div id="pinge">
+    <div class="plokk-pealkiri">PINGERIDA <small class="num" id="pingeAlam"></small></div>
+    <div class="pinge-pais"><span></span><span>MÄNGIJA</span><span>M</span><span>+/−</span><span>P</span></div>
+    <div id="pinge-list"></div>
+  </div>
+
+  <div id="kesk">
+    <div id="kell">
+      <div class="vasak">
+        <div class="silt" id="kellSilt">VOOR<b>—</b></div>
+        <div id="riba-wrap"><div id="riba"><div></div></div></div>
+      </div>
+      <div id="aeg" class="num peatatud">--:--</div>
+    </div>
+    <div id="valjakud"></div>
+    <div id="poodium"></div>
+  </div>
+
+  <div id="jargmine">
+    <div class="rida1"><div class="plokk-pealkiri">JÄRGMINE <small id="jargmineNr"></small></div><div id="puhkab"></div></div>
+    <div id="jargmine-list"></div>
+  </div>
+</div>
+<div id="teade"></div>
+<button id="taisekraan" onclick="taisekraan()">⛶ Täisekraan</button>
+
+<script>
+var VOTI = new URLSearchParams(location.search).get('voti') || '';
+var D = null, ajaNihe = 0, eelmisedSkoorid = {}, esimene = true;
+
+function escH(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function(c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function av(m, suurus) {
+  if (m && m.foto_url) return '<img class="av" src="' + escH(m.foto_url) + '" style="width:' + suurus + ';height:' + suurus + '">';
+  return '<span class="av" style="width:' + suurus + ';height:' + suurus + ';font-size:calc(' + suurus + ' * .45)">' + escH(((m && m.nimi) || '?').charAt(0).toUpperCase()) + '</span>';
+}
+function naitaTeade(t) { var el = document.getElementById('teade'); el.textContent = t; el.style.display = t ? 'flex' : 'none'; document.getElementById('ekraan').style.visibility = t ? 'hidden' : 'visible'; }
+
+async function laadi() {
+  if (!VOTI) { naitaTeade('Link on vigane — ava suur ekraan uuesti Padeli administ.'); return; }
+  try {
+    var r = await fetch('/api/padel-americano/live?voti=' + encodeURIComponent(VOTI), { cache: 'no-store' });
+    var d = await r.json();
+    if (!d.ok) { naitaTeade(d.veateade === 'Vale võti' ? 'Turniiri ei leitud — link on aegunud.' : (d.veateade || 'Viga')); return; }
+    naitaTeade('');
+    ajaNihe = new Date(d.server_aeg).getTime() - Date.now();
+    D = d;
+    D.mapp = {}; d.mangijad.forEach(function(m) { D.mapp[m.id] = m; });
+    D.voorud = {}; d.mangud.forEach(function(g) { (D.voorud[g.voor] = D.voorud[g.voor] || []).push(g); });
+    D.nrid = Object.keys(D.voorud).map(Number).sort(function(a, b) { return a - b; });
+    render();
+  } catch (e) { /* ühendus katkes — proovime järgmisel korral uuesti, vana pilt jääb ekraanile */ }
+}
+
+function valmis(nr) { return (D.voorud[nr] || []).every(function(g) { return g.skoor_a != null && g.skoor_b != null; }); }
+function praeguneVoor() {
+  var t = D.turniir;
+  if (t.voor_algus && t.aktiivne_voor && D.voorud[t.aktiivne_voor]) return t.aktiivne_voor;
+  for (var i = 0; i < D.nrid.length; i++) if (!valmis(D.nrid[i])) return D.nrid[i];
+  return D.nrid[D.nrid.length - 1] || 1;
+}
+
+function pingerida() {
+  var tab = {};
+  D.mangijad.forEach(function(m) { tab[m.id] = { m: m, p: 0, vastu: 0, mange: 0, v: 0 }; });
+  D.mangud.forEach(function(g) {
+    if (g.skoor_a == null || g.skoor_b == null) return;
+    [[g.a1, g.a2, g.skoor_a, g.skoor_b], [g.b1, g.b2, g.skoor_b, g.skoor_a]].forEach(function(p) {
+      [p[0], p[1]].forEach(function(id) { var r = tab[id]; if (!r) return; r.p += p[2]; r.vastu += p[3]; r.mange++; if (p[2] > p[3]) r.v++; });
+    });
+  });
+  var read = Object.keys(tab).map(function(k) { return tab[k]; }).filter(function(r) { return r.m.aktiivne || r.mange > 0; });
+  read.sort(function(a, b) { return (b.p - a.p) || ((b.p - b.vastu) - (a.p - a.vastu)) || (b.v - a.v) || a.m.nimi.localeCompare(b.m.nimi, 'et'); });
+  var eel = null, koht = 0;
+  read.forEach(function(r, i) { var v = r.p + '|' + (r.p - r.vastu); if (v !== eel) { koht = i + 1; eel = v; } r.koht = koht; });
+  return read;
+}
+
+function render() {
+  var t = D.turniir;
+  document.getElementById('nimi').textContent = t.nimi;
+  document.title = t.nimi + ' — LIVE';
+  var ls = document.getElementById('liveSilt');
+  ls.className = 'live' + (t.staatus === 'ootel' ? ' ootel' : t.staatus === 'lopetatud' ? ' lopp' : '');
+  ls.querySelector('span').textContent = t.staatus === 'ootel' ? 'ALGAB PEAGI' : t.staatus === 'lopetatud' ? 'LÕPPENUD' : 'LIVE';
+
+  var nr = praeguneVoor();
+  document.getElementById('voorSilt').innerHTML = t.staatus === 'lopetatud' ? '' : 'VOOR <b class="num">' + nr + '</b> / ' + D.nrid.length;
+
+  // ── Pingerida
+  var read = pingerida();
+  var mangitud = D.mangud.filter(function(g) { return g.skoor_a != null && g.skoor_b != null; }).length;
+  document.getElementById('pingeAlam').textContent = mangitud + '/' + D.mangud.length + ' MÄNGU';
+  var fs = Math.max(1.5, Math.min(2.6, 46 / Math.max(read.length, 1)));
+  var pl = document.getElementById('pinge-list');
+  pl.style.setProperty('--fs', fs + 'vh');
+  pl.innerHTML = read.map(function(r) {
+    var vahe = r.p - r.vastu;
+    var kl = 'pr' + (mangitud && r.koht <= 3 ? ' k' + r.koht : '') + (r.m.aktiivne ? '' : ' lahk');
+    return '<div class="' + kl + ' num"><span class="k">' + r.koht + '</span>'
+      + '<span class="n">' + av(r.m, '1.7em') + '<span>' + escH(r.m.nimi) + '</span></span>'
+      + '<span class="m">' + r.mange + '</span><span class="d">' + (vahe > 0 ? '+' : '') + vahe + '</span><span class="p">' + r.p + '</span></div>';
+  }).join('');
+
+  var lopp = t.staatus === 'lopetatud';
+  document.getElementById('kell').style.display = lopp ? 'none' : '';
+  document.getElementById('valjakud').style.display = lopp ? 'none' : '';
+  document.getElementById('poodium').style.display = lopp ? 'flex' : 'none';
+  document.getElementById('jargmine').style.visibility = lopp ? 'hidden' : 'visible';
+  if (lopp) { renderPoodium(read); return; }
+
+  // ── Käimasolev voor
+  var mangud = D.voorud[nr] || [];
+  var vk = document.getElementById('valjakud');
+  var n = mangud.length;
+  var veerge = n <= 1 ? 1 : n <= 4 ? 2 : 3;
+  vk.style.gridTemplateColumns = 'repeat(' + veerge + ', minmax(0, 1fr))';
+  var ridu = Math.ceil(n / veerge);
+  vk.style.setProperty('--vfs', (ridu >= 2 ? (veerge >= 3 ? 2.3 : 2.8) : (veerge === 1 ? 4.4 : 3.6)) + 'vh');
+  vk.style.setProperty('--sfs', (ridu >= 2 ? (veerge >= 3 ? 4.6 : 5.6) : (veerge === 1 ? 10 : 8)) + 'vh');
+  vk.innerHTML = mangud.map(function(g) {
+    var olemas = g.skoor_a != null && g.skoor_b != null;
+    var vanem = eelmisedSkoorid[g.id];
+    var uus = !esimene && olemas && vanem !== g.skoor_a + ':' + g.skoor_b;
+    eelmisedSkoorid[g.id] = olemas ? g.skoor_a + ':' + g.skoor_b : null;
+    function mm(id) { var m = D.mapp[id] || { nimi: '?' }; return '<div class="vk-m' + (m.aktiivne === false ? ' lahk' : '') + '">' + av(m, '1.3em') + '<span>' + escH(m.nimi) + '</span></div>'; }
+    function tiim(x1, x2, pt, voit) { return '<div class="vk-tiim' + (voit ? ' voit' : '') + '"><div class="vk-paar">' + mm(x1) + mm(x2) + '</div><div class="pt num' + (olemas ? '' : ' tyhi') + '">' + (olemas ? pt : '–') + '</div></div>'; }
+    return '<div class="vk' + (uus ? ' uuendatud' : '') + '"><div class="vk-nr">VÄLJAK ' + g.valjak + '</div><div class="vk-sisu">'
+      + tiim(g.a1, g.a2, g.skoor_a, olemas && g.skoor_a > g.skoor_b)
+      + tiim(g.b1, g.b2, g.skoor_b, olemas && g.skoor_b > g.skoor_a)
+      + '</div></div>';
+  }).join('');
+  esimene = false;
+
+  // ── Järgmine voor + puhkajad
+  var jarg = D.voorud[nr + 1];
+  var jEl = document.getElementById('jargmine');
+  var jl = document.getElementById('jargmine-list');
+  var puhkab = document.getElementById('puhkab');
+  if (jarg) {
+    document.getElementById('jargmineNr').textContent = 'VOOR ' + (nr + 1);
+    jl.style.setProperty('--jv', jarg.length === 4 ? 4 : Math.min(jarg.length, 3));
+    jl.style.setProperty('--jfs', (jarg.length > 3 ? 1.7 : 2) + 'vh');
+    var mangivad = {};
+    jl.innerHTML = jarg.map(function(g) {
+      [g.a1, g.a2, g.b1, g.b2].forEach(function(x) { mangivad[x] = true; });
+      function nn(id) { var n = (D.mapp[id] || { nimi: '?' }).nimi; if (jarg.length >= 4) { var o = n.split(' '); if (o.length > 1) n = o[0] + ' ' + o[o.length - 1].charAt(0) + '.'; } return escH(n); }
+      return '<div class="jv"><span class="nr">V' + g.valjak + '</span><span class="pp">' + nn(g.a1) + ' & ' + nn(g.a2) + '</span><span class="pp"><i>VS</i>' + nn(g.b1) + ' & ' + nn(g.b2) + '</span></div>';
+    }).join('');
+    var p = D.mangijad.filter(function(m) { return m.aktiivne && !mangivad[m.id]; });
+    puhkab.innerHTML = p.length ? '☕ Puhkab: <b>' + p.map(function(m) { return escH(m.nimi); }).join(', ') + '</b>' : '';
+    jEl.style.visibility = 'visible';
+  } else {
+    document.getElementById('jargmineNr').textContent = '';
+    jl.innerHTML = '<div class="jv" style="display:block;text-align:center;color:var(--hall)">' + (valmis(nr) ? 'Kõik voorud mängitud 🏁' : 'Viimane voor') + '</div>';
+    jl.style.setProperty('--jv', 1);
+    var mang = {}; mangud.forEach(function(g) { [g.a1, g.a2, g.b1, g.b2].forEach(function(x) { mang[x] = true; }); });
+    var p2 = D.mangijad.filter(function(m) { return m.aktiivne && !mang[m.id]; });
+    puhkab.innerHTML = p2.length ? '☕ Praegu puhkab: <b>' + p2.map(function(m) { return escH(m.nimi); }).join(', ') + '</b>' : '';
+  }
+  kell();
+}
+
+function renderPoodium(read) {
+  var top = read.slice(0, 3);
+  var jarjestus = [top[1], top[0], top[2]];
+  var klass = ['p2', 'p1', 'p3'], medal = ['🥈', '🥇', '🥉'], nr = [2, 1, 3];
+  document.getElementById('poodium').innerHTML = jarjestus.map(function(r, i) {
+    if (!r) return '<div class="pd"></div>';
+    return '<div class="pd ' + klass[i] + '"><div class="medal">' + medal[i] + '</div>' + av(r.m, i === 1 ? '16vh' : '12vh')
+      + '<div class="nimi">' + escH(r.m.nimi) + '</div><div class="pp num">' + r.p + ' punkti</div><div class="post">' + nr[i] + '</div></div>';
+  }).join('');
+}
+
+var piiksutud = {};
+function kell() {
+  if (!D) return;
+  var t = D.turniir, nr = praeguneVoor();
+  var aeg = document.getElementById('aeg'), riba = document.querySelector('#riba div');
+  var kaib = t.voor_algus && t.aktiivne_voor === nr && t.staatus !== 'lopetatud';
+  var silt = document.getElementById('kellSilt');
+  var kogu = t.mangu_aeg * 60;
+  if (!kaib) {
+    silt.innerHTML = (t.staatus === 'ootel' ? 'ALGAB PEAGI' : 'OOTAB ALGUST') + '<b>VOOR ' + nr + '</b>';
+    aeg.className = 'num peatatud';
+    aeg.textContent = t.mangu_aeg + ':00';
+    riba.style.width = '0';
+    return;
+  }
+  var jaanud = Math.round((kogu * 1000 - (Date.now() + ajaNihe - new Date(t.voor_algus).getTime())) / 1000);
+  silt.innerHTML = 'MÄNG KÄIB<b>VOOR ' + nr + '</b>';
+  if (jaanud <= 0) {
+    aeg.className = 'num labi'; aeg.textContent = 'AEG LÄBI'; riba.style.width = '100%';
+    var v = t.voor_algus + '|' + nr;
+    if (!piiksutud[v]) { piiksutud[v] = true; piiks(); }
+    return;
+  }
+  aeg.className = 'num' + (jaanud <= 60 ? ' vaike' : '');
+  aeg.textContent = Math.floor(jaanud / 60) + ':' + String(jaanud % 60).padStart(2, '0');
+  riba.style.width = Math.min(100, (1 - jaanud / kogu) * 100) + '%';
+}
+
+// Aja lõpu signaal (töötab, kui lehel on vähemalt korra klikitud — brauser nõuab seda)
+var audio = null;
+document.addEventListener('click', function() { try { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {} });
+function piiks() {
+  if (!audio) return;
+  try {
+    [0, .35, .7].forEach(function(nihe) {
+      var o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(audio.destination);
+      g.gain.setValueAtTime(.25, audio.currentTime + nihe); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + nihe + .3);
+      o.start(audio.currentTime + nihe); o.stop(audio.currentTime + nihe + .3);
+    });
+  } catch (e) {}
+}
+function taisekraan() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(function() {});
+}
+// Ekraan ei lähe magama (kui brauser toetab)
+async function arkvel() { try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') arkvel(); });
+
+arkvel();
+laadi();
+setInterval(laadi, 3000);
+setInterval(kell, 250);
+</script>
+</body>
+</html>

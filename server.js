@@ -177,6 +177,9 @@ app.get('/arved-vaade', (req, res) => res.sendFile(path.join(__dirname, 'public'
 app.get('/minu-arved', (req, res) => res.sendFile(path.join(__dirname, 'public', 'minu-arved.html')));
 app.get('/padel', (req, res) => res.sendFile(path.join(__dirname, 'public', 'padel.html')));
 app.get('/padel-americano', (req, res) => res.sendFile(path.join(__dirname, 'public', 'padel-americano.html')));
+// Americano haldus adminile (sama leht admin-režiimis) + suure ekraani LIVE-vaade (salajase võtmega, nagu pokker-tv)
+app.get('/padel-americano-admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'padel-americano.html')));
+app.get('/padel-live', (req, res) => res.sendFile(path.join(__dirname, 'public', 'padel-live.html')));
 app.get('/padel-admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'padel-admin.html')));
 app.get('/remont', (req, res) => res.sendFile(path.join(__dirname, 'public', 'remont.html')));
 app.get('/pokker', (req, res) => res.sendFile(path.join(__dirname, 'public', 'pokker.html')));
