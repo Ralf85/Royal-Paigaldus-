@@ -454,7 +454,9 @@ router.post('/:id/sega', noudaAdmin, (req, res) => turniiriTegevus(req, res, tai
 }));
 
 // ── VOORU KELL (kõigil ekraanidel sama taimer) ───────────────────────────────
-router.post('/:id/kell', noudaAdmin, (req, res) => turniiriTegevus(req, res, tais(req.params.id, 1, 2147483647), async (client, t) => {
+// Admin saab kella juhtida alati, mängijad LIVE turniiril (et väljaku ääres saaks lihtsalt PLAY vajutada).
+router.post('/:id/kell', (req, res) => turniiriTegevus(req, res, tais(req.params.id, 1, 2147483647), async (client, t) => {
+  if (!req.session.isAdmin && t.staatus !== 'kaimas') throw new Error('Kella saab käivitada, kui turniir on LIVE');
   const voor = req.body.voor == null ? null : tais(req.body.voor, 1, 40);
   if (voor) await client.query('UPDATE padel_americano_turniirid SET aktiivne_voor=$1, voor_algus=NOW() WHERE id=$2', [voor, t.id]);
   else await client.query('UPDATE padel_americano_turniirid SET voor_algus=NULL WHERE id=$1', [t.id]);

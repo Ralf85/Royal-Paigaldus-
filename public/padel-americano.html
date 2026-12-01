@@ -105,6 +105,12 @@
   .kell .aeg { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
   .kell .aeg.labi { color: var(--punane); }
   .kell .aeg.vaike { color: var(--kuld); }
+  .kell .aeg.ootab { color: var(--text3); }
+  .kell-nupud { display: flex; gap: 8px; flex-wrap: wrap; }
+  .play { background: var(--groen); color: #06240f; border: none; border-radius: 12px; padding: 14px 26px; font-size: 17px; font-weight: 900; letter-spacing: .5px; cursor: pointer; font-family: inherit; box-shadow: 0 0 0 4px rgba(74,222,128,.15); }
+  .play:active { transform: scale(.97); }
+  .play:disabled { opacity: .6; }
+  @media (max-width: 420px) { .kell .play { width: 100%; } .kell .aeg { font-size: 40px; } }
   .valjakud-grid { display: grid; grid-template-columns: 1fr; gap: 12px; padding: 14px 18px; }
   .valjak { background: var(--bg3); border-radius: 12px; padding: 12px; }
   .valjak-nr { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .6px; font-weight: 800; margin-bottom: 10px; }
@@ -712,24 +718,34 @@ async function salvestaSkoor(id) {
 }
 
 // ── VOORU KELL ───────────────────────────────────────────────────────────
+// Kella saab juhtida admin alati ja mängijad LIVE turniiril — suur PLAY nupp.
+function saabKella() { return ADMIN || T.turniir.staatus === 'kaimas'; }
 function uuendaKell() {
   var div = document.getElementById('kellRida');
   if (!div || !T) return;
   var t = T.turniir;
   if (t.staatus === 'lopetatud') { div.style.display = 'none'; return; }
   div.style.display = '';
+  var juhib = saabKella();
   var kaibSee = t.voor_algus && t.aktiivne_voor === valitudVoor;
   var kaibMuu = t.voor_algus && t.aktiivne_voor !== valitudVoor;
   var html;
   if (kaibSee) {
     var jaanud = Math.round((t.mangu_aeg * 60 * 1000 - (Date.now() + ajaNihe - new Date(t.voor_algus).getTime())) / 1000);
-    var kl = 'aeg', tekst;
-    if (jaanud <= 0) { kl += ' labi'; tekst = 'AEG LÄBI'; teavitaLopp(t.id + '-' + valitudVoor + '-' + t.voor_algus); }
-    else { if (jaanud <= 60) kl += ' vaike'; tekst = Math.floor(jaanud / 60) + ':' + String(jaanud % 60).padStart(2, '0'); }
-    html = '<span class="' + kl + '">' + tekst + '</span>' + (ADMIN ? '<button class="nupp hall pisike" onclick="kell(null)">⏹ Peata kell</button>' : '');
+    if (jaanud <= 0) {
+      teavitaLopp(t.id + '-' + valitudVoor + '-' + t.voor_algus);
+      var jargmine = T.voorud[valitudVoor + 1] ? valitudVoor + 1 : null;
+      html = '<span class="aeg labi">AEG LÄBI</span>'
+        + (juhib && jargmine ? '<button class="play" onclick="kell(' + jargmine + ')">▶ ALUSTA VOORU ' + jargmine + '</button>' : '');
+    } else {
+      var kl = 'aeg' + (jaanud <= 60 ? ' vaike' : '');
+      html = '<span class="' + kl + '">' + Math.floor(jaanud / 60) + ':' + String(jaanud % 60).padStart(2, '0') + '</span>'
+        + (juhib ? '<div class="kell-nupud"><button class="nupp hall pisike" onclick="kell(' + valitudVoor + ', true)">↺ Algusest</button><button class="nupp hall pisike" onclick="kell(null)">⏹ Peata</button></div>' : '');
+    }
   } else {
-    html = '<span style="font-size:13px;color:var(--text3)">' + (kaibMuu ? '⏱ Praegu käib voor ' + t.aktiivne_voor : '⏱ ' + t.mangu_aeg + ' min') + '</span>'
-      + (ADMIN ? '<button class="nupp pisike" onclick="kell(' + valitudVoor + ')">▶ Alusta vooru ' + valitudVoor + '</button>' : '');
+    html = '<span class="aeg ootab">' + t.mangu_aeg + ':00</span>'
+      + (juhib ? '<button class="play" onclick="kell(' + valitudVoor + ')">▶ ALUSTA VOORU ' + valitudVoor + '</button>'
+               : '<span style="font-size:13px;color:var(--text3)">' + (kaibMuu ? 'Praegu käib voor ' + t.aktiivne_voor : 'Voor pole veel alanud') + '</span>');
   }
   if (div.getAttribute('data-html') !== html) { div.innerHTML = html; div.setAttribute('data-html', html); }
 }
@@ -738,9 +754,16 @@ function teavitaLopp(voti) {
   kellLopetatudTeavitatud[voti] = true;
   try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch (e) {}
 }
-async function kell(voor) {
+async function kell(voor, uuesti) {
+  if (uuesti && !await rpKysi('Alustada vooru ' + voor + ' kell uuesti algusest?')) return;
+  if (voor === null && !await rpKysi('Peatada kell? (Uuesti alustades hakkab aeg algusest.)')) return;
+  if (voor && T.turniir.voor_algus && T.turniir.aktiivne_voor && T.turniir.aktiivne_voor !== voor) {
+    var jaanud = T.turniir.mangu_aeg * 60 * 1000 - (Date.now() + ajaNihe - new Date(T.turniir.voor_algus).getTime());
+    if (jaanud > 0 && !await rpKysi('Voor ' + T.turniir.aktiivne_voor + ' käib veel. Alustada siiski vooru ' + voor + '?')) return;
+  }
   var r = await api('/api/padel-americano/' + T.turniir.id + '/kell', { method: 'POST', body: JSON.stringify({ voor: voor }) });
   if (!r.ok) { rpTeata(r.veateade || 'Viga'); return; }
+  if (voor) valitudVoor = voor;
   if (voor && T.turniir.staatus === 'ootel') rpTeata('Kell käib, aga turniir pole veel LIVE — mängijad ja suur ekraan näevad seda alles pärast „Pane LIVE“.');
   await laadiTurniir(T.turniir.id, true);
 }
