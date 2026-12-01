@@ -47,6 +47,10 @@ function looTabelid() {
     muudetud TIMESTAMP
   );
   CREATE INDEX IF NOT EXISTS padel_americano_mangud_turniir ON padel_americano_mangud (turniir_id, voor);
+  -- Mängija vahetus/eemaldamine (dets 2026): lahkunud mängija jääb alles (tema mängitud mängud ja
+  -- punktid jäävad pingeritta), aga uutesse voorudesse teda enam ei panda.
+  ALTER TABLE padel_americano_mangijad ADD COLUMN IF NOT EXISTS aktiivne BOOLEAN NOT NULL DEFAULT true;
+  ALTER TABLE padel_americano_mangijad ADD COLUMN IF NOT EXISTS asendas_id INTEGER REFERENCES padel_americano_mangijad(id) ON DELETE SET NULL;
 `).catch(err => { tabelidValmis = null; throw err; });
   return tabelidValmis;
 }
@@ -94,6 +98,143 @@ async function salvestaVoorud(client, turniirId, voorud, algusVoor) {
   }
 }
 
+async function aktiivsedIdd(client, turniirId) {
+  return (await client.query('SELECT id FROM padel_americano_mangijad WHERE turniir_id=$1 AND aktiivne ORDER BY jrk, id', [turniirId])).rows.map(r => r.id);
+}
+
+// Genereerib uuesti kõik voorud, mida pole veel alustatud: need, mis tulevad PÄRAST viimast vooru,
+// kus on mõni skoor sisestatud. Juba mängitud voorud (ja pooleli voor) jäävad puutumata.
+// Voorude arv jääb samaks. Kasutatakse pärast mängija lisamist/eemaldamist/tagasitoomist.
+async function genereeriTulevased(client, turniir) {
+  const id = turniir.id;
+  const ids = await aktiivsedIdd(client, id);
+  if (ids.length < 4) throw new Error('Alles jääks alla 4 mängija — nii ei saa mängida');
+  const v = await client.query(
+    `SELECT COALESCE(MAX(voor) FILTER (WHERE skoor_a IS NOT NULL OR skoor_b IS NOT NULL), 0) AS mangitud,
+            COALESCE(MAX(voor), 0) AS viimane
+     FROM padel_americano_mangud WHERE turniir_id=$1`, [id]);
+  const mangitud = v.rows[0].mangitud;
+  const tulevasi = v.rows[0].viimane - mangitud;
+  if (tulevasi <= 0) return { uuesti: 0, alates: null, korduvaidPaarilisi: 0 };
+  await client.query('DELETE FROM padel_americano_mangud WHERE turniir_id=$1 AND voor > $2', [id, mangitud]);
+  const alles = (await client.query('SELECT voor, a1, a2, b1, b2 FROM padel_americano_mangud WHERE turniir_id=$1', [id])).rows;
+  const h = A.ajaluguMangudest(ids, alles);
+  const kava = A.genereeriAjakava(ids, turniir.valjakud, tulevasi, 1000, h);
+  await salvestaVoorud(client, id, kava.voorud, mangitud + 1);
+  return { uuesti: tulevasi, alates: mangitud + 1, korduvaidPaarilisi: kava.korduvaidPaarilisi };
+}
+
+// Ühe mängija muudatus transaktsioonis: laeb mängija + turniiri (lukustatult), kontrollib, et turniir käib.
+async function mangijaTegevus(req, res, tegevus) {
+  const mid = tais(req.params.mid, 1, 2147483647);
+  if (!mid) return res.json({ ok: false, veateade: 'Vale päring' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const m = await client.query('SELECT * FROM padel_americano_mangijad WHERE id=$1', [mid]);
+    if (!m.rows.length) throw new Error('Mängijat ei leitud');
+    const t = await client.query('SELECT * FROM padel_americano_turniirid WHERE id=$1 FOR UPDATE', [m.rows[0].turniir_id]);
+    if (t.rows[0].staatus === 'lopetatud') throw new Error('Turniir on lõpetatud');
+    const tulemus = await tegevus(client, m.rows[0], t.rows[0]);
+    await client.query('COMMIT');
+    res.json(Object.assign({ ok: true }, tulemus || {}));
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.json({ ok: false, veateade: err.message });
+  } finally {
+    client.release();
+  }
+}
+
+// Uue osaleja andmed päringust; kontrollib, et sama nimega aktiivset mängijat turniiris juba pole.
+async function uusOsaleja(client, turniirId, body) {
+  const nimi = puhastaNimi(body.nimi);
+  if (!nimi) throw new Error('Sisesta nimi');
+  const olemas = await client.query(
+    'SELECT 1 FROM padel_americano_mangijad WHERE turniir_id=$1 AND aktiivne AND LOWER(nimi)=LOWER($2)', [turniirId, nimi]);
+  if (olemas.rows.length) throw new Error(nimi + ' on juba turniiris');
+  const jrk = (await client.query('SELECT COALESCE(MAX(jrk),-1)+1 AS j FROM padel_americano_mangijad WHERE turniir_id=$1', [turniirId])).rows[0].j;
+  return { nimi, worker_id: tais(body.worker_id, 1, 2147483647), kylaline_id: tais(body.kylaline_id, 1, 2147483647), jrk };
+}
+
+// ── MÄNGIJATE MUUTMINE TURNIIRI AJAL ──────────────────────────────────────
+// Nime parandus (nt kirjaviga) — punktid jäävad samale mängijale.
+router.put('/mangijad/:mid', (req, res) => mangijaTegevus(req, res, async (client, m) => {
+  const nimi = puhastaNimi(req.body.nimi);
+  if (!nimi) throw new Error('Sisesta nimi');
+  await client.query('UPDATE padel_americano_mangijad SET nimi=$1 WHERE id=$2', [nimi, m.id]);
+}));
+
+// ASENDA: uus inimene võtab üle kõik lahkuja veel mängimata mängud (ka pooleli vooru omad).
+// Lahkuja juba mängitud mängud ja punktid jäävad talle, asendaja alustab nullist.
+router.post('/mangijad/:mid/asenda', (req, res) => mangijaTegevus(req, res, async (client, m, t) => {
+  if (!m.aktiivne) throw new Error(m.nimi + ' on juba turniirist lahkunud');
+  const o = await uusOsaleja(client, t.id, req.body);
+  const uus = await client.query(
+    `INSERT INTO padel_americano_mangijad (turniir_id, nimi, worker_id, kylaline_id, jrk, asendas_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+    [t.id, o.nimi, o.worker_id, o.kylaline_id, o.jrk, m.id]);
+  const uid = uus.rows[0].id;
+  let muudetud = 0;
+  for (const veerg of ['a1', 'a2', 'b1', 'b2']) {
+    const r = await client.query(
+      `UPDATE padel_americano_mangud SET ${veerg}=$1 WHERE turniir_id=$2 AND ${veerg}=$3 AND skoor_a IS NULL AND skoor_b IS NULL`,
+      [uid, t.id, m.id]);
+    muudetud += r.rowCount;
+  }
+  await client.query('UPDATE padel_americano_mangijad SET aktiivne=false WHERE id=$1', [m.id]);
+  return { muudetudMange: muudetud };
+}));
+
+// EEMALDA (asendajat pole): mängija jääb pingeritta oma punktidega, aga alustamata voorud
+// genereeritakse ülejäänud mängijatega uuesti.
+router.post('/mangijad/:mid/eemalda', (req, res) => mangijaTegevus(req, res, async (client, m, t) => {
+  if (!m.aktiivne) throw new Error(m.nimi + ' on juba eemaldatud');
+  await client.query('UPDATE padel_americano_mangijad SET aktiivne=false WHERE id=$1', [m.id]);
+  const g = await genereeriTulevased(client, t);
+  // Pooleli voorus võib ta veel mõnes mängimata mängus kirjas olla
+  const pooleli = await client.query(
+    `SELECT COUNT(*)::int AS n FROM padel_americano_mangud WHERE turniir_id=$1 AND skoor_a IS NULL AND skoor_b IS NULL AND $2 IN (a1,a2,b1,b2)`,
+    [t.id, m.id]);
+  return Object.assign(g, { poolelijaanud: pooleli.rows[0].n });
+}));
+
+// TAASTA: eemaldatud mängija tuleb tagasi (nt sai siiski edasi mängida).
+router.post('/mangijad/:mid/taasta', (req, res) => mangijaTegevus(req, res, async (client, m, t) => {
+  if (m.aktiivne) throw new Error(m.nimi + ' on juba mängus');
+  const topelt = await client.query(
+    'SELECT 1 FROM padel_americano_mangijad WHERE turniir_id=$1 AND aktiivne AND LOWER(nimi)=LOWER($2)', [t.id, m.nimi]);
+  if (topelt.rows.length) throw new Error(m.nimi + ' on juba turniiris');
+  await client.query('UPDATE padel_americano_mangijad SET aktiivne=true WHERE id=$1', [m.id]);
+  return await genereeriTulevased(client, t);
+}));
+
+// LISA MÄNGIJA (hiljaks jäänu vms): alustamata voorud genereeritakse uuesti koos temaga.
+router.post('/:id/mangijad', async (req, res) => {
+  const id = tais(req.params.id, 1, 2147483647);
+  if (!id) return res.json({ ok: false, veateade: 'Vale päring' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const t = await client.query('SELECT * FROM padel_americano_turniirid WHERE id=$1 FOR UPDATE', [id]);
+    if (!t.rows.length) throw new Error('Turniiri ei leitud');
+    if (t.rows[0].staatus === 'lopetatud') throw new Error('Turniir on lõpetatud');
+    const n = (await client.query('SELECT COUNT(*)::int AS n FROM padel_americano_mangijad WHERE turniir_id=$1', [id])).rows[0].n;
+    if (n >= 60) throw new Error('Liiga palju mängijaid');
+    const o = await uusOsaleja(client, id, req.body);
+    await client.query(
+      `INSERT INTO padel_americano_mangijad (turniir_id, nimi, worker_id, kylaline_id, jrk) VALUES ($1,$2,$3,$4,$5)`,
+      [id, o.nimi, o.worker_id, o.kylaline_id, o.jrk]);
+    const g = await genereeriTulevased(client, t.rows[0]);
+    await client.query('COMMIT');
+    res.json(Object.assign({ ok: true }, g));
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.json({ ok: false, veateade: err.message });
+  } finally {
+    client.release();
+  }
+});
+
 // ── VALITAVAD MÄNGIJAD (Padeli mängijad + külalised) ──────────────────────
 router.get('/kandidaadid', async (req, res) => {
   try {
@@ -118,7 +259,7 @@ router.get('/', async (req, res) => {
   try {
     const r = await pool.query(`
       SELECT t.id, t.nimi, t.kuupaev, t.valjakud, t.kogu_aeg, t.mangu_aeg, t.staatus,
-        (SELECT COUNT(*) FROM padel_americano_mangijad m WHERE m.turniir_id = t.id)::int AS mangijaid,
+        (SELECT COUNT(*) FROM padel_americano_mangijad m WHERE m.turniir_id = t.id AND m.aktiivne)::int AS mangijaid,
         (SELECT COUNT(DISTINCT voor) FROM padel_americano_mangud g WHERE g.turniir_id = t.id)::int AS voore,
         (SELECT COUNT(*) FROM padel_americano_mangud g WHERE g.turniir_id = t.id AND g.skoor_a IS NOT NULL)::int AS mangitud,
         (SELECT COUNT(*) FROM padel_americano_mangud g WHERE g.turniir_id = t.id)::int AS mangu_kokku
@@ -200,7 +341,7 @@ router.get('/:id', async (req, res) => {
     const t = await pool.query('SELECT * FROM padel_americano_turniirid WHERE id=$1', [id]);
     if (!t.rows.length) return res.json({ ok: false, veateade: 'Turniiri ei leitud' });
     const m = await pool.query(`
-      SELECT m.id, m.nimi, m.worker_id, m.kylaline_id, m.jrk,
+      SELECT m.id, m.nimi, m.worker_id, m.kylaline_id, m.jrk, m.aktiivne, m.asendas_id,
         CASE WHEN m.worker_id IS NULL THEN NULL ELSE COALESCE(
           (SELECT pf.foto_url FROM padel_liikmed pf WHERE pf.worker_id = m.worker_id AND pf.foto_url IS NOT NULL ORDER BY pf.id DESC LIMIT 1),
           (SELECT af.foto_url FROM tootaja_admin_fotod af WHERE af.worker_id = m.worker_id LIMIT 1)) END AS foto_url
@@ -252,7 +393,8 @@ router.post('/:id/lisa-voor', async (req, res) => {
     const t = await client.query('SELECT * FROM padel_americano_turniirid WHERE id=$1 FOR UPDATE', [id]);
     if (!t.rows.length) throw new Error('Turniiri ei leitud');
     if (t.rows[0].staatus === 'lopetatud') throw new Error('Turniir on lõpetatud');
-    const ids = (await client.query('SELECT id FROM padel_americano_mangijad WHERE turniir_id=$1 ORDER BY jrk, id', [id])).rows.map(r => r.id);
+    const ids = await aktiivsedIdd(client, id);
+    if (ids.length < 4) throw new Error('Mängus on alla 4 mängija');
     const mangud = (await client.query('SELECT voor, a1, a2, b1, b2 FROM padel_americano_mangud WHERE turniir_id=$1', [id])).rows;
     const viimane = mangud.reduce((mx, m) => Math.max(mx, m.voor), 0);
     if (viimane >= 40) throw new Error('Rohkem voore lisada ei saa (max 40)');
@@ -299,7 +441,8 @@ router.post('/:id/sega', async (req, res) => {
     if (s.rows.length) throw new Error('Skoore on juba sisestatud — uuesti segada ei saa');
     const voore = (await client.query('SELECT COUNT(DISTINCT voor)::int AS n FROM padel_americano_mangud WHERE turniir_id=$1', [id])).rows[0].n
       || Math.floor(t.rows[0].kogu_aeg / t.rows[0].mangu_aeg);
-    const ids = (await client.query('SELECT id FROM padel_americano_mangijad WHERE turniir_id=$1 ORDER BY jrk, id', [id])).rows.map(r => r.id);
+    const ids = await aktiivsedIdd(client, id);
+    if (ids.length < 4) throw new Error('Mängus on alla 4 mängija');
     const kava = A.genereeriAjakava(ids, t.rows[0].valjakud, voore);
     await client.query('DELETE FROM padel_americano_mangud WHERE turniir_id=$1', [id]);
     await salvestaVoorud(client, id, kava.voorud, 1);

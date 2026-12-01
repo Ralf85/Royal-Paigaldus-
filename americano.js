@@ -122,15 +122,18 @@ function genereeriVoor(ids, valjakud, h, katseid) {
 }
 
 // Kogu turniiri ajakava. Proovib mitu korda (ajapiiranguga) ja valib parima.
+// algAjalugu (valikuline): juba mängitud voorude ajalugu — siis jätkatakse sealt (nt pärast
+// mängija vahetust genereeritakse ainult ülejäänud voorud, arvestades, kes on juba koos mänginud).
 // Tagastab { voorud: [[{valjak,a1,a2,b1,b2}]], korduvaidPaarilisi }
-function genereeriAjakava(ids, valjakud, voore, ajaPiirMs) {
+function genereeriAjakava(ids, valjakud, voore, ajaPiirMs, algAjalugu) {
   ajaPiirMs = ajaPiirMs || 1500;
   const algus = Date.now();
   let parim = null;
   let katse = 0;
   while (katse < 3 || Date.now() - algus < ajaPiirMs) {
     katse++;
-    const h = tyhiAjalugu(ids);
+    const h = algAjalugu ? kloon(algAjalugu) : tyhiAjalugu(ids);
+    ids.forEach(i => { if (!h.puhkas.has(i)) h.puhkas.set(i, 0); });
     const voorud = [];
     let hind = 0, kordusi = 0;
     for (let v = 0; v < voore; v++) {
