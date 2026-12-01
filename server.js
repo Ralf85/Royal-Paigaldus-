@@ -135,6 +135,8 @@ app.use('/api/xseeria', require('./routes/xseeria'));
 app.use('/api/arved', require('./routes/arved'));
 app.use('/api/markmed', require('./routes/markmed'));
 app.use('/api/padel', require('./routes/padel'));
+// PADEL AMERICANO — turniirid: väljakud + mänguaeg + osalejad -> süsteem genereerib voorud (iga mäng uus paariline), pingerida. Vt routes/padel-americano.js
+app.use('/api/padel-americano', require('./routes/padel-americano'));
 app.use('/api/webauthn', require('./routes/webauthn'));
 // LIDL LATVIA — eraldiseisev fotomoodul (oma tabelid, oma admini PIN, kogu liides inglise keeles).
 // Ei puuduta Eesti Lidli moodulit (/api/kristo) ega töökirjeid.
@@ -174,6 +176,7 @@ app.get('/xseeria-haldus', (req, res) => res.sendFile(path.join(__dirname, 'publ
 app.get('/arved-vaade', (req, res) => res.sendFile(path.join(__dirname, 'public', 'arved-vaade.html')));
 app.get('/minu-arved', (req, res) => res.sendFile(path.join(__dirname, 'public', 'minu-arved.html')));
 app.get('/padel', (req, res) => res.sendFile(path.join(__dirname, 'public', 'padel.html')));
+app.get('/padel-americano', (req, res) => res.sendFile(path.join(__dirname, 'public', 'padel-americano.html')));
 app.get('/padel-admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'padel-admin.html')));
 app.get('/remont', (req, res) => res.sendFile(path.join(__dirname, 'public', 'remont.html')));
 app.get('/pokker', (req, res) => res.sendFile(path.join(__dirname, 'public', 'pokker.html')));

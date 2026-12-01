@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Royal Paigaldus — Padel Americano</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0d0f13">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --bg: #0d0f13; --bg2: #13161c; --bg3: #1e2128; --border: rgba(255,255,255,0.06); --text: #e2e8f0; --text2: #bbb; --text3: #7a8290; --groen: #4ade80; --kuld: #fbbf24; --sinine: #60a5fa; --punane: #f87171; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; min-height: 100vh; padding: 16px; padding-bottom: 60px; max-width: 760px; margin: 0 auto; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+  .topbar h1 { font-size: 18px; font-weight: 800; }
+  .topbar h1 span { color: var(--groen); }
+  a.tagasi, .tagasi { color: var(--text2); text-decoration: none; font-size: 13px; cursor: pointer; background: none; border: none; font-family: inherit; padding: 0; }
+  select, input { background: var(--bg3); border: 0.5px solid var(--border); color: var(--text); border-radius: 8px; padding: 9px 10px; font-size: 14px; font-family: inherit; }
+  input:focus { outline: 1px solid var(--groen); }
+  .kaart { background: var(--bg2); border: 0.5px solid var(--border); border-radius: 14px; margin-bottom: 16px; overflow: hidden; }
+  .kaart-hdr { padding: 14px 18px; font-size: 15px; font-weight: 800; border-bottom: 0.5px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .kaart-body { padding: 16px 18px; }
+  .tyhi, .laadimine { padding: 24px 18px; text-align: center; color: var(--text3); font-size: 13px; }
+  .nupp { background: var(--groen); color: #06240f; border: none; border-radius: 8px; padding: 10px 16px; font-size: 14px; font-weight: 800; cursor: pointer; font-family: inherit; }
+  .nupp:disabled { opacity: .5; cursor: default; }
+  .nupp.hall { background: var(--bg3); color: var(--text); border: 0.5px solid var(--border); }
+  .nupp.punane { background: rgba(248,113,113,0.15); color: var(--punane); border: 0.5px solid #7f1d1d; }
+  .nupp.pisike { padding: 6px 10px; font-size: 12px; }
+  .nupp.lai { width: 100%; padding: 14px; font-size: 15px; }
+  .vihje { font-size: 12px; color: var(--text3); margin-top: 6px; line-height: 1.4; }
+  .hoiatus { font-size: 12px; color: var(--kuld); margin-top: 6px; }
+
+  /* Nimekiri */
+  .t-rida { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 0.5px solid var(--border); cursor: pointer; }
+  .t-rida:last-child { border-bottom: none; }
+  .t-rida:hover { background: var(--bg3); }
+  .t-rida .nimi { font-weight: 700; flex: 1; min-width: 0; }
+  .t-rida small { display: block; color: var(--text3); font-size: 12px; font-weight: 400; margin-top: 2px; }
+  .silt { font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 6px; white-space: nowrap; }
+  .silt.kaimas { background: rgba(74,222,128,0.14); color: var(--groen); }
+  .silt.lopetatud { background: var(--bg3); color: var(--text3); }
+
+  /* Uus turniir */
+  .samm { display: flex; gap: 12px; padding: 16px 18px; border-bottom: 0.5px solid var(--border); }
+  .samm:last-child { border-bottom: none; }
+  .samm-nr { width: 26px; height: 26px; border-radius: 50%; background: var(--groen); color: #06240f; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .samm-sisu { flex: 1; min-width: 0; }
+  .samm-pealkiri { font-weight: 800; font-size: 14px; margin-bottom: 10px; }
+  .stepper { display: inline-flex; align-items: center; background: var(--bg3); border-radius: 10px; overflow: hidden; }
+  .stepper button { background: none; border: none; color: var(--text); font-size: 22px; width: 46px; height: 44px; cursor: pointer; }
+  .stepper span { min-width: 40px; text-align: center; font-size: 20px; font-weight: 800; }
+  .ajad { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ajad label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .5px; font-weight: 700; display: block; margin-bottom: 4px; }
+  .ajad input { width: 100%; font-size: 16px; font-weight: 700; }
+  .kiir { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .kiir button { background: var(--bg3); border: 0.5px solid var(--border); color: var(--text2); border-radius: 14px; padding: 4px 10px; font-size: 12px; cursor: pointer; font-family: inherit; }
+  .kokkuvote { margin-top: 10px; background: rgba(74,222,128,0.08); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--groen); font-weight: 600; }
+  .chipid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--bg3); border: 1px solid var(--border); color: var(--text2); border-radius: 20px; padding: 5px 12px 5px 5px; font-size: 13px; font-weight: 600; cursor: pointer; user-select: none; }
+  .chip.valitud { background: rgba(74,222,128,0.16); border-color: var(--groen); color: var(--text); }
+  .chip .x { color: var(--text3); margin-left: 2px; }
+  .lisa-nimi { display: flex; gap: 8px; margin-top: 10px; }
+  .lisa-nimi input { flex: 1; min-width: 0; }
+  .valitud-loend { margin-top: 12px; }
+
+  /* Turniir */
+  .t-pais { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .t-pais h2 { font-size: 20px; font-weight: 800; }
+  .t-pais small { color: var(--text3); font-size: 12px; display: block; margin-top: 3px; }
+  table.pingerida { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .pingerida th { text-align: right; padding: 8px 6px; color: var(--text3); font-size: 10px; text-transform: uppercase; letter-spacing: .5px; border-bottom: 0.5px solid var(--border); font-weight: 700; }
+  .pingerida th:nth-child(2) { text-align: left; }
+  .pingerida td { padding: 8px 6px; border-bottom: 0.5px solid var(--border); text-align: right; font-variant-numeric: tabular-nums; }
+  .pingerida td:nth-child(2) { text-align: left; font-weight: 700; }
+  .pingerida tr:last-child td { border-bottom: none; }
+  .pingerida td.koht { width: 30px; text-align: center; font-weight: 800; color: var(--text3); }
+  .pingerida td.p { font-weight: 800; font-size: 15px; color: var(--groen); }
+  .pingerida tr.mina td:nth-child(2) { color: var(--groen); }
+  .nimi-lahter { display: flex; align-items: center; min-width: 0; }
+  .nimi-lahter span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .voorud { display: flex; gap: 6px; overflow-x: auto; padding: 12px 18px; border-bottom: 0.5px solid var(--border); scrollbar-width: none; }
+  .voorud::-webkit-scrollbar { display: none; }
+  .voor-chip { flex-shrink: 0; background: var(--bg3); border: 1px solid var(--border); color: var(--text2); border-radius: 10px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer; position: relative; }
+  .voor-chip.aktiivne { background: var(--groen); color: #06240f; border-color: var(--groen); }
+  .voor-chip.valmis::after { content: '✓'; font-size: 10px; margin-left: 4px; }
+  .voor-chip.kaib { border-color: var(--kuld); }
+  .kell { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px; border-bottom: 0.5px solid var(--border); flex-wrap: wrap; }
+  .kell .aeg { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+  .kell .aeg.labi { color: var(--punane); }
+  .kell .aeg.vaike { color: var(--kuld); }
+  .valjak { margin: 14px 18px; background: var(--bg3); border-radius: 12px; padding: 12px; }
+  .valjak-nr { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .6px; font-weight: 800; margin-bottom: 10px; }
+  .mang { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; }
+  .paar { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .paar.b { align-items: flex-end; text-align: right; }
+  .m-nimi { font-weight: 700; font-size: 14px; display: flex; align-items: center; min-width: 0; }
+  .paar.b .m-nimi { flex-direction: row-reverse; }
+  .paar.b .m-nimi img, .paar.b .m-nimi .av { margin-right: 0 !important; margin-left: 8px; }
+  .m-nimi span.n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-nimi.mina span.n { color: var(--groen); }
+  .skoor { display: flex; align-items: center; gap: 6px; }
+  .skoor input { width: 54px; height: 48px; text-align: center; font-size: 22px; font-weight: 800; padding: 0; }
+  .skoor .kriips { color: var(--text3); font-weight: 800; }
+  .paar.voitja .m-nimi span.n { color: var(--kuld); }
+  .salvestatud { font-size: 11px; color: var(--groen); text-align: center; height: 14px; margin-top: 6px; }
+  .puhkavad { margin: 0 18px 16px; font-size: 13px; color: var(--text3); }
+  .puhkavad b { color: var(--text2); }
+  .tegevused { display: flex; gap: 8px; flex-wrap: wrap; padding: 14px 18px; border-top: 0.5px solid var(--border); }
+  .teade { padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-top: 10px; }
+  .teade.viga { background: rgba(248,113,113,0.12); color: var(--punane); }
+  .teade.ok { background: rgba(74,222,128,0.12); color: var(--groen); }
+  @media (max-width: 420px) {
+    body { padding: 12px; }
+    .valjak { margin: 12px; padding: 10px; }
+    .m-nimi { font-size: 13px; }
+    .skoor input { width: 46px; height: 44px; font-size: 20px; }
+    .pingerida .peida { display: none; }
+  }
+</style>
+  <script src="/dialoog.js"></script>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>🏆 <span>Padel</span> Americano</h1>
+      <a class="tagasi" href="/padel">← Tagasi Padeli lehele</a>
+    </div>
+  </div>
+
+  <div id="lubamatuTeade" style="display:none" class="tyhi">Sul pole Padel mooduli ligipääsu. Palun küsi adminilt.</div>
+
+  <!-- TURNIIRIDE NIMEKIRI -->
+  <div id="vaadeNimekiri" style="display:none">
+    <button class="nupp lai" onclick="avaUus()" style="margin-bottom:16px">+ Uus Americano turniir</button>
+    <div class="kaart">
+      <div class="kaart-hdr">Turniirid</div>
+      <div id="turniiriLoend"><div class="laadimine">Laadimine...</div></div>
+    </div>
+  </div>
+
+  <!-- UUS TURNIIR -->
+  <div id="vaadeUus" style="display:none">
+    <button class="tagasi" onclick="avaNimekiri()" style="margin-bottom:12px">← Turniiride nimekiri</button>
+    <div class="kaart">
+      <div class="kaart-hdr">Uus Americano turniir</div>
+      <div class="samm">
+        <div class="samm-nr">1</div>
+        <div class="samm-sisu">
+          <div class="samm-pealkiri">Väljakute arv</div>
+          <div class="stepper">
+            <button type="button" onclick="muudaValjakud(-1)">−</button>
+            <span id="valjakudArv">2</span>
+            <button type="button" onclick="muudaValjakud(1)">+</button>
+          </div>
+        </div>
+      </div>
+      <div class="samm">
+        <div class="samm-nr">2</div>
+        <div class="samm-sisu">
+          <div class="samm-pealkiri">Mänguaeg</div>
+          <div class="ajad">
+            <div>
+              <label>Kokku (min)</label>
+              <input type="number" id="koguAeg" inputmode="numeric" min="5" value="90" oninput="uuendaKokkuvotet()">
+              <div class="kiir"><button type="button" onclick="pane('koguAeg',60)">60</button><button type="button" onclick="pane('koguAeg',90)">90</button><button type="button" onclick="pane('koguAeg',120)">120</button></div>
+            </div>
+            <div>
+              <label>Üks mäng (min)</label>
+              <input type="number" id="manguAeg" inputmode="numeric" min="3" value="15" oninput="uuendaKokkuvotet()">
+              <div class="kiir"><button type="button" onclick="pane('manguAeg',10)">10</button><button type="button" onclick="pane('manguAeg',12)">12</button><button type="button" onclick="pane('manguAeg',15)">15</button><button type="button" onclick="pane('manguAeg',20)">20</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="samm">
+        <div class="samm-nr">3</div>
+        <div class="samm-sisu">
+          <div class="samm-pealkiri">Osalejad <span id="osalejaArv" style="color:var(--groen)"></span></div>
+          <div class="chipid" id="kandidaadid"><div class="laadimine">Laadimine...</div></div>
+          <div class="lisa-nimi">
+            <input type="text" id="uusNimi" placeholder="Lisa nimi (külaline)" maxlength="60" onkeydown="if(event.key==='Enter'){event.preventDefault();lisaVabaNimi();}">
+            <button class="nupp hall" type="button" onclick="lisaVabaNimi()">Lisa</button>
+          </div>
+          <div class="valitud-loend chipid" id="vabadNimed"></div>
+        </div>
+      </div>
+      <div class="samm" style="display:block">
+        <div class="ajad" style="margin-bottom:10px">
+          <div><label>Turniiri nimi</label><input type="text" id="tNimi" maxlength="80" placeholder="Americano"></div>
+          <div><label>Kuupäev</label><input type="date" id="tKuupaev"></div>
+        </div>
+        <div id="kokkuvote" class="kokkuvote"></div>
+        <div id="kokkuvoteHoiatus" class="hoiatus"></div>
+        <button class="nupp lai" id="looNupp" onclick="looTurniir()" style="margin-top:14px">🎾 Genereeri mängud</button>
+        <div id="uusTeade"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ÜKS TURNIIR -->
+  <div id="vaadeTurniir" style="display:none">
+    <button class="tagasi" onclick="avaNimekiri()" style="margin-bottom:12px">← Turniiride nimekiri</button>
+    <div class="t-pais">
+      <div><h2 id="tPealkiri"></h2><small id="tAlam"></small></div>
+      <span id="tStaatus"></span>
+    </div>
+
+    <div class="kaart">
+      <div class="kaart-hdr">🏅 Pingerida <span id="pingeAlam" style="font-size:12px;color:var(--text3);font-weight:600"></span></div>
+      <div id="pingerida"></div>
+    </div>
+
+    <div class="kaart">
+      <div class="voorud" id="voorud"></div>
+      <div id="voorSisu"></div>
+      <div class="tegevused" id="tegevused"></div>
+    </div>
+  </div>
+
+<script>
+var TOKEN = localStorage.getItem('workerToken') || localStorage.getItem('adminToken') || '';
+if (!TOKEN) window.location.replace('/');
+
+function api(url, opts) {
+  opts = opts || {};
+  opts.headers = Object.assign({ 'Content-Type': 'application/json', 'x-session-token': TOKEN }, opts.headers || {});
+  return fetch(url, opts).then(function(r) { return r.json(); }).catch(function() { return { ok: false, veateade: 'Ühenduse viga' }; });
+}
+function escH(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function(c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function fmtKpS(kp) { var o = String(kp || '').slice(0, 10).split('-'); return o.length === 3 ? o[2] + '.' + o[1] + '.' + o[0] : ''; }
+function tanaVoti() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function avatarHtml(fotoUrl, nimi, suurus) {
+  suurus = suurus || 26;
+  if (fotoUrl) return '<img class="av" src="' + escH(fotoUrl) + '" style="width:' + suurus + 'px;height:' + suurus + 'px;border-radius:50%;object-fit:cover;flex-shrink:0;margin-right:8px">';
+  var initsiaal = (nimi || '?').charAt(0).toUpperCase();
+  return '<span class="av" style="display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:' + suurus + 'px;height:' + suurus + 'px;border-radius:50%;background:var(--bg2);color:var(--text3);font-size:' + Math.round(suurus * 0.42) + 'px;font-weight:800;margin-right:8px">' + escH(initsiaal) + '</span>';
+}
+function naita(id) {
+  ['vaadeNimekiri', 'vaadeUus', 'vaadeTurniir'].forEach(function(v) { document.getElementById(v).style.display = v === id ? 'block' : 'none'; });
+  window.scrollTo(0, 0);
+}
+function teade(elId, tekst, tyyp) { document.getElementById(elId).innerHTML = tekst ? '<div class="teade ' + (tyyp || 'viga') + '">' + escH(tekst) + '</div>' : ''; }
+
+// ── KÄIVITUS JA NAVIGEERIMINE ────────────────────────────────────────
+async function init() {
+  var kontroll = await api('/api/padel/kontroll');
+  if (!kontroll.lubatud) { document.getElementById('lubamatuTeade').style.display = 'block'; return; }
+  var id = parseInt(new URLSearchParams(location.search).get('id'), 10);
+  if (id) avaTurniir(id, true); else avaNimekiri(true);
+}
+window.addEventListener('popstate', function() {
+  var id = parseInt(new URLSearchParams(location.search).get('id'), 10);
+  if (id) avaTurniir(id, true); else avaNimekiri(true);
+});
+function seaUrl(id, asendaAinult) {
+  var url = id ? '/padel-americano?id=' + id : '/padel-americano';
+  if (location.pathname + location.search === url) return;
+  if (asendaAinult) history.replaceState(null, '', url); else history.pushState(null, '', url);
+}
+
+// ── NIMEKIRI ──────────────────────────────────────────────────────────
+async function avaNimekiri(urlilt) {
+  peataUuendus();
+  if (!urlilt) seaUrl(null);
+  naita('vaadeNimekiri');
+  var r = await api('/api/padel-americano');
+  var div = document.getElementById('turniiriLoend');
+  if (!r.ok) { div.innerHTML = '<div class="tyhi">' + escH(r.veateade || 'Viga') + '</div>'; return; }
+  if (!r.turniirid.length) { div.innerHTML = '<div class="tyhi">Veel pole ühtegi turniiri. Alusta ülevalt nupust.</div>'; return; }
+  div.innerHTML = r.turniirid.map(function(t) {
+    return '<div class="t-rida" onclick="avaTurniir(' + t.id + ')">'
+      + '<div class="nimi">' + escH(t.nimi) + '<small>' + fmtKpS(t.kuupaev) + ' · ' + t.mangijaid + ' mängijat · ' + t.valjakud + ' väljak' + (t.valjakud > 1 ? 'ut' : '') + ' · ' + t.voore + ' vooru · ' + t.mangitud + '/' + t.mangu_kokku + ' mängitud</small></div>'
+      + '<span class="silt ' + t.staatus + '">' + (t.staatus === 'lopetatud' ? 'LÕPETATUD' : 'KÄIB') + '</span>'
+      + '</div>';
+  }).join('');
+}
+
+// ── UUS TURNIIR ────────────────────────────────────────────────────────
+var valjakud = 2;
+var kandidaadid = [];
+var valitud = {};      // võti -> { nimi, worker_id, kylaline_id }
+var vabadNimed = [];   // vabalt sisestatud nimed
+
+async function avaUus() {
+  naita('vaadeUus');
+  document.getElementById('tKuupaev').value = tanaVoti();
+  document.getElementById('tNimi').value = '';
+  teade('uusTeade', '');
+  uuendaKokkuvotet();
+  if (!kandidaadid.length) {
+    var r = await api('/api/padel-americano/kandidaadid');
+    if (!r.ok) { document.getElementById('kandidaadid').innerHTML = '<div class="tyhi">' + escH(r.veateade || 'Viga') + '</div>'; return; }
+    kandidaadid = r.kandidaadid;
+    // Looja ise vaikimisi valitud
+    if (r.mina) kandidaadid.forEach(function(k) { if (k.worker_id === r.mina) valitud['w' + k.worker_id] = k; });
+  }
+  renderKandidaadid();
+}
+function kandidaadiVoti(k) { return k.worker_id ? 'w' + k.worker_id : 'k' + k.kylaline_id; }
+function renderKandidaadid() {
+  var div = document.getElementById('kandidaadid');
+  if (!kandidaadid.length) div.innerHTML = '<div class="vihje">Padeli mängijaid pole — lisa nimed allpool.</div>';
+  else div.innerHTML = kandidaadid.map(function(k) {
+    var v = kandidaadiVoti(k);
+    return '<span class="chip' + (valitud[v] ? ' valitud' : '') + '" onclick="lylitaKandidaat(\'' + v + '\')">'
+      + avatarHtml(k.foto_url, k.nimi, 24).replace('margin-right:8px', 'margin-right:0') + escH(k.nimi) + '</span>';
+  }).join('');
+  document.getElementById('vabadNimed').innerHTML = vabadNimed.map(function(n, i) {
+    return '<span class="chip valitud" onclick="eemaldaVabaNimi(' + i + ')">' + avatarHtml(null, n, 24).replace('margin-right:8px', 'margin-right:0') + escH(n) + ' <span class="x">✕</span></span>';
+  }).join('');
+  uuendaKokkuvotet();
+}
+function lylitaKandidaat(v) {
+  if (valitud[v]) delete valitud[v];
+  else { var k = kandidaadid.filter(function(x) { return kandidaadiVoti(x) === v; })[0]; if (k) valitud[v] = k; }
+  renderKandidaadid();
+}
+function lisaVabaNimi() {
+  var inp = document.getElementById('uusNimi');
+  var n = inp.value.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
+  if (!n) return;
+  var kokku = koikOsalejad().map(function(o) { return o.nimi.toLowerCase(); });
+  if (kokku.indexOf(n.toLowerCase()) >= 0) { inp.value = ''; return; }
+  // Kui sama nimega Padeli mängija on olemas, vali tema
+  var k = kandidaadid.filter(function(x) { return x.nimi.toLowerCase() === n.toLowerCase(); })[0];
+  if (k) valitud[kandidaadiVoti(k)] = k; else vabadNimed.push(n);
+  inp.value = '';
+  renderKandidaadid();
+  inp.focus();
+}
+function eemaldaVabaNimi(i) { vabadNimed.splice(i, 1); renderKandidaadid(); }
+function koikOsalejad() {
+  var l = Object.keys(valitud).map(function(v) { var k = valitud[v]; return { nimi: k.nimi, worker_id: k.worker_id, kylaline_id: k.kylaline_id }; });
+  vabadNimed.forEach(function(n) { l.push({ nimi: n }); });
+  return l;
+}
+function muudaValjakud(d) { valjakud = Math.max(1, Math.min(10, valjakud + d)); document.getElementById('valjakudArv').textContent = valjakud; uuendaKokkuvotet(); }
+function pane(id, v) { document.getElementById(id).value = v; uuendaKokkuvotet(); }
+function uuendaKokkuvotet() {
+  var n = koikOsalejad().length;
+  var kogu = parseInt(document.getElementById('koguAeg').value, 10) || 0;
+  var mang = parseInt(document.getElementById('manguAeg').value, 10) || 0;
+  var voore = mang > 0 ? Math.floor(kogu / mang) : 0;
+  document.getElementById('osalejaArv').textContent = n ? '(' + n + ')' : '';
+  var mangib = Math.min(valjakud * 4, Math.floor(n / 4) * 4);
+  var puhkab = n - mangib;
+  var tekst = voore + ' vooru × ' + mang + ' min';
+  if (n >= 4) {
+    tekst += ' · voorus mängib ' + mangib + (puhkab ? ', puhkab ' + puhkab : '');
+    if (mangib < valjakud * 4) tekst += ' (kasutusel ' + (mangib / 4) + ' väljak' + (mangib / 4 > 1 ? 'ut' : '') + ')';
+  }
+  document.getElementById('kokkuvote').textContent = tekst;
+  var hoiatus = '';
+  if (n > 0 && n < 4) hoiatus = 'Vaja vähemalt 4 osalejat.';
+  else if (n >= 4) {
+    var maxV = Math.floor((n - 1) * n / mangib);
+    if (voore > maxV) hoiatus = '⚠️ ' + n + ' mängijaga saab ilma paarilist kordamata mängida kuni ' + maxV + ' vooru — üle selle mõni paar kordub.';
+  }
+  document.getElementById('kokkuvoteHoiatus').textContent = hoiatus;
+}
+async function looTurniir() {
+  var osalejad = koikOsalejad();
+  if (osalejad.length < 4) { teade('uusTeade', 'Vali vähemalt 4 osalejat'); return; }
+  var nupp = document.getElementById('looNupp');
+  nupp.disabled = true; nupp.textContent = 'Genereerin...';
+  var r = await api('/api/padel-americano', { method: 'POST', body: JSON.stringify({
+    nimi: document.getElementById('tNimi').value.trim() || ('Americano ' + fmtKpS(document.getElementById('tKuupaev').value)),
+    kuupaev: document.getElementById('tKuupaev').value,
+    valjakud: valjakud,
+    kogu_aeg: document.getElementById('koguAeg').value,
+    mangu_aeg: document.getElementById('manguAeg').value,
+    osalejad: osalejad
+  }) });
+  nupp.disabled = false; nupp.textContent = '🎾 Genereeri mängud';
+  if (!r.ok) { teade('uusTeade', r.veateade || 'Viga'); return; }
+  valitud = {}; vabadNimed = []; kandidaadid = [];
+  avaTurniir(r.id);
+}
+
+// ── TURNIIR ─────────────────────────────────────────────────────────────
+var T = null;            // viimased andmed serverist
+var valitudVoor = null;
+var ajaNihe = 0;         // serveri kell - telefoni kell (ms)
+var uuendusTaimer = null, kellaTaimer = null;
+var kellLopetatudTeavitatud = {};
+
+function peataUuendus() { clearInterval(uuendusTaimer); clearInterval(kellaTaimer); uuendusTaimer = kellaTaimer = null; }
+
+async function avaTurniir(id, urlilt) {
+  peataUuendus();
+  if (!urlilt) seaUrl(id);
+  naita('vaadeTurniir');
+  T = null; valitudVoor = null;
+  document.getElementById('pingerida').innerHTML = '<div class="laadimine">Laadimine...</div>';
+  document.getElementById('voorud').innerHTML = '';
+  document.getElementById('voorSisu').innerHTML = '';
+  document.getElementById('tegevused').innerHTML = '';
+  await laadiTurniir(id);
+  uuendusTaimer = setInterval(function() { if (T && !sisestusKaib()) laadiTurniir(T.turniir.id, true); }, 8000);
+  kellaTaimer = setInterval(uuendaKell, 500);
+}
+function sisestusKaib() { var a = document.activeElement; return a && a.tagName === 'INPUT' && a.closest && a.closest('#vaadeTurniir'); }
+
+async function laadiTurniir(id, vaikne) {
+  var r = await api('/api/padel-americano/' + id);
+  if (!r.ok) { if (!vaikne) document.getElementById('pingerida').innerHTML = '<div class="tyhi">' + escH(r.veateade || 'Viga') + '</div>'; return; }
+  ajaNihe = new Date(r.server_aeg).getTime() - Date.now();
+  T = r;
+  T.mapp = {};
+  r.mangijad.forEach(function(m) { T.mapp[m.id] = m; });
+  T.voorud = {};
+  r.mangud.forEach(function(g) { (T.voorud[g.voor] = T.voorud[g.voor] || []).push(g); });
+  T.voorNrid = Object.keys(T.voorud).map(Number).sort(function(a, b) { return a - b; });
+  if (!valitudVoor || !T.voorud[valitudVoor]) valitudVoor = vaikimisiVoor();
+  renderTurniir();
+}
+function voorValmis(nr) { return (T.voorud[nr] || []).every(function(g) { return g.skoor_a != null && g.skoor_b != null; }); }
+function vaikimisiVoor() {
+  if (T.turniir.voor_algus && T.turniir.aktiivne_voor && T.voorud[T.turniir.aktiivne_voor]) return T.turniir.aktiivne_voor;
+  for (var i = 0; i < T.voorNrid.length; i++) if (!voorValmis(T.voorNrid[i])) return T.voorNrid[i];
+  return T.voorNrid[T.voorNrid.length - 1] || 1;
+}
+
+function renderTurniir() {
+  var t = T.turniir;
+  document.getElementById('tPealkiri').textContent = t.nimi;
+  document.getElementById('tAlam').textContent = fmtKpS(t.kuupaev) + ' · ' + T.mangijad.length + ' mängijat · ' + t.valjakud + ' väljak' + (t.valjakud > 1 ? 'ut' : '') + ' · ' + t.mangu_aeg + ' min mäng';
+  document.getElementById('tStaatus').innerHTML = '<span class="silt ' + t.staatus + '">' + (t.staatus === 'lopetatud' ? 'LÕPETATUD' : 'KÄIB') + '</span>';
+  renderPingerida();
+  renderVoorud();
+  renderVoor();
+  renderTegevused();
+}
+
+// Pingerida: iga mängija saab oma paari punktid. Järjestus: punktid → vahe → võidud.
+function arvutaPingerida() {
+  var tab = {};
+  T.mangijad.forEach(function(m) { tab[m.id] = { m: m, p: 0, vastu: 0, mange: 0, v: 0, vi: 0, k: 0 }; });
+  T.mangud.forEach(function(g) {
+    if (g.skoor_a == null || g.skoor_b == null) return;
+    [[g.a1, g.a2, g.skoor_a, g.skoor_b], [g.b1, g.b2, g.skoor_b, g.skoor_a]].forEach(function(p) {
+      [p[0], p[1]].forEach(function(id) {
+        var r = tab[id]; if (!r) return;
+        r.p += p[2]; r.vastu += p[3]; r.mange++;
+        if (p[2] > p[3]) r.v++; else if (p[2] === p[3]) r.vi++; else r.k++;
+      });
+    });
+  });
+  return Object.keys(tab).map(function(k) { return tab[k]; }).sort(function(a, b) {
+    return (b.p - a.p) || ((b.p - b.vastu) - (a.p - a.vastu)) || (b.v - a.v) || a.m.nimi.localeCompare(b.m.nimi, 'et');
+  });
+}
+function renderPingerida() {
+  var read = arvutaPingerida();
+  var mangitud = T.mangud.filter(function(g) { return g.skoor_a != null && g.skoor_b != null; }).length;
+  document.getElementById('pingeAlam').textContent = mangitud + '/' + T.mangud.length + ' mängu';
+  var medalid = ['🥇', '🥈', '🥉'];
+  var eelmine = null, koht = 0;
+  var html = '<table class="pingerida"><thead><tr><th></th><th>Mängija</th><th>M</th><th class="peida">V-V-K</th><th>+/−</th><th>P</th></tr></thead><tbody>';
+  read.forEach(function(r, i) {
+    var vahe = r.p - r.vastu;
+    var voti = r.p + '|' + vahe;
+    if (voti !== eelmine) { koht = i + 1; eelmine = voti; }
+    var kohaTekst = mangitud && koht <= 3 ? medalid[koht - 1] : koht;
+    html += '<tr' + (T.mina && r.m.worker_id === T.mina ? ' class="mina"' : '') + '>'
+      + '<td class="koht">' + kohaTekst + '</td>'
+      + '<td><div class="nimi-lahter">' + avatarHtml(r.m.foto_url, r.m.nimi, 24) + '<span>' + escH(r.m.nimi) + '</span></div></td>'
+      + '<td>' + r.mange + '</td>'
+      + '<td class="peida">' + r.v + '-' + r.vi + '-' + r.k + '</td>'
+      + '<td>' + (vahe > 0 ? '+' : '') + vahe + '</td>'
+      + '<td class="p">' + r.p + '</td></tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById('pingerida').innerHTML = html;
+}
+
+function renderVoorud() {
+  var t = T.turniir;
+  document.getElementById('voorud').innerHTML = T.voorNrid.map(function(nr) {
+    var kl = 'voor-chip';
+    if (nr === valitudVoor) kl += ' aktiivne';
+    if (voorValmis(nr)) kl += ' valmis';
+    if (t.voor_algus && t.aktiivne_voor === nr) kl += ' kaib';
+    return '<span class="' + kl + '" onclick="valiVoor(' + nr + ')">Voor ' + nr + '</span>';
+  }).join('');
+  var akt = document.querySelector('.voor-chip.aktiivne');
+  if (akt) akt.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function valiVoor(nr) { valitudVoor = nr; renderVoorud(); renderVoor(); }
+
+function nimiHtml(id) {
+  var m = T.mapp[id] || { nimi: '?' };
+  return '<div class="m-nimi' + (T.mina && m.worker_id === T.mina ? ' mina' : '') + '">' + avatarHtml(m.foto_url, m.nimi, 26) + '<span class="n">' + escH(m.nimi) + '</span></div>';
+}
+function renderVoor() {
+  var mangud = T.voorud[valitudVoor] || [];
+  var lukus = T.turniir.staatus === 'lopetatud';
+  var html = '<div class="kell" id="kellRida"></div>';
+  html += mangud.map(function(g) {
+    var aVoit = g.skoor_a != null && g.skoor_b != null && g.skoor_a > g.skoor_b;
+    var bVoit = g.skoor_a != null && g.skoor_b != null && g.skoor_b > g.skoor_a;
+    return '<div class="valjak">'
+      + '<div class="valjak-nr">Väljak ' + g.valjak + '</div>'
+      + '<div class="mang">'
+      + '<div class="paar' + (aVoit ? ' voitja' : '') + '">' + nimiHtml(g.a1) + nimiHtml(g.a2) + '</div>'
+      + '<div class="skoor">'
+      + '<input type="number" inputmode="numeric" min="0" id="sa-' + g.id + '" value="' + (g.skoor_a == null ? '' : g.skoor_a) + '"' + (lukus ? ' disabled' : '') + ' onchange="salvestaSkoor(' + g.id + ')">'
+      + '<span class="kriips">:</span>'
+      + '<input type="number" inputmode="numeric" min="0" id="sb-' + g.id + '" value="' + (g.skoor_b == null ? '' : g.skoor_b) + '"' + (lukus ? ' disabled' : '') + ' onchange="salvestaSkoor(' + g.id + ')">'
+      + '</div>'
+      + '<div class="paar b' + (bVoit ? ' voitja' : '') + '">' + nimiHtml(g.b1) + nimiHtml(g.b2) + '</div>'
+      + '</div>'
+      + '<div class="salvestatud" id="ss-' + g.id + '"></div>'
+      + '</div>';
+  }).join('');
+  // Puhkajad
+  var mangivad = {};
+  mangud.forEach(function(g) { [g.a1, g.a2, g.b1, g.b2].forEach(function(x) { mangivad[x] = true; }); });
+  var puhkavad = T.mangijad.filter(function(m) { return !mangivad[m.id]; });
+  if (puhkavad.length) html += '<div class="puhkavad">☕ Puhkab: <b>' + puhkavad.map(function(m) { return escH(m.nimi); }).join(', ') + '</b></div>';
+  // Järgmine voor eelvaatena
+  var jargmine = T.voorud[valitudVoor + 1];
+  if (jargmine) html += '<div class="puhkavad">Järgmine voor: ' + jargmine.map(function(g) {
+    return 'V' + g.valjak + ': ' + escH(T.mapp[g.a1].nimi) + ' & ' + escH(T.mapp[g.a2].nimi) + ' vs ' + escH(T.mapp[g.b1].nimi) + ' & ' + escH(T.mapp[g.b2].nimi);
+  }).join(' · ') + '</div>';
+  document.getElementById('voorSisu').innerHTML = html;
+  uuendaKell();
+}
+
+async function salvestaSkoor(id) {
+  var a = document.getElementById('sa-' + id).value;
+  var b = document.getElementById('sb-' + id).value;
+  var ss = document.getElementById('ss-' + id);
+  // Salvestame alles siis, kui mõlemad lahtrid on täidetud või mõlemad tühjad
+  if ((a === '') !== (b === '')) { ss.style.color = 'var(--text3)'; ss.textContent = 'Sisesta ka teine skoor'; return; }
+  ss.style.color = 'var(--text3)'; ss.textContent = 'Salvestan...';
+  var r = await api('/api/padel-americano/mangud/' + id, { method: 'PUT', body: JSON.stringify({ skoor_a: a === '' ? null : a, skoor_b: b === '' ? null : b }) });
+  if (!r.ok) { ss.style.color = 'var(--punane)'; ss.textContent = r.veateade || 'Viga'; return; }
+  var g = T.mangud.filter(function(x) { return x.id === id; })[0];
+  if (g) { g.skoor_a = a === '' ? null : parseInt(a, 10); g.skoor_b = b === '' ? null : parseInt(b, 10); }
+  renderPingerida();
+  renderVoorud();
+  var uus = document.getElementById('ss-' + id);
+  if (uus) { uus.style.color = 'var(--groen)'; uus.textContent = '✓ Salvestatud'; }
+  // Paari võitja esiletõst
+  var el = document.getElementById('sa-' + id);
+  if (el && g) {
+    var paarid = el.closest('.mang').querySelectorAll('.paar');
+    paarid[0].classList.toggle('voitja', g.skoor_a != null && g.skoor_a > g.skoor_b);
+    paarid[1].classList.toggle('voitja', g.skoor_b != null && g.skoor_b > g.skoor_a);
+  }
+}
+
+// ── VOORU KELL ───────────────────────────────────────────────────────────
+function uuendaKell() {
+  var div = document.getElementById('kellRida');
+  if (!div || !T) return;
+  var t = T.turniir;
+  if (t.staatus === 'lopetatud') { div.style.display = 'none'; return; }
+  div.style.display = '';
+  var kaibSee = t.voor_algus && t.aktiivne_voor === valitudVoor;
+  var kaibMuu = t.voor_algus && t.aktiivne_voor !== valitudVoor;
+  var html;
+  if (kaibSee) {
+    var jaanud = Math.round((t.mangu_aeg * 60 * 1000 - (Date.now() + ajaNihe - new Date(t.voor_algus).getTime())) / 1000);
+    var kl = 'aeg';
+    var tekst;
+    if (jaanud <= 0) { kl += ' labi'; tekst = 'AEG LÄBI'; teavitaLopp(t.id + '-' + valitudVoor + '-' + t.voor_algus); }
+    else { if (jaanud <= 60) kl += ' vaike'; tekst = Math.floor(jaanud / 60) + ':' + String(jaanud % 60).padStart(2, '0'); }
+    html = '<span class="' + kl + '">' + tekst + '</span><button class="nupp hall pisike" onclick="kell(null)">⏹ Peata kell</button>';
+  } else {
+    html = '<span style="font-size:13px;color:var(--text3)">' + (kaibMuu ? '⏱ Praegu käib voor ' + t.aktiivne_voor : '⏱ ' + t.mangu_aeg + ' min') + '</span>'
+      + '<button class="nupp pisike" onclick="kell(' + valitudVoor + ')">▶ Alusta vooru ' + valitudVoor + '</button>';
+  }
+  if (div.getAttribute('data-html') !== html) { div.innerHTML = html; div.setAttribute('data-html', html); }
+}
+function teavitaLopp(voti) {
+  if (kellLopetatudTeavitatud[voti]) return;
+  kellLopetatudTeavitatud[voti] = true;
+  try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch (e) {}
+}
+async function kell(voor) {
+  var r = await api('/api/padel-americano/' + T.turniir.id + '/kell', { method: 'POST', body: JSON.stringify({ voor: voor }) });
+  if (!r.ok) { rpTeata(r.veateade || 'Viga'); return; }
+  await laadiTurniir(T.turniir.id, true);
+}
+
+// ── TEGEVUSED ────────────────────────────────────────────────────────────
+function renderTegevused() {
+  var t = T.turniir;
+  var html = '';
+  var skooreOn = T.mangud.some(function(g) { return g.skoor_a != null || g.skoor_b != null; });
+  if (t.staatus !== 'lopetatud') {
+    html += '<button class="nupp hall pisike" onclick="lisaVoor()">+ Lisa voor</button>';
+    var viimane = T.voorNrid[T.voorNrid.length - 1];
+    var viimaneTyhi = (T.voorud[viimane] || []).every(function(g) { return g.skoor_a == null && g.skoor_b == null; });
+    if (T.voorNrid.length > 1 && viimaneTyhi) html += '<button class="nupp hall pisike" onclick="eemaldaViimane()">− Eemalda viimane voor</button>';
+    if (!skooreOn) html += '<button class="nupp hall pisike" onclick="segaUuesti()">🔀 Sega uuesti</button>';
+    if (T.omanik) html += '<button class="nupp pisike" onclick="muudaStaatus(\'lopetatud\')">🏁 Lõpeta turniir</button>';
+  } else if (T.omanik) {
+    html += '<button class="nupp hall pisike" onclick="muudaStaatus(\'kaimas\')">↩ Ava uuesti</button>';
+  }
+  if (T.omanik) html += '<button class="nupp punane pisike" onclick="kustutaTurniir()" style="margin-left:auto">🗑 Kustuta</button>';
+  document.getElementById('tegevused').innerHTML = html;
+}
+async function lisaVoor() {
+  var r = await api('/api/padel-americano/' + T.turniir.id + '/lisa-voor', { method: 'POST' });
+  if (!r.ok) { rpTeata(r.veateade || 'Viga'); return; }
+  if (r.korduvaidPaarilisi) rpTeata('Uues voorus kordub ' + r.korduvaidPaarilisi + ' paarilist — kõik paarid on juba koos mänginud.');
+  valitudVoor = r.voor;
+  await laadiTurniir(T.turniir.id, true);
+}
+async function eemaldaViimane() {
+  if (!await rpKysi('Eemaldada viimane voor?')) return;
+  var r = await api('/api/padel-americano/' + T.turniir.id + '/viimane-voor', { method: 'DELETE' });
+  if (!r.ok) { rpTeata(r.veateade || 'Viga'); return; }
+  valitudVoor = null;
+  await laadiTurniir(T.turniir.id, true);
+}
+async function segaUuesti() {
+  if (!await rpKysi('Genereerida kõik voorud uuesti?')) return;
+  var r = await api('/api/padel-americano/' + T.turniir.id + '/sega', { method: 'POST' });
+  if (!r.ok) { rpTeata(r.veateade || 'Viga'); return; }
+  valitudVoor = null;
+  await laadiTurniir(T.turniir.id, true);
+}
+async function muudaStaatus(s) {
+  if (s === 'lopetatud' && !await rpKysi('Lõpetada turniir? Skoore enam muuta ei saa (saab hiljem uuesti avada).')) return;
+  var r = await api('/api/padel-americano/' + T.turniir.id + '/staatus', { method: 'PUT', body: JSON.stringify({ staatus: s }) });
+  if (!r.ok) { rpTeata(r.veateade || 'Viga'); return; }
+  await laadiTurniir(T.turniir.id, true);
+}
+async function kustutaTurniir() {
+  if (!await rpKysi('Kustutada turniir "' + T.turniir.nimi + '" koos kõigi tulemustega? Seda ei saa tagasi võtta.')) return;
+  var r = await api('/api/padel-americano/' + T.turniir.id, { method: 'DELETE' });
+  if (!r.ok) { rpTeata(r.veateade || 'Viga'); return; }
+  avaNimekiri();
+}
+
+init();
+</script>
+</body>
+</html>
