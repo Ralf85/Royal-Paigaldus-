@@ -80,6 +80,7 @@ async function arveldatavadGrupid(ettevoteId, algus, lopp, lisaTingimus, lisaPar
      LEFT JOIN arveldus a ON a.ettevote_id = t.ettevote_id AND a.kuupaev = t.kuupaev
           AND a.objekt_id = COALESCE(t.objekt_id, 0) AND a.lidl_projekt_id = COALESCE(t.lidl_projekt_id, 0)
      WHERE t.ettevote_id = $1 ${periood} ${lisa}
+       AND (COALESCE(t.tunnid, 0) > 0 OR COALESCE(t.kilomeetrid, 0) > 0) -- "📷 ainult pildid" kirjed (0 h) ei ole arveldus
      GROUP BY t.kuupaev, COALESCE(t.objekt_id, 0), COALESCE(t.lidl_projekt_id, 0), o.nimi, lp.nimi,
               a.arve_tunnid, a.arve_km, a.ule_vaadatud, a.valja_jaetud, a.tegelik_tunnid, a.tegelik_km
      ORDER BY t.kuupaev, (o.nimi IS NULL),

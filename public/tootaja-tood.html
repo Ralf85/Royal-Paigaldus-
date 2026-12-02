@@ -132,6 +132,14 @@
     .poe-seis-nupud button.valmis.sees { background: rgba(74,222,128,0.16); border-color: #4ade80; color: #86efac; }
     .poe-seis-nupud button.puudu.sees { background: rgba(251,191,36,0.16); border-color: #fbbf24; color: #fcd34d; }
     .poe-seis textarea { width: 100%; margin-top: 8px; min-height: 64px; background: #0d0f13; border: 1px solid #2b3039; border-radius: 8px; color: inherit; padding: 9px 11px; font-size: 15px; font-family: inherit; resize: vertical; }
+    .reziim-valik { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+    .reziim-valik button { background: transparent; border: 1px solid #3a4150; color: #9aa3b2; border-radius: 10px; padding: 10px 6px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .reziim-valik button.aktiivne { background: #1f3a5f; border-color: #4a90d9; color: #fff; }
+    .pildid-info { display: none; font-size: 13px; color: #9aa3b2; background: #1a2230; border: 1px dashed #3a4150; border-radius: 10px; padding: 10px; margin-bottom: 12px; line-height: 1.4; }
+    .pildid-reziim .pildid-info { display: block; }
+    .pildid-reziim #aeg-rida, .pildid-reziim #kirjeldus-grupp, .pildid-reziim #poe-seis-grupp, .pildid-reziim #kaaslased-grupp,
+    .pildid-reziim #mitu-objekti-grupp, .pildid-reziim #kopeeri-nupp, .pildid-reziim .lisavaljad > summary,
+    .pildid-reziim .lisavaljad-sisu > .vorm-rida:not(:first-child) { display: none !important; }
     .kopeeri-nupp { width: 100%; background: transparent; border: 1px dashed #3a4150; color: #9aa3b2; border-radius: 10px; padding: 10px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; margin-bottom: 12px; }
     .lisavaljad { border: 1px solid #2b3039; border-radius: 12px; margin-bottom: 12px; }
     .lisavaljad > summary { cursor: pointer; padding: 12px 14px; font-size: 14px; font-weight: 600; color: #cbd2dc; list-style: none; }
@@ -244,6 +252,12 @@
       <div class="lisa-hdr">➕ Lisa töökirje</div>
       <div class="lisa-body">
         <div class="ootel-riba" id="ootel-riba"></div>
+        <!-- Režiim: tavaline töökirje või ainult pildid (nt teise projekti pildid samas poes, tunde ei arvestata) -->
+        <div class="reziim-valik" id="reziim-valik">
+          <button type="button" id="reziim-too" class="aktiivne" onclick="seaReziim(false)">⏱ Töökirje</button>
+          <button type="button" id="reziim-pildid" onclick="seaReziim(true)">📷 Ainult pildid</button>
+        </div>
+        <div class="pildid-info" id="pildid-info">📷 <b>Ainult pildid</b> — vali projekt, pood ja pildid. Tunde ega km-i ei arvestata, palka ega arvet see ei mõjuta. Pildid jõuavad selle projekti ja poe kausta.</div>
         <button type="button" class="kopeeri-nupp" id="kopeeri-nupp" style="display:none" onclick="kopeeriEelmine()">↺ Täida eelmise kirje järgi</button>
         <!-- Lidl projekti valik (fotode kaustastruktuuri jaoks) — enne poodi, sest projekt tõstab oma poed nimekirjas ette -->
         <div class="vorm-rida" id="lidl-projekt-grupp" style="display:none">
@@ -272,7 +286,7 @@
             <div class="kaaslased-silt" id="mitu-objekti-info" style="margin-top:6px"></div>
           </div>
         </div>
-        <div class="vorm-rida col2">
+        <div class="vorm-rida col2" id="aeg-rida">
           <div class="vorm-grupp"><label>Algus</label><input type="time" id="algus" value="08:00"></div>
           <div class="vorm-grupp"><label>Lõpp</label><input type="time" id="lopp" value="17:00"></div>
         </div>
@@ -908,9 +922,82 @@
       if (k.vahele && k.vahele.length) t += ' · ⚠️ vahele jäi: ' + k.vahele.map(function(v) { return v.nimi + ' (' + v.pohjus + ')'; }).join(', ');
       return t;
     }
+    // ── AINULT PILDID režiim ─────────────────────────────────
+    var ainultPildid = false;
+    function seaReziim(pildid) {
+      ainultPildid = !!pildid;
+      document.getElementById('reziim-too').className = ainultPildid ? '' : 'aktiivne';
+      document.getElementById('reziim-pildid').className = ainultPildid ? 'aktiivne' : '';
+      // CSS-klass peidab tööaja, kirjelduse, poe seisu, kaaslased, mitu poodi ja km/lisakulu (kommentaar jääb)
+      document.querySelector('.lisa-body').classList.toggle('pildid-reziim', ainultPildid);
+      if (ainultPildid) document.getElementById('lisavaljad').open = true;
+      var nupp = document.getElementById('salvesta-nupp');
+      if (nupp && !salvestamine) nupp.textContent = ainultPildid ? '📷 Salvesta pildid' : 'Salvesta kirje';
+    }
+    async function lisaAinultPildid() {
+      var kuupaev = document.getElementById('kuupaev').value;
+      var objekt_id = document.getElementById('objekt').value || null;
+      var lidlProjektId = etteVoteTyyp === 'lidl' ? (document.getElementById('lidl-projekt-select').value || null) : null;
+      if (!kuupaev) { naitaTeade('❌ Vali kuupäev!', 'viga'); return; }
+      if (etteVoteTyyp === 'lidl' && !lidlProjektId) { naitaTeade('❌ Vali projekt, et pildid jõuaksid õigesse kausta!', 'viga'); return; }
+      if (!objekt_id) { naitaTeade('❌ Vali pood / objekt!', 'viga'); return; }
+      if (!valitudFotod.length) { naitaTeade('❌ Lisa vähemalt üks pilt!', 'viga'); return; }
+      var nyyd = new Date();
+      var kell = String(nyyd.getHours()).padStart(2, '0') + ':' + String(nyyd.getMinutes()).padStart(2, '0');
+      var keha = {
+        ettevote_id: ettevoteId, objekt_id: objekt_id, kuupaev: kuupaev,
+        kommentaar: document.getElementById('kommentaar').value || '',
+        lidl_projekt_id: lidlProjektId, ainult_pildid: true, algus: kell,
+        klient_id: window.rpKlientId ? rpKlientId() : null
+      };
+      salvestamine = true;
+      var nupp = document.getElementById('salvesta-nupp');
+      nupp.disabled = true;
+      nupp.className = 'salvesta-nupp laadib';
+      nupp.textContent = '⏳ Salvestab...';
+      setProgress('Salvestab...', 10);
+      var lopeta = function() {
+        salvestamine = false;
+        nupp.disabled = false;
+        nupp.className = 'salvesta-nupp';
+        nupp.textContent = ainultPildid ? '📷 Salvesta pildid' : 'Salvesta kirje';
+      };
+      try {
+        var r = await api('/api/tood/lisa', { method: 'POST', body: JSON.stringify(keha) });
+        if (!r || !r.ok) { naitaTeade('❌ ' + ((r && r.veateade) || 'Viga salvestamisel'), 'viga'); setProgress(null, null); lopeta(); return; }
+        var fotodKoopia = valitudFotod.slice();
+        valitudFotod = [];
+        document.getElementById('foto-kaamera').value = '';
+        document.getElementById('foto-album').value = '';
+        document.getElementById('foto-eelvaade').style.display = 'none';
+        document.getElementById('foto-grid').innerHTML = '';
+        var ebaonnestunud = await laePildid(r.kirjeId, fotodKoopia, nupp, 20);
+        setProgress(null, null);
+        document.getElementById('kommentaar').value = '';
+        naitaTeade((ebaonnestunud.length ? '⚠️ ' : '✅ ') + '📷 ' + (fotodKoopia.length - ebaonnestunud.length) + '/' + fotodKoopia.length + ' pilti salvestatud (tunde ei arvestatud)', ebaonnestunud.length ? 'viga' : 'ok');
+        kuuNihe = 0;
+        await laadiKirjed();
+        if (ebaonnestunud.length) {
+          pooleliKirjeId = r.kirjeId;
+          valitudFotod = ebaonnestunud;
+          uuendaFotoEelvaade();
+          lopeta();
+          naitaPooleliPildid();
+          return;
+        }
+        lopeta();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (e) {
+        console.error('Piltide salvestamise viga:', e);
+        naitaTeade('❌ Viga: ' + e.message, 'viga');
+        setProgress(null, null);
+        lopeta();
+      }
+    }
     async function lisaKirje() {
       if (salvestamine) return;
       if (pooleliKirjeId && valitudFotod.length) return saadaPuuduvadPildid();
+      if (ainultPildid) return lisaAinultPildid();
       var kuupaev = document.getElementById('kuupaev').value;
       var algus = document.getElementById('algus').value;
       var lopp = document.getElementById('lopp').value;
@@ -1219,6 +1306,7 @@
         if (k.kommentaar) tags += '<span class="kirje-tag kirjeldus">' + k.kommentaar + '</span>';
         if (k.koos_nimed) tags += '<span class="kirje-tag koos">👥 koos: ' + esc(k.koos_nimed) + '</span>';
         if (k.lisas_nimi) tags += '<span class="kirje-tag lisas">👤 lisas ' + esc(k.lisas_nimi) + '</span>';
+        if (k.ainult_pildid) tags += '<span class="kirje-tag koos" title="Ainult pildid — tunde ei arvestata">📷 ainult pildid</span>';
         if (k.jagatud_osa) tags += '<span class="kirje-tag koos" title="Üks transpordikirje, jagatud poodide vahel võrdselt">🚚 ' + esc(k.jagatud_osa) + '</span>';
         var pildid = pildidMap[k.id] || [];
         var pildiHTML = pildid.length ? '<div class="kirje-pildid">' + pildid.slice(0,6).map(function(p) {
@@ -1228,8 +1316,8 @@
           + '<div class="kirje-hdr">'
           + '<div class="kirje-kp"><div class="kirje-kp-paev">' + d.getDate() + '</div><div class="kirje-kp-kuu">' + KUUD_L[d.getMonth()] + '</div></div>'
           + '<div class="kirje-info"><div class="kirje-objekt">' + (k.objekt_nimi || k.ettevote_nimi) + '</div>'
-          + '<div class="kirje-aeg">' + k.algus.slice(0,5) + ' – ' + k.lopp.slice(0,5) + '</div></div>'
-          + '<div class="kirje-tunnid">' + parseFloat(k.tunnid).toFixed(1) + 'h</div>'
+          + '<div class="kirje-aeg">' + (k.ainult_pildid ? '📷 ainult pildid' : k.algus.slice(0,5) + ' – ' + k.lopp.slice(0,5)) + '</div></div>'
+          + '<div class="kirje-tunnid">' + (k.ainult_pildid ? '📷' : parseFloat(k.tunnid).toFixed(1) + 'h') + '</div>'
           + '</div>'
           + (tags ? '<div class="kirje-tags">' + tags + '</div>' : '')
           + pildiHTML

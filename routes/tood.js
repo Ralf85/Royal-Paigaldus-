@@ -30,7 +30,8 @@ const kaaslasteVeerud = pool.query(
   `ALTER TABLE tookirjed ADD COLUMN IF NOT EXISTS lisas_worker_id INTEGER;
    ALTER TABLE tookirjed ADD COLUMN IF NOT EXISTS koos_kirje_id INTEGER;
    ALTER TABLE tookirjed ADD COLUMN IF NOT EXISTS jagatud_grupp VARCHAR(50);
-   ALTER TABLE tookirjed ADD COLUMN IF NOT EXISTS jagatud_osa VARCHAR(10);`
+   ALTER TABLE tookirjed ADD COLUMN IF NOT EXISTS jagatud_osa VARCHAR(10);
+   ALTER TABLE tookirjed ADD COLUMN IF NOT EXISTS ainult_pildid BOOLEAN NOT NULL DEFAULT false;`
 ).catch(err => console.error('tookirjed kaaslaste veergude loomine ebaõnnestus:', err.message));
 
 // Loob kaaslastele oma töökirjed (kasutavad nii uue kirje lisamine kui olemasoleva muutmine).
@@ -158,7 +159,38 @@ router.get('/objektid/:ettevoteId', async (req, res) => {
 // Lidli aruannetes ja arvel oma osa ning kõik olemasolevad aruanded töötavad muutmata.
 // Lisakulu ja pildid jäävad esimesele kirjele; kaaslased lisatakse igale osale.
 function hhmm(min) { min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); }
+// "📷 AINULT PILDID": töötaja on poes muu töö pärast ja teeb teise projekti jaoks pildid ilma tunde
+// kirjutamata. Tekib 0-tunnine kirje märkega ainult_pildid — pildid on Lidl Eesti lehel õige projekti ja poe
+// all, aga palka, arvele ega arvelduse ülevaatesse see ei lähe (0 h, 0 km).
+async function lisaAinultPildid(req, res) {
+  const { ettevote_id, objekt_id, kuupaev, kommentaar, lidl_projekt_id } = req.body;
+  const klientId = req.body.klient_id ? String(req.body.klient_id).slice(0, 40) : null;
+  try {
+    await kaaslasteVeerud;
+    if (klientId) {
+      const olemas = await pool.query('SELECT id FROM tookirjed WHERE worker_id=$1 AND klient_id=$2', [req.session.workerId, klientId]);
+      if (olemas.rows.length) return res.json({ ok: true, tunnid: '0.00', kirjeId: olemas.rows[0].id, korduv: true, ainult_pildid: true });
+    }
+    if (!objekt_id) return res.json({ ok: false, veateade: 'Vali pood/objekt, mille kohta pildid on' });
+    if (await onKuuSuletud(kuupaev)) return res.json({ ok: false, veateade: SULETUD_TEADE });
+    const kell = /^\d{1,2}:\d{2}/.test(String(req.body.algus || '')) ? String(req.body.algus).slice(0, 5) : '12:00';
+    const r = await pool.query(
+      `INSERT INTO tookirjed (worker_id, ettevote_id, objekt_id, kuupaev, algus, lopp, tunnid, kommentaar, kilomeetrid, km_raha,
+         lisakulu_summa, lisakulu_selgitus, lidl_projekt_id, klient_id, km_soiduk, ainult_pildid)
+       VALUES ($1,$2,$3,$4,$5,$5,0,$6,0,0,0,'',$7,$8,'puudub',true) RETURNING id`,
+      [req.session.workerId, ettevote_id, objekt_id, kuupaev, kell, kommentaar || '', lidl_projekt_id || null, klientId]);
+    await pool.query(
+      `INSERT INTO audit_log (worker_id, tegevus, details, ip_aadress) VALUES ($1, $2, $3, $4)`,
+      [req.session.workerId, 'LISA_AINULT_PILDID', JSON.stringify({ kirje_id: r.rows[0].id, ettevote_id, objekt_id, kuupaev, lidl_projekt_id }), req.ip]);
+    res.json({ ok: true, tunnid: '0.00', km_raha: '0.00', kirjeId: r.rows[0].id, ainult_pildid: true });
+  } catch (err) {
+    console.error('ainult pildid:', err);
+    res.status(500).json({ ok: false, veateade: 'Serveri viga' });
+  }
+}
+
 router.post('/lisa', noudaSisslogimist, async (req, res) => {
+  if (req.body && req.body.ainult_pildid) return lisaAinultPildid(req, res);
   const objektid = Array.isArray(req.body.objektid)
     ? Array.from(new Set(req.body.objektid.map(x => parseInt(x, 10)).filter(x => x > 0))).slice(0, 30)
     : [];
@@ -538,6 +570,13 @@ router.put('/kirje/:id', noudaSisslogimist, async (req, res) => {
     // Suletud kuu: ei saa muuta kirjet, mis on suletud kuus, ega tõsta kirjet suletud kuusse
     if (await onKuuSuletud(vana.rows[0].kuupaev) || await onKuuSuletud(kuupaev)) return res.json({ ok: false, veateade: SULETUD_TEADE });
 
+    // "Ainult pildid" kirje jääb 0-tunniseks — muuta saab kuupäeva, kommentaari ja projekti
+    if (vana.rows[0].ainult_pildid) {
+      await pool.query(
+        `UPDATE tookirjed SET kuupaev=$1, kommentaar=$2, lidl_projekt_id=$3, muudetud_tootaja=NOW() WHERE id=$4`,
+        [kuupaev || vana.rows[0].kuupaev, kommentaar || '', lidl_projekt_id || vana.rows[0].lidl_projekt_id, req.params.id]);
+      return res.json({ ok: true, tunnid: '0.00' });
+    }
     let { tunnid } = tunnidKellaajast(algus, lopp);
     if (tunnid <= 0) return res.json({ ok: false, veateade: 'Kontrolli kellaaegu' });
     if (tunnid > 16) return res.json({ ok: false, veateade: 'Üle 16 tunni? Kontrolli kellaaegu' });
