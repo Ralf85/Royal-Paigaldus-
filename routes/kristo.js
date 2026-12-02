@@ -3,8 +3,9 @@ const router = express.Router();
 const { pool } = require('../db');
 const KRISTO_WORKER_ID = 17;
 function noudaKristo(req, res, next) {
+  if (req.session.isAdmin) return next(); // admin oma menüüst (Lidl → Pildid/Projektid), töötaja sessioonita
   if (!req.session.workerId) return res.status(401).json({ ok: false, veateade: 'Logi sisse' });
-  if (req.session.workerId !== KRISTO_WORKER_ID && !req.session.isAdmin) {
+  if (req.session.workerId !== KRISTO_WORKER_ID) {
     return res.status(403).json({ ok: false, veateade: 'Ligipääs keelatud' });
   }
   next();

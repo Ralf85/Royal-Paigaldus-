@@ -255,7 +255,11 @@
     if (!url || url.indexOf("res.cloudinary.com") < 0 || url.indexOf("/image/upload/") < 0) return url;
     return url.replace("/image/upload/", "/image/upload/c_fill,w_400,h_400,q_auto,f_auto/");
   }
-    var TOKEN = localStorage.getItem('workerToken') || '';
+    // ADMIN_REZIIM: admin avab selle lehe oma vasakult menüüst (/lidl-eesti?admin=1) — kasutatakse admini
+    // sisselogimist (adminToken), rolli vahetada pole vaja. Muidu nagu enne: töötaja / Lidl Eesti konto.
+    var ADMIN_REZIIM = new URLSearchParams(window.location.search).get('admin') === '1';
+    var TOKEN = ADMIN_REZIIM ? (localStorage.getItem('adminToken') || '') : (localStorage.getItem('workerToken') || '');
+    var AVALEHT = ADMIN_REZIIM ? '/admin' : '/';
     var tase = 1;
     // vaade: 'pood' = Poed → Projektid → Pildid (algne vaade, muutmata)
     //        'projekt' = Projektid → Poed (kõik, ka tegemata) → Pildid
@@ -278,7 +282,7 @@
       opts.headers = opts.headers || {};
       opts.headers['x-session-token'] = TOKEN;
       return fetch(url, opts).then(function(r) {
-        if (r.status === 401 || r.status === 403) { window.location = '/'; return Promise.reject('ligipääs keelatud'); }
+        if (r.status === 401 || r.status === 403) { window.location = ADMIN_REZIIM ? '/admin-login' : '/'; return Promise.reject('ligipääs keelatud'); }
         return r.json();
       });
     }
@@ -300,16 +304,17 @@
       else if (tase === 'p3') { avaProjektiPoed(valitudKirjeldus, true); }
       else if (tase === 'p2') { avaProjektiNimekiri(true); }
       else if (tase === 'krono') { avaPoed(true); }
-      else { window.location = PIIRATUD ? '/tootaja' : '/'; }
+      else { window.location = ADMIN_REZIIM ? '/admin' : (PIIRATUD ? '/tootaja' : '/'); }
     }
 
     (function() {
-      if (sessionStorage.getItem('vahetatudAdminist') === '1') {
+      if (ADMIN_REZIIM || sessionStorage.getItem('vahetatudAdminist') === '1') {
         var nupp = document.getElementById('tagasiAdminNupp');
         if (nupp) nupp.style.display = 'inline-block';
       }
     })();
     function tagasiAdminni() {
+      if (ADMIN_REZIIM) { window.location.href = '/admin'; return; } // admini enda sisselogimine, midagi eemaldada pole vaja
       // "Vaheta roll" avas selle vaate kas uues vahekaardis (siis sulgeme selle) või samas aknas
       // (kui brauser blokeeris uue akna) — siis viime otse admini vaatesse. Admini sisselogimine
       // (adminToken) ei olnud siin kunagi puudutatud, töötaja ajutine võti eemaldatakse.
@@ -321,6 +326,7 @@
 
     function uuendaURL(push) {
       var params = new URLSearchParams();
+      if (ADMIN_REZIIM) params.set('admin', '1');
       params.set('tase', tase);
       params.set('vaade', vaade);
       if (valitudObjekt) { params.set('objekt_id', valitudObjekt.id); params.set('objekt_nimi', valitudObjekt.nimi); }
@@ -825,11 +831,12 @@
 
     // ── Käivitus ───────────────────────────────────────────────
     async function init() {
-      if (!TOKEN) { window.location = '/'; return; }
+      var valja = ADMIN_REZIIM ? '/admin-login' : '/';
+      if (!TOKEN) { window.location = valja; return; }
       var s = await api('/api/auth/sessioon');
-      if (!s.sisselogitud) { window.location = '/'; return; }
+      if (!s.sisselogitud) { window.location = valja; return; }
       var oigus = await api('/api/kristo/oigus');
-      if (!oigus || !oigus.lubatud) { window.location = '/'; return; }
+      if (!oigus || !oigus.lubatud) { window.location = valja; return; }
       if (!oigus.taielik) { PIIRATUD = true; document.body.classList.add('piiratud'); }
       var params = new URLSearchParams(window.location.search);
       var algTaseParam = params.get('tase') || '1';
