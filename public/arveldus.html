@@ -57,6 +57,10 @@
   .ymarda button { background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst2); border-radius: 6px; font-size: 11px; padding: 4px 6px; cursor: pointer; font-family: inherit; }
   .hoiatus { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(251,146,60,0.18); color: var(--oranz); margin-left: 6px; }
   .vahe { font-size: 11.5px; color: var(--roheline); font-weight: 700; }
+  tr.valjas td { opacity: 0.45; }
+  tr.valjas td.pood { text-decoration: line-through; }
+  .valja-nupp { background: none; border: 0.5px solid var(--piir); color: var(--tekst3); border-radius: 6px; font-size: 11px; padding: 3px 7px; cursor: pointer; font-family: inherit; margin-top: 4px; }
+  .valja-nupp.tagasi { color: var(--roheline); border-color: var(--roheline); }
   tr.kaubik td { background: rgba(96,165,250,0.06); }
   tr.kaubik td.pood { color: var(--sinine); }
   .kaubik-info { font-size: 12.5px; color: var(--tekst2); margin-top: 10px; }
@@ -214,8 +218,9 @@
           + '<div class="tabel-umbris"><table><thead><tr><th>Pood</th><th>Projekt · töötajad</th><th class="p">Tegelik h</th><th class="p">Arvele h</th><th class="p">Tegelik km</th><th class="p">Arvele km</th></tr></thead><tbody>';
         idx.forEach(function (i) {
           var g = grupid[i];
-          html += '<tr>'
-            + '<td class="pood">' + esc(g.objekt_nimi) + (g.muutunud ? '<span class="hoiatus" title="Töötaja lisas või muutis kirjet pärast sinu ülevaatust — kontrolli üle">⚠ muutunud</span>' : '') + '</td>'
+          html += '<tr' + (g.valja_jaetud ? ' class="valjas"' : '') + '>'
+            + '<td class="pood">' + esc(g.objekt_nimi) + (g.muutunud ? '<span class="hoiatus" title="Töötaja lisas või muutis kirjet pärast sinu ülevaatust — kontrolli üle">⚠ muutunud</span>' : '')
+            + '<div><button class="valja-nupp' + (g.valja_jaetud ? ' tagasi' : '') + '" onclick="valjaJata(' + i + ', ' + !g.valja_jaetud + ')" title="' + (g.valja_jaetud ? 'Too rida arvele tagasi' : 'Ei lähe arvele ega raportisse — töötaja kirje ja palk jäävad alles') + '">' + (g.valja_jaetud ? '↺ Tagasi arvele' : '🚫 Jäta arvelt välja') + '</button></div></td>'
             + '<td>' + esc(g.projekt_nimi) + '<div class="alam">' + esc(g.ajad || g.tootajad).split(' · ').join('<br>') + '</div></td>'
             + '<td class="p">' + arv(g.tegelik_tunnid, 2) + '</td>'
             + '<td class="p" style="white-space:nowrap"><input class="arv' + (g.tunnid_muudetud ? ' muudetud' : '') + '" inputmode="decimal" value="' + arv(g.arve_tunnid, 2) + '" onchange="muuda(' + i + ', \'t\', this.value)">'
@@ -267,6 +272,13 @@
       var g = grupid[i];
       g.arve_tunnid = Math.ceil(g.tegelik_tunnid / samm - 1e-9) * samm;
       salvestaRida(i);
+    }
+    async function valjaJata(i, valja) {
+      var g = grupid[i];
+      var r = await api('/api/arveldus/valja', { method: 'PUT', body: JSON.stringify({ ettevote_id: document.getElementById('f-ettevote').value, kuupaev: g.kuupaev, objekt_id: g.objekt_id, lidl_projekt_id: g.lidl_projekt_id, valja_jaetud: valja }) });
+      if (!r.ok) { naitaSalvestatud(r.veateade || 'Ei salvestunud'); return; }
+      naitaSalvestatud();
+      laadi();
     }
     async function paevOk(kp, ok) {
       var r = await api('/api/arveldus/paev', { method: 'PUT', body: JSON.stringify({ ettevote_id: document.getElementById('f-ettevote').value, kuupaev: kp, ule_vaadatud: ok }) });

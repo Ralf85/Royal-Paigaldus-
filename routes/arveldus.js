@@ -41,6 +41,8 @@ function looTabel() {
         muudetud TIMESTAMP DEFAULT NOW(),
         UNIQUE (ettevote_id, kuupaev, objekt_id, lidl_projekt_id)
       );
+      -- Admin jättis rea arvelt välja (nt 1-minutiline kirje ainult piltide lisamiseks): arvele 0 h / 0 km
+      ALTER TABLE arveldus ADD COLUMN IF NOT EXISTS valja_jaetud BOOLEAN NOT NULL DEFAULT false;
     `).catch(err => { tabelValmis = null; throw err; });
   }
   return tabelValmis;
@@ -69,7 +71,7 @@ async function arveldatavadGrupid(ettevoteId, algus, lopp, lisaTingimus, lisaPar
             COUNT(*)::int AS kirjeid,
             SUM(COALESCE(t.tunnid, 0)) AS tegelik_tunnid,
             SUM(COALESCE(t.kilomeetrid, 0)) AS tegelik_km,
-            a.arve_tunnid, a.arve_km, COALESCE(a.ule_vaadatud, false) AS ule_vaadatud,
+            a.arve_tunnid, a.arve_km, COALESCE(a.ule_vaadatud, false) AS ule_vaadatud, COALESCE(a.valja_jaetud, false) AS valja_jaetud,
             a.tegelik_tunnid AS snap_tunnid, a.tegelik_km AS snap_km
      FROM tookirjed t
      JOIN workers w ON w.id = t.worker_id
@@ -79,15 +81,16 @@ async function arveldatavadGrupid(ettevoteId, algus, lopp, lisaTingimus, lisaPar
           AND a.objekt_id = COALESCE(t.objekt_id, 0) AND a.lidl_projekt_id = COALESCE(t.lidl_projekt_id, 0)
      WHERE t.ettevote_id = $1 ${periood} ${lisa}
      GROUP BY t.kuupaev, COALESCE(t.objekt_id, 0), COALESCE(t.lidl_projekt_id, 0), o.nimi, lp.nimi,
-              a.arve_tunnid, a.arve_km, a.ule_vaadatud, a.tegelik_tunnid, a.tegelik_km
+              a.arve_tunnid, a.arve_km, a.ule_vaadatud, a.valja_jaetud, a.tegelik_tunnid, a.tegelik_km
      ORDER BY t.kuupaev, (o.nimi IS NULL),
               NULLIF(regexp_replace(o.nimi, '^(\\d+).*$', '\\1'), o.nimi)::int NULLS LAST, o.nimi, lp.nimi NULLS LAST`,
     params
   );
   return r.rows.map(g => {
     const tegT = r2(g.tegelik_tunnid), tegKm = r1(g.tegelik_km);
-    const arveT = g.arve_tunnid === null ? tegT : r2(g.arve_tunnid);
-    const arveKm = g.arve_km === null ? tegKm : r1(g.arve_km);
+    const valjas = !!g.valja_jaetud;
+    const arveT = valjas ? 0 : (g.arve_tunnid === null ? tegT : r2(g.arve_tunnid));
+    const arveKm = valjas ? 0 : (g.arve_km === null ? tegKm : r1(g.arve_km));
     const muutunud = g.snap_tunnid !== null && g.snap_km !== null &&
       (Math.abs(r2(g.snap_tunnid) - tegT) > 0.004 || Math.abs(r1(g.snap_km) - tegKm) > 0.04);
     return {
@@ -97,8 +100,9 @@ async function arveldatavadGrupid(ettevoteId, algus, lopp, lisaTingimus, lisaPar
       tootajad: g.tootajad || '', ajad: g.ajad || '', kirjeid: g.kirjeid,
       tegelik_tunnid: tegT, tegelik_km: tegKm,
       arve_tunnid: arveT, arve_km: arveKm,
-      tunnid_muudetud: g.arve_tunnid !== null && Math.abs(arveT - tegT) > 0.004,
-      km_muudetud: g.arve_km !== null && Math.abs(arveKm - tegKm) > 0.04,
+      valja_jaetud: valjas,
+      tunnid_muudetud: !valjas && g.arve_tunnid !== null && Math.abs(arveT - tegT) > 0.004,
+      km_muudetud: !valjas && g.arve_km !== null && Math.abs(arveKm - tegKm) > 0.04,
       ule_vaadatud: !!g.ule_vaadatud,
       muutunud
     };
@@ -167,6 +171,28 @@ router.put('/rida', noudaAdmin, async (req, res) => {
     res.json({ ok: true });
   } catch (err) {
     console.error('arveldus rida:', err);
+    res.status(500).json({ ok: false, veateade: err.message });
+  }
+});
+
+// Rida arvelt välja / tagasi (töötaja kirje ja palk jäävad puutumata)
+router.put('/valja', noudaAdmin, async (req, res) => {
+  const b = req.body || {};
+  const ettevoteId = parseInt(b.ettevote_id, 10);
+  const kp = String(b.kuupaev || '').slice(0, 10);
+  const objektId = parseInt(b.objekt_id, 10) || 0;
+  const projektId = parseInt(b.lidl_projekt_id, 10) || 0;
+  if (!ettevoteId || !/^\d{4}-\d{2}-\d{2}$/.test(kp)) return res.json({ ok: false, veateade: 'Vigased andmed' });
+  try {
+    await looTabel();
+    await pool.query(
+      `INSERT INTO arveldus (ettevote_id, kuupaev, objekt_id, lidl_projekt_id, valja_jaetud, ule_vaadatud, muudetud)
+       VALUES ($1,$2,$3,$4,$5,true,NOW())
+       ON CONFLICT (ettevote_id, kuupaev, objekt_id, lidl_projekt_id) DO UPDATE SET valja_jaetud=$5, muudetud=NOW()`,
+      [ettevoteId, kp, objektId, projektId, !!b.valja_jaetud]);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('arveldus välja:', err);
     res.status(500).json({ ok: false, veateade: err.message });
   }
 });
