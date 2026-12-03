@@ -241,8 +241,73 @@ async function looTabelid() {
     }
     await pool.query(`UPDATE pokker_seaded SET versioon=2 WHERE id=1`);
   }
+  // Dets 2026: hooaja 2026 jaanuar–november turniirid kuutabelist sisse (asendavad Excelist toodud kogupunktid).
+  const v3 = (await pool.query(`SELECT versioon FROM pokker_seaded WHERE id=1`)).rows[0].versioon;
+  if (v3 < 3) {
+    await lisaAjalugu2026();
+    await pool.query(`UPDATE pokker_seaded SET versioon=3 WHERE id=1`);
+  }
   await pool.query(`DELETE FROM pokker_sessions WHERE loodud < NOW() - INTERVAL '${SESSIOON_PAEVI} days'`);
 }
+// Hooaeg 2026 kuutabelist: [kuupäev, nimi, formaat, mängijad lõppjärjestuses (1. koht esimesena)].
+// Kuupäevad on kuu keskpaik (täpne päev polnud tabelis) — saab hiljem turniiri seadetes muuta.
+const AJALUGU_2026 = [
+  ['2026-01-15', 'DONKFEST I', 'DONKFEST REBUY', ['Ralf Rogov', 'Gerli Rüüberg', 'Dmitri Smirnov', 'Raivo Nõmmik', 'Kaarel Kirikal', 'Liis Rogov', 'Andrus Aavik']],
+  ['2026-02-15', 'DONKFEST II', 'DONKFEST RE-ENTRY', ['Allar Lauring', 'Gerli Rüüberg', 'Liis Rogov', 'Raivo Nõmmik', 'Andrus Aavik', 'Ralf Rogov', 'Maarja Kaalep', 'Kaarel Kirikal', 'Dmitri Smirnov']],
+  ['2026-03-15', 'DONKFEST III', 'DONKFEST REBUY', ['Gerli Rüüberg', 'Kaspar Sale', 'Kaarel Kirikal', 'Liis Rogov', 'Maarja Kaalep', 'Raivo Nõmmik', 'Dmitri Smirnov', 'Andrus Aavik', 'Kert Rang', 'Ralf Rogov']],
+  ['2026-04-15', 'DONKFEST IV', 'DONKFEST RE-ENTRY', ['Liis Rogov', 'Dmitri Smirnov', 'Ralf Rogov', 'Andrus Aavik', 'Raivo Nõmmik', 'Gerli Rüüberg']],
+  ['2026-05-15', 'DONKFEST V', 'DONKFEST REBUY', ['Gerli Rüüberg', 'Kaspar Sale', 'Allar Lauring', 'Ralf Rogov', 'Liis Rogov', 'Kert Rang', 'Andrus Aavik', 'Kaarel Kirikal', 'Raivo Nõmmik']],
+  ['2026-06-15', 'DONKFEST VI', 'DONKFEST RE-ENTRY', ['Gerli Rüüberg', 'Dmitri Smirnov', 'Andrus Aavik', 'Kert Rang', 'Liis Rogov', 'Raivo Nõmmik', 'Ralf Rogov']],
+  ['2026-07-15', 'DONKFEST VII', 'DONKFEST REBUY', ['Andrus Aavik', 'Raivo Nõmmik', 'Gerli Rüüberg', 'Dmitri Smirnov', 'Liis Rogov', 'Maarja Kaalep', 'Ralf Rogov']],
+  ['2026-08-15', 'DONKFEST VIII', 'DONKFEST RE-ENTRY', ['Dmitri Smirnov', 'Kaspar Sale', 'Liis Rogov', 'Raivo Nõmmik', 'Ralf Rogov', 'Andrus Aavik', 'Maarja Kaalep', 'Allar Lauring', 'Gerli Rüüberg']],
+  ['2026-09-15', 'DONKFEST IX', 'DONKFEST REBUY', ['Liis Rogov', 'Gerli Rüüberg', 'Andrus Aavik', 'Kaarel Kirikal', 'Raivo Nõmmik', 'Ralf Rogov', 'Maarja Kaalep', 'Kaspar Sale']],
+  ['2026-10-15', 'DONKFEST X', 'DONKFEST RE-ENTRY', ['Liis Rogov', 'Ralf Rogov', 'Maarja Kaalep', 'Andrus Aavik', 'Raivo Nõmmik', 'Dmitri Smirnov']],
+  ['2026-11-15', 'DONKFEST XI', 'DONKFEST REBUY', ['Kert Rang', 'Andrus Aavik', 'Gerli Rüüberg', 'Kaspar Sale', 'Liis Rogov', 'Maarja Kaalep', 'Raivo Nõmmik', 'Ralf Rogov', 'Andres Krjukov', 'Dmitri Smirnov']]
+];
+async function lisaAjalugu2026() {
+  const h = await pool.query(`SELECT id FROM pokker_hooajad WHERE nimi='Hooaeg 2026'`);
+  if (!h.rows.length) return;
+  const hooaegId = h.rows[0].id;
+  // Kui hooajal on juba lõpetatud turniire, ei lisa midagi (et vältida topelt andmeid).
+  const olemas = await pool.query(`SELECT COUNT(*)::int AS n FROM pokker_turniirid WHERE hooaeg_id=$1 AND staatus IN ('lopetatud','kinnitatud') AND punktiturniir=true`, [hooaegId]);
+  if (olemas.rows[0].n > 0) return;
+  const client = await pool.connect();
+  const lisatud = [];
+  try {
+    await client.query('BEGIN');
+    for (const [kp, nimi, formaadiNimi, mangijad] of AJALUGU_2026) {
+      const f = (await client.query(`SELECT * FROM pokker_formaadid WHERE nimi=$1 LIMIT 1`, [formaadiNimi])).rows[0];
+      const seaded = puhastaSeaded(f ? f.seaded : (formaadiNimi.includes('REBUY') ? REBUY_SEADED : REENTRY_SEADED));
+      const struktuur = puhastaStruktuur(f ? f.struktuur : (formaadiNimi.includes('REBUY') ? REBUY_STRUKTUUR : REENTRY_STRUKTUUR));
+      const t = await client.query(
+        `INSERT INTO pokker_turniirid (nimi, kuupaev, formaat_id, formaadi_nimi, seaded, struktuur, hooaeg_id, punktiturniir, staatus, ajalooline, lopetatud, markus)
+         VALUES ($1,$2::date,$3,$4,$5,$6,$7,true,'kinnitatud',true,$2::date::timestamp,'Kuutabelist üle toodud (rebuy/re-entry/bounty andmeid tabelis polnud)') RETURNING id`,
+        [nimi, kp, f ? f.id : null, formaadiNimi, JSON.stringify(seaded), JSON.stringify(struktuur), hooaegId]
+      );
+      const tid = t.rows[0].id;
+      for (let i = 0; i < mangijad.length; i++) {
+        const nm = mangijad[i];
+        const m = await client.query(`SELECT id FROM pokker_mangijad WHERE LOWER(nimi)=LOWER($1)`, [nm]);
+        const mid = m.rows[0] ? m.rows[0].id : (await client.query(`INSERT INTO pokker_mangijad (nimi) VALUES ($1) RETURNING id`, [nm])).rows[0].id;
+        await client.query(
+          `INSERT INTO pokker_osalejad (turniir_id, mangija_id, koht, valjas, makstud) VALUES ($1,$2,$3,$4,true)`,
+          [tid, mid, i + 1, i > 0]
+        );
+      }
+      lisatud.push(tid);
+    }
+    // Excelist toodud kogupunktid asenduvad nüüd turniiride tulemustega.
+    await client.query(`DELETE FROM pokker_korrektsioonid WHERE hooaeg_id=$1 AND markus LIKE 'Excelist üle toodud%'`, [hooaegId]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    client.release();
+    throw err;
+  }
+  client.release();
+  for (const tid of lisatud) await arvutaPunktid(await laeTurniir(tid));
+}
+
 let valmisLubadus = null;
 function valmis() {
   if (!valmisLubadus) {
