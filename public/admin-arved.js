@@ -833,6 +833,16 @@ let avStaatusFilter = 'koik';
 let avMuujaFilter = 'koik';
 let avArvedValitud = new Set();
 
+// Arve kuupäeva alla väikselt maksetähtaeg: hall; maksmata ja tähtaeg möödas → punane, täna → kollane
+function avTahtaegAlla(a) {
+  if (!a.maksetahtaeg) return '';
+  const kp = String(a.maksetahtaeg).slice(0, 10);
+  const tana = kpISO(new Date());
+  const maksmata = a.staatus !== 'makstud' && parseFloat(a.kokku) > 0 && !a.kreedit_algne_arve_id;
+  const varv = maksmata && kp < tana ? '#f87171' : (maksmata && kp === tana ? '#fbbf24' : 'var(--hall, #7a8290)');
+  return `<div style="font-size:11px;color:${varv};margin-top:2px;white-space:nowrap" title="Maksetähtaeg">tähtaeg ${formatKp(kp)}</div>`;
+}
+
 // Maksmata müügiarve, mille maksetähtaeg on möödas: punane silt "X p üle tähtaja" (kreeditarvetel mitte)
 function avTahtajaSilt(a) {
   if (a.staatus === 'makstud' || !a.maksetahtaeg || a.kreedit_algne_arve_id || parseFloat(a.kokku) <= 0) return '';
@@ -1035,7 +1045,7 @@ function avJoonistaArvedTabel() {
       <tr style="border-left:3px solid ${vc}">
         <td><input type="checkbox" ${avArvedValitud.has(a.id) ? 'checked' : ''} onchange="avVaataArve(${a.id}, this.checked)"></td>
         <td style="font-weight:600">${a.number}${a.muudetud ? ` <span title="Parandatud ${formatKp(a.muudetud)}" style="font-size:10px;color:var(--hall);font-weight:400">✏️</span>` : ''}</td>
-        <td>${formatKp(a.kuupaev)}</td>
+        <td>${formatKp(a.kuupaev)}${avTahtaegAlla(a)}</td>
         <td>${a.muuja_nimi
           ? `<span style="color:${vc};font-size:12px;font-weight:600">${a.muuja_nimi}</span>`
           : `<select onchange="avMuudaArveMuuja(${a.id}, this.value)" style="font-size:11px;padding:3px 6px;width:auto;border-color:#f87171"><option value="">⚠️ Vali müüja</option>${avmMuujad.map(m => `<option value="${m.id}">${m.ettevote_nimi}</option>`).join('')}</select>`}
