@@ -35,6 +35,8 @@
   body.kaks-vaadet #ekraan { grid-template-columns: minmax(280px, 28vw) 1fr; }
   .m.hv { font-size: min(var(--fs, 2.6vh), 2.4vh); gap: .5vw; }
   .m.hv .nr { width: 1.7em; }
+  .m .bounty { font-size: .7em; font-weight: 900; color: var(--roheline); white-space: nowrap; background: rgba(95,211,138,.1); border: 1px solid rgba(95,211,138,.3); padding: .1em .45em; border-radius: .45em; }
+  .m.out .bounty { opacity: .7; }
   .m .pt { font-weight: 900; color: var(--kuld2); min-width: 2.2em; text-align: right; }
   .m .pt-lisa { font-size: .62em; font-weight: 800; color: var(--roheline); text-align: right; white-space: nowrap; }
   .m .pt-lisa.mang { color: var(--hall); }
@@ -260,12 +262,13 @@
       if (o.rebuyd) lisad.push('R' + (o.rebuyd > 1 ? '×' + o.rebuyd : ''));
       if (o.reentryd) lisad.push('RE' + (o.reentryd > 1 ? '×' + o.reentryd : ''));
       if (o.addonid) lisad.push('A');
-      if (s.bounty && o.bounty_arv) lisad.push('🎯' + o.bounty_arv);
+      // Pearaha (bounty) eurodes kuvatakse eraldi rohelise sildina nime taga
       var koht = lopp && o.koht ? o.koht : (i + 1);
       html += '<div class="m' + (o.valjas ? ' out' : '') + (lopp && o.koht === 1 ? ' voitja' : '') + '" style="--fs:' + fs + 'vh">' +
         '<span class="nr num">' + koht + '.</span><span class="nimi">' + esc(o.nimi) + '</span>' +
         (o.kulaline ? '<span class="kul">KÜLALINE</span>' : '') +
         (lisad.length ? '<span class="lisad">' + lisad.join(' ') + '</span>' : '') +
+        (s.bounty && o.bounty_eur > 0 ? '<span class="bounty num">🎯 ' + K.raha(o.bounty_eur) + '</span>' : '') +
         (o.valjas && !lopp ? '<span class="silt">OUT</span>' : '') + '</div>';
     });
     document.getElementById('list').innerHTML = html || '<div style="color:var(--hall);font-size:2.2vh">Mängijaid pole veel registreeritud</div>';
