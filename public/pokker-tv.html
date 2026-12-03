@@ -31,6 +31,19 @@
   .m.out { background: transparent; border-color: transparent; color: #5b5750; }
   .m.out .nimi { text-decoration: line-through; text-decoration-color: rgba(224,82,74,.6); }
   .m.out .nr { color: #5b5750; }
+  .m .kul { font-size: .5em; font-weight: 800; letter-spacing: .1em; color: #8fb8ff; border: 1px solid rgba(111,168,255,.45); padding: .12em .4em; border-radius: .4em; }
+  body.kaks-vaadet #ekraan { grid-template-columns: minmax(280px, 28vw) 1fr; }
+  .m.hv { font-size: min(var(--fs, 2.6vh), 2.4vh); gap: .5vw; }
+  .m.hv .nr { width: 1.7em; }
+  .m .pt { font-weight: 900; color: var(--kuld2); min-width: 2.2em; text-align: right; }
+  .m .pt-lisa { font-size: .62em; font-weight: 800; color: var(--roheline); text-align: right; white-space: nowrap; }
+  .m .pt-lisa.mang { color: var(--hall); }
+  #mangijad h2 { display: flex; align-items: center; justify-content: space-between; gap: .6vw; }
+  #vaate-tapid { display: flex; gap: .4vw; }
+  #vaate-tapid i { width: .9vh; height: .9vh; border-radius: 50%; background: #3a321c; display: block; }
+  #vaate-tapid i.on { background: var(--kuld); }
+  #list.vahetus { animation: sisse .5s ease; }
+  @keyframes sisse { from { opacity: 0; transform: translateX(-1.5vw); } to { opacity: 1; transform: none; } }
   .m .silt { font-size: .58em; font-weight: 800; letter-spacing: .12em; color: var(--punane); border: 1px solid rgba(224,82,74,.5); padding: .15em .45em; border-radius: .4em; }
   .m.voitja { background: linear-gradient(90deg, rgba(212,175,55,.35), rgba(212,175,55,.05)); border-color: var(--kuld); }
   /* Kell */
@@ -49,13 +62,13 @@
   #kell { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: safe center; text-align: center; min-height: 0; overflow: hidden; }
   #kell-sisu { width: 100%; }
   #level { font-size: 5.2vh; font-weight: 900; letter-spacing: .3em; }
-  #aeg { white-space: nowrap; font-size: min(29vh, 19vw); font-weight: 800; line-height: .95; letter-spacing: -.01em; margin: .4vh 0 .8vh; text-shadow: 0 0 6vh rgba(212,175,55,.18); }
+  #aeg { white-space: nowrap; font-size: min(25vh, 17vw); font-weight: 800; line-height: .95; letter-spacing: -.01em; margin: .4vh 0 .8vh; text-shadow: 0 0 6vh rgba(212,175,55,.18); }
   #aeg.hoiatus { color: #ffb4ad; -webkit-text-fill-color: #ffb4ad; }
   #aeg.peatatud { opacity: .55; }
   #riba { width: min(70vw, 120vh); height: .9vh; border-radius: 1vh; background: rgba(255,255,255,.08); overflow: hidden; margin-bottom: 2.2vh; }
   #riba div { height: 100%; background: linear-gradient(90deg, var(--kuld3), var(--kuld2)); width: 0; transition: width .5s linear; }
   #blindid-silt { font-size: 2.4vh; letter-spacing: .4em; color: var(--hall); font-weight: 800; }
-  #blindid { font-size: min(13vh, 8.5vw); font-weight: 900; line-height: 1.05; white-space: nowrap; }
+  #blindid { font-size: min(11.5vh, 8vw); font-weight: 900; line-height: 1.05; white-space: nowrap; }
   #jargmised, #pausini, #periood, #ante { white-space: nowrap; }
   #ante { font-size: 3.2vh; color: var(--kuld2); font-weight: 700; min-height: 3.6vh; }
   #jargmised { margin-top: 1.4vh; font-size: 3.2vh; color: var(--hall); font-weight: 700; letter-spacing: .05em; }
@@ -130,7 +143,7 @@
   <button onclick="taisekraan()">⛶</button><button onclick="lylitaHeli()" id="heli-nupp">🔊 Heli</button>
 </div>
 <div id="ekraan">
-  <section id="mangijad"><h2 class="kuldne">MÄNGIJAD</h2><div id="list"></div></section>
+  <section id="mangijad"><h2><span class="kuldne" id="list-pealkiri">MÄNGIJAD</span><span id="vaate-tapid"></span></h2><div id="list"></div></section>
   <section id="kesk">
     <div id="pais">
       <img src="/pokker-logo.png" alt="TELJE POKKER">
@@ -222,7 +235,21 @@
     tiks();
   }
 
-  function joonistaMangijad() {
+  // Vasak tulp: turniiri mängijad. Kui turniiril on "TV näitab hooaja kokkuvõtet", vahetub tulp iga 15 s järel
+  // hooaja kokkuvõtte vastu (hooaja punktid + selle turniiri punktid väljalangemiste järgi).
+  var VAADE = 'turniir', VAADE_AEG = Date.now();
+  setInterval(function () {
+    if (!D || !D.hooaeg_live) { if (VAADE !== 'turniir') { VAADE = 'turniir'; joonistaMangijad(true); } return; }
+    if (Date.now() - VAADE_AEG >= 15000) { VAADE = VAADE === 'turniir' ? 'hooaeg' : 'turniir'; VAADE_AEG = Date.now(); joonistaMangijad(true); }
+  }, 500);
+  function joonistaMangijad(vahetus) {
+    var tapid = document.getElementById('vaate-tapid');
+    document.body.classList.toggle('kaks-vaadet', !!D.hooaeg_live);
+    tapid.innerHTML = D.hooaeg_live ? '<i class="' + (VAADE === 'turniir' ? 'on' : '') + '"></i><i class="' + (VAADE === 'hooaeg' ? 'on' : '') + '"></i>' : '';
+    var listEl = document.getElementById('list');
+    if (vahetus) { listEl.classList.remove('vahetus'); void listEl.offsetWidth; listEl.classList.add('vahetus'); }
+    if (VAADE === 'hooaeg' && D.hooaeg_live) return joonistaHooaeg();
+    document.getElementById('list-pealkiri').textContent = 'MÄNGIJAD';
     var os = D.osalejad, s = D.turniir.seaded;
     var lopp = D.turniir.staatus === 'lopetatud' || D.turniir.staatus === 'kinnitatud';
     var n = os.length;
@@ -237,10 +264,22 @@
       var koht = lopp && o.koht ? o.koht : (i + 1);
       html += '<div class="m' + (o.valjas ? ' out' : '') + (lopp && o.koht === 1 ? ' voitja' : '') + '" style="--fs:' + fs + 'vh">' +
         '<span class="nr num">' + koht + '.</span><span class="nimi">' + esc(o.nimi) + '</span>' +
+        (o.kulaline ? '<span class="kul">KÜLALINE</span>' : '') +
         (lisad.length ? '<span class="lisad">' + lisad.join(' ') + '</span>' : '') +
         (o.valjas && !lopp ? '<span class="silt">OUT</span>' : '') + '</div>';
     });
     document.getElementById('list').innerHTML = html || '<div style="color:var(--hall);font-size:2.2vh">Mängijaid pole veel registreeritud</div>';
+  }
+
+  function joonistaHooaeg() {
+    var h = D.hooaeg_live, read = h.read;
+    document.getElementById('list-pealkiri').textContent = 'HOOAJA KOKKUVÕTE' + (h.kordaja && h.kordaja !== 1 ? ' • ×' + h.kordaja : '');
+    var fs = Math.max(1.6, Math.min(2.8, 62 / Math.max(read.length, 1)));
+    document.getElementById('list').innerHTML = read.map(function (r) {
+      var lisa = r.lisa ? '+' + r.lisa : (r.mangus ? '♠' : '');
+      return '<div class="m hv' + (r.koht === 1 ? ' voitja' : '') + '" style="--fs:' + fs + 'vh"><span class="nr num">' + r.koht + '.</span><span class="nimi">' + esc(r.nimi) + '</span>' +
+        '<span class="pt-lisa num' + (r.mangus ? ' mang' : '') + '">' + lisa + '</span><span class="pt num">' + r.kokku + '</span></div>';
+    }).join('');
   }
 
   function joonistaStat() {

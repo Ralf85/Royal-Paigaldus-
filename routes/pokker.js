@@ -67,6 +67,22 @@ const REENTRY_STRUKTUUR = [
   [500, 1000], [600, 1200], [800, 1600], [1000, 2000], [1500, 3000], [2000, 4000], [3000, 6000], [4000, 8000], [5000, 10000]
 ].map(x => x === 'PAUS' ? { paus: true, addon: false, min: 10 } : { sb: x[0], bb: x[1], ante: 0, bba: false, min: 30 });
 
+// Hooaja finaal: freezeout bounty + 1 re-entry, algstack 25 000 + hooaja punktid × 100, punktid topelt.
+const FINAAL_SEADED = {
+  tyyp: 'reentry', buyin: 70, bounty: 10, algstack: 25000,
+  rebuy_summa: 0, rebuy_stack: 0,
+  reentry_summa: 70, reentry_stack: 25000, max_reentry: 1,
+  addon_summa: 0, addon_stack: 0,
+  lisaperiood_levelid: 6, hiline_reg_levelid: 6,
+  leveli_min: 30, pausi_min: 10,
+  punktikordaja: 2, stack_punktist: 100, diileri_tasu: 0, tv_hooaeg: true
+};
+const FINAAL_STRUKTUUR = [
+  [100, 200], [200, 400], [300, 600], [400, 800], [500, 1000], [600, 1200], 'PAUS',
+  [800, 1600], [1000, 2000], [1200, 2400], [1500, 3000], [2000, 4000], 'PAUS',
+  [2500, 5000], [3000, 6000], [4000, 8000], [5000, 10000], [6000, 12000], [8000, 16000], [10000, 20000]
+].map(x => x === 'PAUS' ? { paus: true, addon: false, min: 10 } : { sb: x[0], bb: x[1], ante: 0, bba: false, min: 30 });
+
 // 2026. aasta edetabel Excelist (seis enne rakenduse kasutuselevõttu).
 const ALGNE_EDETABEL_2026 = [
   ['Liis Rogov', 74], ['Gerli Rüüberg', 73], ['Andrus Aavik', 61], ['Ralf Rogov', 53], ['Raivo Nõmmik', 53],
@@ -209,6 +225,22 @@ async function looTabelid() {
     }
     await pool.query(`UPDATE pokker_seaded SET versioon=1 WHERE id=1`);
   }
+  // Dets 2026: külalised (ei mängi punktidele) ja algstacki lisa hooaja punktidest (finaal).
+  await pool.query(`
+    ALTER TABLE pokker_mangijad ADD COLUMN IF NOT EXISTS kulaline BOOLEAN NOT NULL DEFAULT false;
+    ALTER TABLE pokker_osalejad ADD COLUMN IF NOT EXISTS kulaline BOOLEAN NOT NULL DEFAULT false;
+    ALTER TABLE pokker_osalejad ADD COLUMN IF NOT EXISTS lisastack INTEGER NOT NULL DEFAULT 0;
+  `);
+  const v2 = (await pool.query(`SELECT versioon FROM pokker_seaded WHERE id=1`)).rows[0].versioon;
+  if (v2 < 2) {
+    const f = await pool.query(`SELECT id FROM pokker_formaadid WHERE nimi='DONKFEST FINAAL'`);
+    if (!f.rows.length) {
+      const j = await pool.query(`SELECT COALESCE(MAX(jrk),0)+1 AS j FROM pokker_formaadid`);
+      await pool.query(`INSERT INTO pokker_formaadid (nimi, seaded, struktuur, jrk) VALUES ('DONKFEST FINAAL',$1,$2,$3)`,
+        [JSON.stringify(FINAAL_SEADED), JSON.stringify(FINAAL_STRUKTUUR), j.rows[0].j]);
+    }
+    await pool.query(`UPDATE pokker_seaded SET versioon=2 WHERE id=1`);
+  }
   await pool.query(`DELETE FROM pokker_sessions WHERE loodud < NOW() - INTERVAL '${SESSIOON_PAEVI} days'`);
 }
 let valmisLubadus = null;
@@ -262,7 +294,12 @@ function puhastaSeaded(s) {
     addon_summa: Math.max(0, nr(s.addon_summa)), addon_stack: Math.max(0, ts(s.addon_stack)),
     lisaperiood_levelid: Math.max(0, ts(s.lisaperiood_levelid)),
     hiline_reg_levelid: Math.max(0, ts(s.hiline_reg_levelid)),
-    leveli_min: Math.max(1, nr(s.leveli_min, 20)), pausi_min: Math.max(1, nr(s.pausi_min, 10))
+    leveli_min: Math.max(1, nr(s.leveli_min, 20)), pausi_min: Math.max(1, nr(s.pausi_min, 10)),
+    max_reentry: Math.max(0, ts(s.max_reentry)),        // 0 = piiramatu
+    punktikordaja: Math.max(0, nr(s.punktikordaja, 1)),  // finaal = 2
+    stack_punktist: Math.max(0, ts(s.stack_punktist)),  // žetoone 1 hooaja punkti kohta (0 = ei kasutata)
+    diileri_tasu: Math.max(0, nr(s.diileri_tasu)),      // € mängija kohta, auhinnafondi ei lähe
+    tv_hooaeg: !!s.tv_hooaeg                            // TV näitab vaheldumisi hooaja kokkuvõtet
   };
 }
 function puhastaStruktuur(arr) {
@@ -350,7 +387,7 @@ function kellaInfo(t, nuud) {
 
 // ── STATISTIKA ARVUTUS ÜHE TURNIIRI KOHTA ─────────────────────────────────
 function mangijaKulu(o, s) {
-  return r2(s.buyin + s.bounty + o.rebuyd * s.rebuy_summa + o.reentryd * (s.reentry_summa + s.bounty) + o.addonid * s.addon_summa);
+  return r2(s.buyin + s.bounty + (s.diileri_tasu || 0) + o.rebuyd * s.rebuy_summa + o.reentryd * (s.reentry_summa + s.bounty) + o.addonid * s.addon_summa);
 }
 function turniiriSummad(t, osalejad) {
   const s = t.seaded;
@@ -358,7 +395,9 @@ function turniiriSummad(t, osalejad) {
   const sum = (v) => osalejad.reduce((a, o) => a + (o[v] || 0), 0);
   const rebuyd = sum('rebuyd'), reentryd = sum('reentryd'), addonid = sum('addonid');
   const aktiivseid = osalejad.filter(o => !o.valjas).length;
-  const zetoonid = n * s.algstack + rebuyd * s.rebuy_stack + reentryd * s.reentry_stack + addonid * s.addon_stack;
+  const lisastackid = osalejad.reduce((a, o) => a + (o.lisastack || 0), 0);
+  const zetoonid = n * s.algstack + lisastackid + rebuyd * s.rebuy_stack + reentryd * s.reentry_stack + addonid * s.addon_stack;
+  const diileritasud = r2(n * (s.diileri_tasu || 0));
   const buyinid = r2(n * s.buyin), rebuySum = r2(rebuyd * s.rebuy_summa), reentrySum = r2(reentryd * s.reentry_summa), addonSum = r2(addonid * s.addon_summa);
   return {
     mangijaid: n, aktiivseid, rebuyd, reentryd, addonid, zetoonid,
@@ -366,7 +405,8 @@ function turniiriSummad(t, osalejad) {
     buyinid, rebuy_summa: rebuySum, reentry_summa: reentrySum, addon_summa: addonSum,
     auhinnafond: r2(buyinid + rebuySum + reentrySum + addonSum),
     bountyfond: r2((n + reentryd) * s.bounty),
-    kogusumma: r2(buyinid + rebuySum + reentrySum + addonSum + (n + reentryd) * s.bounty)
+    diileritasud,
+    kogusumma: r2(buyinid + rebuySum + reentrySum + addonSum + (n + reentryd) * s.bounty + diileritasud)
   };
 }
 function vormistaOsaleja(o, s) {
@@ -375,8 +415,9 @@ function vormistaOsaleja(o, s) {
     rebuyd: o.rebuyd, reentryd: o.reentryd, addonid: o.addonid,
     valjas: o.valjas, valja_jrk: o.valja_jrk, valja_loi: o.valja_loi, koht: o.koht,
     punktid: nr(o.punktid), bounty_arv: o.bounty_arv, bounty_eur: nr(o.bounty_eur),
-    auhind: nr(o.auhind), makstud: o.makstud
+    auhind: nr(o.auhind), makstud: o.makstud, kulaline: !!o.kulaline, lisastack: o.lisastack || 0
   };
+  x.algstack = s.algstack + (o.lisastack || 0);
   x.lisatud_zetoone = o.rebuyd * s.rebuy_stack + o.reentryd * s.reentry_stack + o.addonid * s.addon_stack;
   x.kulu = mangijaKulu(o, s);
   return x;
@@ -454,13 +495,85 @@ async function maaraKohad(t) {
     await pool.query(`UPDATE pokker_osalejad SET koht=$1 WHERE id=$2`, [koht++, o.id]);
   }
 }
+// Punktid: külalised ei saa punkte ja jäetakse järjestuses vahele — punktimängijad saavad punktid
+// omavahelise järjestuse järgi. Punktikordaja (nt finaal = 2) korrutab tulemuse.
 async function arvutaPunktid(t) {
   const tabel = await punktiTabel(t);
+  const kordaja = t.seaded && t.seaded.punktikordaja != null ? t.seaded.punktikordaja : 1;
   const os = await laeOsalejad(t.id);
+  const pohi = os.filter(o => !o.kulaline && o.koht).sort((a, b) => a.koht - b.koht);
+  const ranks = {}; pohi.forEach((o, i) => { ranks[o.id] = i + 1; });
   for (const o of os) {
-    const p = t.punktiturniir ? punktidKohale(tabel, o.koht) : 0;
+    const p = t.punktiturniir && !o.kulaline && ranks[o.id] ? r2(punktidKohale(tabel, ranks[o.id]) * kordaja) : 0;
     await pool.query(`UPDATE pokker_osalejad SET punktid=$1 WHERE id=$2`, [p, o.id]);
   }
+}
+// Hooaja punktid mängijate kaupa (edetabeli järgi, k.a Excelist üle toodud punktid).
+async function hooajaPunktid(hooaegId) {
+  if (!hooaegId) return {};
+  const et = await edetabel(hooaegId);
+  const m = {}; et.read.forEach(r => { m[r.mangija_id] = r.punktid; });
+  return m;
+}
+// Registreerimine: külalise staatus mängija profiilist, finaalis algstacki lisa hooaja punktidest.
+async function registreeriOsaleja(t, mid) {
+  const m = (await pool.query(`SELECT kulaline FROM pokker_mangijad WHERE id=$1`, [mid])).rows[0];
+  if (!m) return null;
+  let lisa = 0;
+  if (t.seaded.stack_punktist > 0 && !m.kulaline) {
+    const hp = await hooajaPunktid(t.hooaeg_id);
+    lisa = Math.round((hp[mid] || 0) * t.seaded.stack_punktist);
+  }
+  const r = await pool.query(
+    `INSERT INTO pokker_osalejad (turniir_id, mangija_id, kulaline, lisastack) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id`,
+    [t.id, mid, m.kulaline, lisa]
+  );
+  return r.rows[0] ? r.rows[0].id : null;
+}
+// Kõigi osalejate algstacki lisa uuesti (kui punktide-žetoonide kurss või hooaeg muutus).
+async function arvutaLisastackid(t) {
+  const hp = t.seaded.stack_punktist > 0 ? await hooajaPunktid(t.hooaeg_id) : {};
+  const os = await laeOsalejad(t.id);
+  for (const o of os) {
+    const lisa = t.seaded.stack_punktist > 0 && !o.kulaline ? Math.round((hp[o.mangija_id] || 0) * t.seaded.stack_punktist) : 0;
+    if (lisa !== o.lisastack) await pool.query(`UPDATE pokker_osalejad SET lisastack=$1 WHERE id=$2`, [lisa, o.id]);
+  }
+}
+// LIVE hooaja kokkuvõte: hooaja punktid + selle turniiri punktid (väljalangenutel juba teada, mängus olijatel veel mitte).
+async function liveHooaeg(t) {
+  if (!t.hooaeg_id || !t.punktiturniir) return null;
+  const et = await edetabel(t.hooaeg_id);
+  const tabel = await punktiTabel(t);
+  const kordaja = t.seaded.punktikordaja != null ? t.seaded.punktikordaja : 1;
+  const os = await laeOsalejad(t.id);
+  const lopp = ['lopetatud', 'kinnitatud'].includes(t.staatus);
+  const turniirPunktid = {}, mangus = {};
+  if (lopp) {
+    // Lõpetatud turniiri punktid on juba edetabelis sees — näitame "+" ainult infoks.
+    os.forEach(o => { if (!o.kulaline) turniirPunktid[o.mangija_id] = nr(o.punktid); });
+  } else {
+    const N = os.length;
+    const valjas = os.filter(o => o.valjas).sort((a, b) => (a.valja_jrk || 0) - (b.valja_jrk || 0));
+    const koht = {}; valjas.forEach((o, i) => { koht[o.id] = N - i; });
+    const aktiivsedPohi = os.filter(o => !o.valjas && !o.kulaline).length;
+    os.filter(o => !o.kulaline).forEach(o => {
+      if (!o.valjas) { mangus[o.mangija_id] = true; return; }
+      const rank = aktiivsedPohi + os.filter(x => x.valjas && !x.kulaline && koht[x.id] <= koht[o.id]).length;
+      turniirPunktid[o.mangija_id] = r2(punktidKohale(tabel, rank) * kordaja);
+    });
+  }
+  const read = et.read.map(r => ({ mangija_id: r.mangija_id, nimi: r.nimi, hooaeg: r.punktid }));
+  os.filter(o => !o.kulaline).forEach(o => {
+    if (!read.find(r => r.mangija_id === o.mangija_id)) read.push({ mangija_id: o.mangija_id, nimi: o.nimi, hooaeg: 0 });
+  });
+  read.forEach(r => {
+    r.lisa = turniirPunktid[r.mangija_id] || 0; r.mangus = !!mangus[r.mangija_id];
+    if (lopp) { r.kokku = r.hooaeg; r.hooaeg = r2(r.hooaeg - r.lisa); } else r.kokku = r2(r.hooaeg + r.lisa);
+  });
+  read.sort((a, b) => b.kokku - a.kokku || a.nimi.localeCompare(b.nimi, 'et'));
+  let eel = null, k = 0;
+  read.forEach((r, i) => { if (r.kokku !== eel) k = i + 1; r.koht = k; eel = r.kokku; });
+  return { kordaja, read };
 }
 async function leiaHooaegKuupaevaks(kp) {
   const r = await pool.query(`SELECT id FROM pokker_hooajad WHERE algus <= $1 AND lopp >= $1 ORDER BY lopetatud, algus DESC LIMIT 1`, [kp]);
@@ -526,7 +639,9 @@ router.get('/live', liveLigipaas, async (req, res) => {
   const t = await laeTurniir(id);
   if (!t) return res.json({ ok: true, turniir: null, nuud });
   const s = await pool.query(`SELECT helid FROM pokker_seaded WHERE id=1`);
-  res.json(Object.assign({ ok: true, helid: s.rows[0].helid }, await turniiriTaisinfo(t, nuud)));
+  const info = await turniiriTaisinfo(t, nuud);
+  if (t.seaded.tv_hooaeg) info.hooaeg_live = await liveHooaeg(t);
+  res.json(Object.assign({ ok: true, helid: s.rows[0].helid }, info));
 });
 
 // ── AVALEHT ───────────────────────────────────────────────────────────────
@@ -559,7 +674,7 @@ router.get('/avaleht', noudaVaatajat, async (req, res) => {
 // ── MÄNGIJAD ──────────────────────────────────────────────────────────────
 router.get('/mangijad', noudaVaatajat, async (req, res) => {
   const r = await pool.query(
-    `SELECT m.id, m.nimi, m.foto_url, m.arhiveeritud,
+    `SELECT m.id, m.nimi, m.foto_url, m.arhiveeritud, m.kulaline,
        COUNT(o.id) FILTER (WHERE t.staatus IN ('lopetatud','kinnitatud'))::int AS turniire,
        COUNT(o.id) FILTER (WHERE o.koht=1 AND t.staatus IN ('lopetatud','kinnitatud'))::int AS voite
      FROM pokker_mangijad m
@@ -574,14 +689,14 @@ router.post('/mangijad', noudaAdmin, async (req, res) => {
   if (!nimi) return res.json({ ok: false, veateade: 'Sisesta nimi' });
   const olemas = await pool.query(`SELECT id FROM pokker_mangijad WHERE LOWER(nimi)=LOWER($1)`, [nimi]);
   if (olemas.rows.length) return res.json({ ok: false, veateade: 'Selle nimega mängija on juba olemas' });
-  const r = await pool.query(`INSERT INTO pokker_mangijad (nimi) VALUES ($1) RETURNING id`, [nimi]);
+  const r = await pool.query(`INSERT INTO pokker_mangijad (nimi, kulaline) VALUES ($1,$2) RETURNING id`, [nimi, !!req.body.kulaline]);
   res.json({ ok: true, id: r.rows[0].id });
 });
 router.put('/mangijad/:id', noudaAdmin, async (req, res) => {
   const id = ts(req.params.id);
   const nimi = puhasNimi(req.body.nimi);
   if (!nimi) return res.json({ ok: false, veateade: 'Sisesta nimi' });
-  await pool.query(`UPDATE pokker_mangijad SET nimi=$1, arhiveeritud=$2 WHERE id=$3`, [nimi, !!req.body.arhiveeritud, id]);
+  await pool.query(`UPDATE pokker_mangijad SET nimi=$1, arhiveeritud=$2, kulaline=$3 WHERE id=$4`, [nimi, !!req.body.arhiveeritud, !!req.body.kulaline, id]);
   res.json({ ok: true });
 });
 router.post('/mangijad/:id/foto', noudaAdmin, upload.single('foto'), async (req, res) => {
@@ -610,7 +725,7 @@ router.delete('/mangijad/:id/foto', noudaAdmin, async (req, res) => {
 // Mängija profiil + statistika
 router.get('/mangijad/:id', noudaVaatajat, async (req, res) => {
   const id = ts(req.params.id);
-  const m = await pool.query(`SELECT id, nimi, foto_url, arhiveeritud FROM pokker_mangijad WHERE id=$1`, [id]);
+  const m = await pool.query(`SELECT id, nimi, foto_url, arhiveeritud, kulaline FROM pokker_mangijad WHERE id=$1`, [id]);
   if (!m.rows.length) return res.json({ ok: false, veateade: 'Mängijat ei leitud' });
   const r = await pool.query(
     `SELECT o.*, t.nimi AS turniir, t.kuupaev, t.formaadi_nimi, t.seaded, t.hooaeg_id, t.punktiturniir, h.nimi AS hooaja_nimi,
@@ -708,7 +823,7 @@ async function edetabel(hooaegId) {
   const o = await pool.query(
     `SELECT o.*, m.nimi, m.foto_url, t.seaded FROM pokker_osalejad o JOIN pokker_mangijad m ON m.id=o.mangija_id
      JOIN pokker_turniirid t ON t.id=o.turniir_id
-     WHERE t.hooaeg_id=$1 AND t.punktiturniir=true AND t.staatus IN ('lopetatud','kinnitatud')`, [hooaegId]
+     WHERE t.hooaeg_id=$1 AND t.punktiturniir=true AND t.staatus IN ('lopetatud','kinnitatud') AND o.kulaline=false`, [hooaegId]
   );
   const kor = await pool.query(
     `SELECT k.mangija_id, m.nimi, m.foto_url, SUM(k.punktid) AS punktid, SUM(k.turniire)::int AS turniire, SUM(k.voite)::int AS voite
@@ -960,7 +1075,7 @@ router.post('/turniirid', noudaAdmin, async (req, res) => {
   const id = r.rows[0].id;
   const mangijad = Array.isArray(b.mangijad) ? b.mangijad.map(x => ts(x)).filter(Boolean) : [];
   for (const mid of mangijad) {
-    await pool.query(`INSERT INTO pokker_osalejad (turniir_id, mangija_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [id, mid]);
+    await registreeriOsaleja(await laeTurniir(id), mid);
   }
   res.json({ ok: true, id });
 });
@@ -987,12 +1102,14 @@ router.put('/turniirid/:id', noudaAdmin, async (req, res) => {
   );
   // Logi: rahaga ja žetoonidega seotud seadete muutused
   const muutused = [];
-  ['buyin', 'bounty', 'algstack', 'rebuy_summa', 'rebuy_stack', 'reentry_summa', 'reentry_stack', 'addon_summa', 'addon_stack', 'tyyp'].forEach(k => {
+  ['buyin', 'bounty', 'algstack', 'rebuy_summa', 'rebuy_stack', 'reentry_summa', 'reentry_stack', 'addon_summa', 'addon_stack', 'tyyp',
+   'max_reentry', 'punktikordaja', 'stack_punktist', 'diileri_tasu'].forEach(k => {
     if (t.seaded[k] !== seaded[k]) muutused.push({ v: k, vana: t.seaded[k], uus: seaded[k] });
   });
   if (t.punktiturniir !== punktiturniir) muutused.push({ v: 'punktiturniir', vana: t.punktiturniir, uus: punktiturniir });
   if (muutused.length) await logi(t.id, 'seaded', { muutused });
   const uus = await laeTurniir(t.id);
+  if ((t.seaded.stack_punktist !== seaded.stack_punktist || t.hooaeg_id !== hooaegId) && !['lopetatud', 'kinnitatud'].includes(uus.staatus)) await arvutaLisastackid(uus);
   if (['lopetatud', 'kinnitatud'].includes(uus.staatus)) await arvutaPunktid(uus);
   res.json({ ok: true });
 });
@@ -1084,10 +1201,11 @@ router.post('/turniirid/:id/osalejad', noudaAdmin, async (req, res) => {
     mid = olemas.rows[0] ? olemas.rows[0].id : (await pool.query(`INSERT INTO pokker_mangijad (nimi) VALUES ($1) RETURNING id`, [uusNimi])).rows[0].id;
   }
   if (!mid) return res.json({ ok: false, veateade: 'Vali mängija' });
-  const r = await pool.query(`INSERT INTO pokker_osalejad (turniir_id, mangija_id) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING id`, [t.id, mid]);
-  if (!r.rows.length) return res.json({ ok: false, veateade: 'Mängija on juba registreeritud' });
-  await logi(t.id, 'registreeri', { osaleja: r.rows[0].id });
-  res.json({ ok: true, id: r.rows[0].id });
+  if (uusNimi && req.body.kulaline) await pool.query(`UPDATE pokker_mangijad SET kulaline=true WHERE id=$1`, [mid]);
+  const oid = await registreeriOsaleja(t, mid);
+  if (!oid) return res.json({ ok: false, veateade: 'Mängija on juba registreeritud' });
+  await logi(t.id, 'registreeri', { osaleja: oid });
+  res.json({ ok: true, id: oid });
 });
 router.delete('/osalejad/:id', noudaAdmin, async (req, res) => {
   const o = await pool.query(`SELECT o.*, m.nimi FROM pokker_osalejad o JOIN pokker_mangijad m ON m.id=o.mangija_id WHERE o.id=$1`, [ts(req.params.id)]);
@@ -1121,6 +1239,9 @@ router.post('/osalejad/:id/tegevus', noudaAdmin, async (req, res) => {
     await pool.query(`UPDATE pokker_osalejad SET addonid=addonid+1 WHERE id=$1`, [id]);
     await logi(t.id, 'addon', { osaleja: id });
   } else if (tyyp === 'reentry') {
+    if (s.max_reentry > 0 && o.reentryd >= s.max_reentry && !req.body.ikkagi) {
+      return res.json({ ok: false, piirang: true, veateade: 'Re-entry limiit (' + s.max_reentry + ') on täis' });
+    }
     // Mängija kaotas žetoonid ja ostab uuesti sisse. Kui ta oli juba välja märgitud, tuuakse tagasi mängu.
     await pool.query(`UPDATE pokker_osalejad SET reentryd=reentryd+1, valjas=false, valja_jrk=NULL, valja_loi=NULL, koht=NULL WHERE id=$1`, [id]);
     const b = await bountyLoojale(1);
@@ -1192,22 +1313,22 @@ router.put('/osalejad/:id', noudaAdmin, async (req, res) => {
   const b = req.body || {};
   const v = (k, f) => b[k] === undefined ? o[k] : f(b[k]);
   await pool.query(
-    `UPDATE pokker_osalejad SET rebuyd=$1, reentryd=$2, addonid=$3, bounty_arv=$4, bounty_eur=$5, auhind=$6, koht=$7, makstud=$8 WHERE id=$9`,
+    `UPDATE pokker_osalejad SET rebuyd=$1, reentryd=$2, addonid=$3, bounty_arv=$4, bounty_eur=$5, auhind=$6, koht=$7, makstud=$8, kulaline=$9, lisastack=$10 WHERE id=$11`,
     [v('rebuyd', x => Math.max(0, ts(x))), v('reentryd', x => Math.max(0, ts(x))), v('addonid', x => Math.max(0, ts(x))),
      v('bounty_arv', x => Math.max(0, ts(x))), v('bounty_eur', x => Math.max(0, nr(x))), v('auhind', x => Math.max(0, nr(x))),
-     v('koht', x => ts(x) || null), v('makstud', x => !!x), id]
+     v('koht', x => ts(x) || null), v('makstud', x => !!x), v('kulaline', x => !!x), v('lisastack', x => Math.max(0, ts(x))), id]
   );
   // Logi: mis väljad muutusid (vana → uus)
   const uus = (await pool.query(`SELECT * FROM pokker_osalejad WHERE id=$1`, [id])).rows[0];
   const muutused = [];
-  ['rebuyd', 'reentryd', 'addonid', 'bounty_arv', 'bounty_eur', 'auhind', 'koht', 'makstud'].forEach(k => {
+  ['rebuyd', 'reentryd', 'addonid', 'bounty_arv', 'bounty_eur', 'auhind', 'koht', 'makstud', 'kulaline', 'lisastack'].forEach(k => {
     const a = k === 'bounty_eur' || k === 'auhind' ? nr(o[k]) : o[k];
     const c = k === 'bounty_eur' || k === 'auhind' ? nr(uus[k]) : uus[k];
     if (a !== c) muutused.push({ v: k, vana: a, uus: c });
   });
   if (muutused.length) await logi(o.turniir_id, 'parandus', { osaleja: id, muutused });
   const t = await laeTurniir(o.turniir_id);
-  if (['lopetatud', 'kinnitatud'].includes(t.staatus) && b.koht !== undefined) await arvutaPunktid(t);
+  if (['lopetatud', 'kinnitatud'].includes(t.staatus) && (b.koht !== undefined || b.kulaline !== undefined)) await arvutaPunktid(t);
   res.json({ ok: true });
 });
 // Turniiri lõpetamine: kell seisma, kohad paika
@@ -1298,8 +1419,8 @@ router.post('/turniirid/ajalooline', noudaAdmin, async (req, res) => {
       if (!mid || nahtud.has(mid)) continue;
       nahtud.add(mid);
       await client.query(
-        `INSERT INTO pokker_osalejad (turniir_id, mangija_id, koht, rebuyd, reentryd, addonid, bounty_arv, bounty_eur, auhind, valjas, makstud)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,true)`,
+        `INSERT INTO pokker_osalejad (turniir_id, mangija_id, koht, rebuyd, reentryd, addonid, bounty_arv, bounty_eur, auhind, valjas, makstud, kulaline)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,true,(SELECT kulaline FROM pokker_mangijad WHERE id=$2))`,
         [tid, mid, ts(x.koht) || null, Math.max(0, ts(x.rebuyd)), Math.max(0, ts(x.reentryd)), Math.max(0, ts(x.addonid)),
          Math.max(0, ts(x.bounty_arv)), Math.max(0, ts(x.bounty_arv)) * seaded.bounty, Math.max(0, nr(x.auhind)), ts(x.koht) !== 1]
       );

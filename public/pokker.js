@@ -193,14 +193,21 @@ var SEADE_VALJAD = [
   ['reentry_summa', 'Re-entry € (ilma bountyta)', 'reentry'], ['reentry_stack', 'Re-entry stack', 'reentry'],
   ['addon_summa', 'Add-on € (0 = puudub)', 'koik'], ['addon_stack', 'Add-on stack', 'koik'],
   ['lisaperiood_levelid', 'Rebuy/re-entry periood (levelit)', 'lisa'], ['hiline_reg_levelid', 'Hiline registreerimine (levelit)', 'koik'],
-  ['leveli_min', 'Leveli pikkus (min)', 'koik'], ['pausi_min', 'Pausi pikkus (min)', 'koik']
+  ['leveli_min', 'Leveli pikkus (min)', 'koik'], ['pausi_min', 'Pausi pikkus (min)', 'koik'],
+  ['max_reentry', 'Re-entry max kordi (0 = piiramatu)', 'reentry'],
+  ['punktikordaja', 'Punktide kordaja (finaal = 2)', 'koik'],
+  ['stack_punktist', 'Lisažetoone 1 hooaja punkti kohta (0 = ei)', 'koik'],
+  ['diileri_tasu', 'Diileri tasu € (ei lähe fondi)', 'koik'],
+  ['tv_hooaeg', 'TV näitab vaheldumisi hooaja kokkuvõtet', 'koik', 'c']
 ];
 function seadedVorm(s, eesliide) {
   eesliide = eesliide || 's';
   var h = '<div class="vorm" id="' + eesliide + '-vorm"><label class="v">Tüüp<select data-s="tyyp" onchange="naitaSeadeValjad(\'' + eesliide + '\')">' +
     [['rebuy', 'Rebuy'], ['reentry', 'Re-entry'], ['freezeout', 'Freezeout']].map(function (x) { return '<option value="' + x[0] + '"' + (s.tyyp === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>';
   SEADE_VALJAD.forEach(function (v) {
-    h += '<label class="v" data-grupp="' + v[2] + '">' + v[1] + '<input type="number" step="any" min="0" data-s="' + v[0] + '" value="' + esc(s[v[0]] != null ? s[v[0]] : '') + '"></label>';
+    if (v[3] === 'c') { h += '<label class="c" data-grupp="' + v[2] + '" style="align-self:end;padding-bottom:10px"><input type="checkbox" data-s="' + v[0] + '"' + (s[v[0]] ? ' checked' : '') + '> ' + v[1] + '</label>'; return; }
+    var vaike = v[0] === 'punktikordaja' ? 1 : '';
+    h += '<label class="v" data-grupp="' + v[2] + '">' + v[1] + '<input type="number" step="any" min="0" data-s="' + v[0] + '" value="' + esc(s[v[0]] != null ? s[v[0]] : vaike) + '"></label>';
   });
   return h + '</div>';
 }
@@ -214,7 +221,7 @@ function naitaSeadeValjad(eesliide) {
 }
 function loeSeaded(eesliide) {
   var v = $(eesliide + '-vorm'), s = {};
-  v.querySelectorAll('[data-s]').forEach(function (i) { s[i.dataset.s] = i.tagName === 'SELECT' ? i.value : parseFloat(i.value) || 0; });
+  v.querySelectorAll('[data-s]').forEach(function (i) { s[i.dataset.s] = i.tagName === 'SELECT' ? i.value : i.type === 'checkbox' ? i.checked : (parseFloat(i.value) || 0); });
   if (s.tyyp !== 'rebuy') { s.rebuy_summa = 0; s.rebuy_stack = 0; }
   if (s.tyyp !== 'reentry') { s.reentry_summa = 0; s.reentry_stack = 0; }
   return s;
@@ -239,7 +246,7 @@ async function uusTurniir() {
     '<details style="margin-bottom:12px"><summary class="hall" style="cursor:pointer;font-weight:700">Summad ja stackid (vaikimisi formaadist — muudetav)</summary><div id="ut-seaded" style="margin-top:10px"></div></details>' +
     '<h2>OSALEJAD</h2><div class="rida" style="margin-bottom:8px"><button class="vaikenupp" onclick="document.querySelectorAll(\'.ut-m\').forEach(function(c){c.checked=true})">Vali kõik</button><button class="vaikenupp" onclick="document.querySelectorAll(\'.ut-m\').forEach(function(c){c.checked=false})">Tühjenda</button><span class="hall vaike">Mängijaid saab lisada ka turniiri ajal.</span></div>' +
     '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px">' +
-    m.filter(function (x) { return !x.arhiveeritud; }).map(function (x) { return '<label class="c"><input type="checkbox" class="ut-m" value="' + x.id + '"> ' + esc(x.nimi) + '</label>'; }).join('') + '</div>' +
+    m.filter(function (x) { return !x.arhiveeritud; }).map(function (x) { return '<label class="c"><input type="checkbox" class="ut-m" value="' + x.id + '"> ' + esc(x.nimi) + (x.kulaline ? ' <span class="silt sinine">KÜLALINE</span>' : '') + '</label>'; }).join('') + '</div>' +
     '<div class="modaal-nupud"><button onclick="sulgeModaal()">Tühista</button><button class="kuldnupp" onclick="looTurniir()">Loo turniir</button></div>', true);
   utFormaat();
 }
@@ -383,7 +390,9 @@ function summadKaart() {
   k.push(['AUHINNAFOND', raha(s.auhinnafond)]);
   if (se.bounty > 0) k.push(['BOUNTY FOND', raha(s.bountyfond)]);
   var detail = 'Buy-in ' + raha(s.buyinid) + (s.rebuy_summa ? ' • Rebuy ' + raha(s.rebuy_summa) : '') + (s.reentry_summa ? ' • Re-entry ' + raha(s.reentry_summa) : '') +
-    (s.addon_summa ? ' • Add-on ' + raha(s.addon_summa) : '') + (se.bounty ? ' • Bounty ' + raha(s.bountyfond) : '') + ' • Kokku kogutud ' + raha(s.kogusumma);
+    (s.addon_summa ? ' • Add-on ' + raha(s.addon_summa) : '') + (se.bounty ? ' • Bounty ' + raha(s.bountyfond) : '') +
+    (s.diileritasud ? ' • Diileri tasu ' + raha(s.diileritasud) : '') + ' • Kokku kogutud ' + raha(s.kogusumma) +
+    (se.punktikordaja && se.punktikordaja !== 1 ? ' • <b class="kuldne">Punktid ×' + se.punktikordaja + '</b>' : '');
   return '<div class="kaart"><div class="statid">' + k.map(function (x) { return '<div class="stat"><div class="s">' + x[0] + '</div><div class="v num kuldne">' + x[1] + '</div></div>'; }).join('') +
     '</div><div class="hall vaike" style="margin-top:10px">' + detail + '</div></div>';
 }
@@ -395,8 +404,9 @@ function mangijateKaart() {
     var registreeritud = {}; TD.osalejad.forEach(function (o) { registreeritud[o.mangija_id] = 1; });
     var vabad = (AJUTINE.mangijad || []).filter(function (m) { return !m.arhiveeritud && !registreeritud[m.id]; });
     h += '<div class="rida" style="margin-bottom:12px"><select id="lisa-m" style="flex:1;min-width:160px"><option value="">— vali mängija —</option>' +
-      vabad.map(function (m) { return '<option value="' + m.id + '">' + esc(m.nimi) + '</option>'; }).join('') + '</select>' +
-      '<input id="lisa-uus" placeholder="…või uue mängija nimi" style="flex:1;min-width:160px"><button class="kuldnupp" onclick="registreeri()">+ Registreeri</button></div>';
+      vabad.map(function (m) { return '<option value="' + m.id + '">' + esc(m.nimi) + (m.kulaline ? ' (külaline)' : '') + '</option>'; }).join('') + '</select>' +
+      '<input id="lisa-uus" placeholder="…või uue mängija nimi" style="flex:1;min-width:160px"><label class="c vaike" title="Uus mängija on külaline — ei mängi punktidele"><input type="checkbox" id="lisa-kulaline"> külaline</label>' +
+      '<button class="kuldnupp" onclick="registreeri()">+ Registreeri</button></div>';
   }
   if (!TD.osalejad.length) h += '<div class="tyhi">Mängijaid pole veel registreeritud.</div>';
   h += '<div class="mangijad-juht">';
@@ -407,6 +417,7 @@ function mangijateKaart() {
     if (o.rebuyd) lisad.push('<span class="silt kuld">Rebuy ×' + o.rebuyd + '</span>');
     if (o.reentryd) lisad.push('<span class="silt kuld">Re-entry ×' + o.reentryd + '</span>');
     if (o.addonid) lisad.push('<span class="silt kuld">Add-on' + (o.addonid > 1 ? ' ×' + o.addonid : '') + '</span>');
+    if (s.stack_punktist > 0 || o.lisastack) lisad.unshift('<span class="silt" title="Algstack (' + arv(s.algstack) + ' + hooaja punktid)">🪙 ' + arv(o.algstack) + '</span>');
     if (o.bounty_arv) lisad.push('<span class="silt roheline">🎯 ' + o.bounty_arv + (s.bounty ? ' • ' + raha(o.bounty_eur) : '') + '</span>');
     if (o.valjas && o.valja_loi_nimi) lisad.push('<span class="silt">lõi välja: ' + esc(o.valja_loi_nimi) + '</span>');
     if (onAdmin()) lisad.push('<span class="silt ' + (o.makstud ? 'roheline' : 'punane') + '" title="Kogukulu">' + raha(o.kulu) + (o.makstud ? ' ✔' : '') + '</span>');
@@ -415,18 +426,19 @@ function mangijateKaart() {
       if (!o.valjas) {
         var lisaAvatud = !info || info.periood.avatud;
         if (s.tyyp === 'rebuy' && lisaAvatud) nupud += '<button onclick="tegevus(' + o.id + ',\'rebuy\')">+ Rebuy</button>';
-        if (s.tyyp === 'reentry' && lisaAvatud) nupud += '<button onclick="tegevus(' + o.id + ',\'reentry\')">Re-entry</button>';
+        var reTais = s.max_reentry > 0 && o.reentryd >= s.max_reentry;
+        if (s.tyyp === 'reentry' && lisaAvatud && !reTais) nupud += '<button onclick="tegevus(' + o.id + ',\'reentry\')">Re-entry</button>';
         // Add-on pakutakse pausil (add-on paus) või pärast rebuy perioodi; parandusi saab teha ✎ alt.
         if (s.addon_summa > 0 && (!info || info.addon_aeg || !info.periood.avatud)) nupud += '<button onclick="tegevus(' + o.id + ',\'addon\')">+ Add-on</button>';
         nupud += '<button class="punanupp" onclick="tegevus(' + o.id + ',\'valja\')">OUT</button>';
       } else {
-        if (s.tyyp === 'reentry' && info && info.periood.avatud) nupud += '<button onclick="tegevus(' + o.id + ',\'reentry\')">Re-entry</button>';
+        if (s.tyyp === 'reentry' && info && info.periood.avatud && !(s.max_reentry > 0 && o.reentryd >= s.max_reentry)) nupud += '<button onclick="tegevus(' + o.id + ',\'reentry\')">Re-entry</button>';
         nupud += '<button class="rohenupp" onclick="tegevus(' + o.id + ',\'taasta\')">↺ Taasta</button>';
       }
       nupud += '<button class="serv" onclick="muudaOsalejat(' + o.id + ')">✎</button>';
     }
     h += '<div class="mj' + (o.valjas ? ' out' : '') + '"><div class="nimi"><span class="hall num" style="width:24px;text-align:right">' + (i + 1) + '.</span>' +
-      avatar(o.nimi, o.foto_url) + '<span class="n">' + esc(o.nimi) + '</span>' + (o.valjas ? '<span class="silt punane">OUT</span>' : '') + '</div>' +
+      avatar(o.nimi, o.foto_url) + '<span class="n">' + esc(o.nimi) + '</span>' + (o.kulaline ? '<span class="silt sinine">KÜLALINE</span>' : '') + (o.valjas ? '<span class="silt punane">OUT</span>' : '') + '</div>' +
       '<div class="lisad">' + lisad.join('') + '</div>' + (nupud ? '<div class="tegevused">' + nupud + '</div>' : '') + '</div>';
   });
   h += '</div>';
@@ -469,7 +481,7 @@ function raha_(x) { return raha(x); }
 async function registreeri() {
   var mid = $('lisa-m').value, uus = $('lisa-uus').value.trim();
   if (!mid && !uus) return toast('Vali mängija või kirjuta nimi', true);
-  var d = await api('/turniirid/' + TD.turniir.id + '/osalejad', 'POST', mid ? { mangija_id: parseInt(mid, 10) } : { uus_nimi: uus });
+  var d = await api('/turniirid/' + TD.turniir.id + '/osalejad', 'POST', mid ? { mangija_id: parseInt(mid, 10) } : { uus_nimi: uus, kulaline: $('lisa-kulaline').checked });
   if (d.ok) { if (uus) await mangijad(true); toast('Registreeritud'); await uuendaTurniir(); }
 }
 async function tegevus(oid, tyyp, loi) {
@@ -488,6 +500,11 @@ async function tegevus(oid, tyyp, loi) {
     return;
   }
   var d = await api('/osalejad/' + oid + '/tegevus', 'POST', { tyyp: tyyp, loi: loi || null });
+  if (!d.ok && d.piirang) {
+    if (await kinnita(d.veateade + '. Kas lisad ' + o.nimi + ' re-entry ikkagi?', 'Lisa ikkagi')) {
+      d = await api('/osalejad/' + oid + '/tegevus', 'POST', { tyyp: tyyp, loi: loi || null, ikkagi: true });
+    }
+  }
   if (d.ok) {
     toast({ rebuy: 'Rebuy lisatud', reentry: 'Re-entry lisatud', addon: 'Add-on lisatud', valja: o.nimi + ' OUT', taasta: o.nimi + ' taastatud' }[tyyp]);
     await uuendaTurniir();
@@ -502,14 +519,16 @@ function muudaOsalejat(oid) {
   var o = TD.osalejad.find(function (x) { return x.id === oid; });
   var v = function (k, silt, samm) { return '<label class="v">' + silt + '<input type="number" min="0" step="' + (samm || 1) + '" id="mo-' + k + '" value="' + o[k] + '"></label>'; };
   modaal('<h3>' + esc(o.nimi) + '</h3><div class="vorm">' + v('rebuyd', 'Rebuy\'d') + v('reentryd', 'Re-entry\'d') + v('addonid', 'Add-on\'id') +
-    v('bounty_arv', 'Bounty\'d (tk)') + v('bounty_eur', 'Bounty €', 'any') + v('auhind', 'Auhind €', 'any') + '</div>' +
-    '<div style="margin-top:12px"><label class="c"><input type="checkbox" id="mo-makstud"' + (o.makstud ? ' checked' : '') + '> Makstud (' + raha(o.kulu) + ')</label></div>' +
+    v('bounty_arv', 'Bounty\'d (tk)') + v('bounty_eur', 'Bounty €', 'any') + v('auhind', 'Auhind €', 'any') + v('lisastack', 'Lisažetoonid punktidest') + '</div>' +
+    '<div style="margin-top:12px;display:flex;flex-direction:column;gap:8px"><label class="c"><input type="checkbox" id="mo-makstud"' + (o.makstud ? ' checked' : '') + '> Makstud (' + raha(o.kulu) + ')</label>' +
+    '<label class="c"><input type="checkbox" id="mo-kulaline"' + (o.kulaline ? ' checked' : '') + '> Külaline — ei mängi punktidele</label></div>' +
     '<div class="modaal-nupud"><button class="punanupp" onclick="eemaldaOsaleja(' + oid + ')">Eemalda turniirilt</button><span class="vahe"></span><button onclick="sulgeModaal()">Tühista</button><button class="kuldnupp" onclick="salvestaOsaleja(' + oid + ')">Salvesta</button></div>');
 }
 async function salvestaOsaleja(oid) {
   var keha = {};
-  ['rebuyd', 'reentryd', 'addonid', 'bounty_arv', 'bounty_eur', 'auhind'].forEach(function (k) { keha[k] = parseFloat($('mo-' + k).value) || 0; });
+  ['rebuyd', 'reentryd', 'addonid', 'bounty_arv', 'bounty_eur', 'auhind', 'lisastack'].forEach(function (k) { keha[k] = parseFloat($('mo-' + k).value) || 0; });
   keha.makstud = $('mo-makstud').checked;
+  keha.kulaline = $('mo-kulaline').checked;
   var d = await api('/osalejad/' + oid, 'PUT', keha);
   if (d.ok) { sulgeModaal(); toast('Salvestatud'); await uuendaTurniir(); }
 }
@@ -589,9 +608,9 @@ function tulemusteKaart() {
     (s.bounty ? '<th class="c">Bounty</th>' : '') + '<th class="r">Kulu</th><th class="r">Auhind</th>' + (adm ? '<th class="c">Makstud</th>' : '') + '</tr>';
   os.forEach(function (o) {
     h += '<tr><td>' + (adm ? '<input type="number" min="1" value="' + (o.koht || '') + '" style="width:64px" onchange="paranda(' + o.id + ',\'koht\',this.value)">' : kohaMark(o.koht)) + '</td>' +
-      '<td><a class="mangija-nimi" style="text-decoration:none;color:inherit" href="#mangija/' + o.mangija_id + '">' + avatar(o.nimi, o.foto_url) + esc(o.nimi) + '</a>' +
+      '<td><a class="mangija-nimi" style="text-decoration:none;color:inherit" href="#mangija/' + o.mangija_id + '">' + avatar(o.nimi, o.foto_url) + esc(o.nimi) + (o.kulaline ? ' <span class="silt sinine">KÜLALINE</span>' : '') + '</a>' +
       (o.valja_loi_nimi ? '<div class="hall vaike">välja lõi ' + esc(o.valja_loi_nimi) + '</div>' : '') + '</td>' +
-      (t.punktiturniir ? '<td class="r num"><b class="kuldne">' + o.punktid + '</b></td>' : '') +
+      (t.punktiturniir ? '<td class="r num">' + (o.kulaline ? '<span class="hall">—</span>' : '<b class="kuldne">' + o.punktid + '</b>') + '</td>' : '') +
       (s.tyyp === 'rebuy' ? '<td class="c num">' + (o.rebuyd || '') + '</td>' : '') + (s.tyyp === 'reentry' ? '<td class="c num">' + (o.reentryd || '') + '</td>' : '') +
       (s.addon_summa ? '<td class="c num">' + (o.addonid || '') + '</td>' : '') +
       (s.bounty ? '<td class="c num">' + (o.bounty_arv ? o.bounty_arv + ' • ' + raha(o.bounty_eur) : '') + '</td>' : '') +
@@ -801,7 +820,7 @@ async function mangijadLeht() {
   m.filter(function (x) { return NAITA_ARHIIV || !x.arhiveeritud; }).forEach(function (x) {
     h += '<div class="mk' + (x.arhiveeritud ? ' arhiiv' : '') + '" onclick="location.hash=\'mangija/' + x.id + '\'"><div class="mk-pilt">' + avatar(x.nimi, x.foto_url) +
       (onAdmin() ? '<label class="mk-kaamera" title="Lisa / vaheta pilt" onclick="event.stopPropagation()">📷<input type="file" accept="image/*" style="display:none" onchange="laeFoto(' + x.id + ',this)"></label>' : '') +
-      '</div><div class="n">' + esc(x.nimi) + '</div>' +
+      '</div><div class="n">' + esc(x.nimi) + '</div>' + (x.kulaline ? '<span class="silt sinine">KÜLALINE</span>' : '') +
       '<div class="hall vaike">' + x.turniire + ' turniiri' + (x.voite ? ' • 🏆 ' + x.voite : '') + '</div></div>';
   });
   $('sisu').innerHTML = h + '</div>';
@@ -809,10 +828,11 @@ async function mangijadLeht() {
 function lisaMangija() {
   modaal('<h3>UUS MÄNGIJA</h3><label class="v">Nimi<input id="um-nimi" placeholder="Ees- ja perekonnanimi"></label>' +
     '<label class="v" style="margin-top:12px">Profiilipilt (valikuline)<input type="file" id="um-foto" accept="image/*"></label>' +
+    '<div style="margin-top:12px"><label class="c"><input type="checkbox" id="um-kulaline"> Külaline — ei mängi punktidele</label></div>' +
     '<div class="modaal-nupud"><button onclick="sulgeModaal()">Tühista</button><button class="kuldnupp" id="um-ok">Lisa</button></div>');
   $('um-nimi').focus();
   $('um-ok').onclick = async function () {
-    var d = await api('/mangijad', 'POST', { nimi: $('um-nimi').value });
+    var d = await api('/mangijad', 'POST', { nimi: $('um-nimi').value, kulaline: $('um-kulaline').checked });
     if (!d.ok) return;
     var foto = $('um-foto').files && $('um-foto').files[0];
     sulgeModaal(); toast('Mängija lisatud'); AJUTINE.mangijad = null;
@@ -857,11 +877,12 @@ function muudaMangijat(id) {
   api('/mangijad/' + id).then(function (d) {
     var mm = d.mangija;
     modaal('<h3>MUUDA MÄNGIJAT</h3><label class="v">Nimi<input id="mm-nimi" value="' + esc(mm.nimi) + '"></label>' +
-      '<div style="margin-top:12px"><label class="c"><input type="checkbox" id="mm-arhiiv"' + (mm.arhiveeritud ? ' checked' : '') + '> Arhiveeritud (ei kuvata uue turniiri nimekirjas, tulemused säilivad)</label></div>' +
+      '<div style="margin-top:12px;display:flex;flex-direction:column;gap:8px"><label class="c"><input type="checkbox" id="mm-kulaline"' + (mm.kulaline ? ' checked' : '') + '> Külaline — ei mängi punktidele (kehtib edaspidi registreerimisel)</label>' +
+      '<label class="c"><input type="checkbox" id="mm-arhiiv"' + (mm.arhiveeritud ? ' checked' : '') + '> Arhiveeritud (ei kuvata uue turniiri nimekirjas, tulemused säilivad)</label></div>' +
       (mm.foto_url ? '<div style="margin-top:12px"><button class="punanupp vaikenupp" id="mm-foto-x">Eemalda pilt</button></div>' : '') +
       '<div class="modaal-nupud"><button onclick="sulgeModaal()">Tühista</button><button class="kuldnupp" id="mm-ok">Salvesta</button></div>');
     $('mm-ok').onclick = async function () {
-      var r = await api('/mangijad/' + id, 'PUT', { nimi: $('mm-nimi').value, arhiveeritud: $('mm-arhiiv').checked });
+      var r = await api('/mangijad/' + id, 'PUT', { nimi: $('mm-nimi').value, arhiveeritud: $('mm-arhiiv').checked, kulaline: $('mm-kulaline').checked });
       if (r.ok) { sulgeModaal(); toast('Salvestatud'); AJUTINE.mangijad = null; marsruut(); }
     };
     if ($('mm-foto-x')) $('mm-foto-x').onclick = async function () { var r = await api('/mangijad/' + id + '/foto', 'DELETE'); if (r.ok) { sulgeModaal(); marsruut(); } };
