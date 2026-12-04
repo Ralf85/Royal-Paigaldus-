@@ -627,9 +627,9 @@ async function liveHooaeg(t) {
       turniirPunktid[o.mangija_id] = r2(punktidKohale(tabel, rank) * kordaja);
     });
   }
-  const read = et.read.map(r => ({ mangija_id: r.mangija_id, nimi: r.nimi, hooaeg: r.punktid }));
+  const read = et.read.map(r => ({ mangija_id: r.mangija_id, nimi: r.nimi, foto_url: r.foto_url, hooaeg: r.punktid }));
   os.filter(o => !o.kulaline).forEach(o => {
-    if (!read.find(r => r.mangija_id === o.mangija_id)) read.push({ mangija_id: o.mangija_id, nimi: o.nimi, hooaeg: 0 });
+    if (!read.find(r => r.mangija_id === o.mangija_id)) read.push({ mangija_id: o.mangija_id, nimi: o.nimi, foto_url: o.foto_url, hooaeg: 0 });
   });
   read.forEach(r => {
     r.lisa = turniirPunktid[r.mangija_id] || 0; r.mangus = !!mangus[r.mangija_id];

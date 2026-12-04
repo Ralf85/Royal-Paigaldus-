@@ -31,12 +31,18 @@
   .m.out { background: transparent; border-color: transparent; color: #5b5750; }
   .m.out .nimi { text-decoration: line-through; text-decoration-color: rgba(224,82,74,.6); }
   .m.out .nr { color: #5b5750; }
+  .m .ava { width: 1.55em; height: 1.55em; border-radius: 50%; object-fit: cover; flex: none; background: #1d1a12; border: 1px solid rgba(212,175,55,.35);
+    display: inline-flex; align-items: center; justify-content: center; font-size: .9em; }
+  .m .ava b { font-size: .5em; font-weight: 900; color: var(--kuld2); letter-spacing: .02em; }
+  .m.out .ava { filter: grayscale(1); opacity: .45; }
   .m .kul { font-size: .42em; font-weight: 800; letter-spacing: .06em; flex: none; color: #8fb8ff; border: 1px solid rgba(111,168,255,.45); padding: .12em .4em; border-radius: .4em; }
   body.kaks-vaadet #ekraan { grid-template-columns: clamp(300px, 28vw, 620px) minmax(0, 1fr); }
   #kesk { min-width: 0; }
   .m.hv { font-size: min(var(--fs, 2.6vh), 2.4vh); gap: .5vw; }
   .m.hv .nr { width: 1.7em; }
-  .m .bounty { font-size: .7em; font-weight: 900; color: var(--roheline); white-space: nowrap; background: rgba(95,211,138,.1); border: 1px solid rgba(95,211,138,.3); padding: .1em .45em; border-radius: .45em; }
+  .m .nr { width: 1.6em !important; }
+  .m { gap: .55vw !important; padding: 0 .6vw !important; }
+  .m .bounty { font-size: .6em; font-weight: 900; color: var(--roheline); white-space: nowrap; background: rgba(95,211,138,.1); border: 1px solid rgba(95,211,138,.3); padding: .1em .45em; border-radius: .45em; }
   .m.out .bounty { opacity: .7; }
   .m .pt { font-weight: 900; color: var(--kuld2); min-width: 2.2em; text-align: right; }
   .m .pt-lisa { font-size: .62em; font-weight: 800; color: var(--roheline); text-align: right; white-space: nowrap; }
@@ -266,7 +272,7 @@
       // Pearaha (bounty) eurodes kuvatakse eraldi rohelise sildina nime taga
       var koht = lopp && o.koht ? o.koht : (i + 1);
       html += '<div class="m' + (o.valjas ? ' out' : '') + (lopp && o.koht === 1 ? ' voitja' : '') + '" style="--fs:' + fs + 'vh">' +
-        '<span class="nr num">' + koht + '.</span><span class="nimi">' + esc(o.nimi) + '</span>' +
+        '<span class="nr num">' + koht + '.</span>' + ava(o.nimi, o.foto_url) + '<span class="nimi">' + esc(o.nimi) + '</span>' +
         (o.kulaline ? '<span class="kul">KÜLALINE</span>' : '') +
         (lisad.length ? '<span class="lisad">' + lisad.join(' ') + '</span>' : '') +
         (s.bounty && o.bounty_eur > 0 ? '<span class="bounty num">🎯 ' + K.raha(o.bounty_eur) + '</span>' : '') +
@@ -275,13 +281,18 @@
     document.getElementById('list').innerHTML = html || '<div style="color:var(--hall);font-size:2.2vh">Mängijaid pole veel registreeritud</div>';
   }
 
+  function ava(nimi, url) {
+    if (url) return '<img class="ava" src="' + esc(url) + '" alt="">';
+    var ini = String(nimi || '?').split(' ').map(function (x) { return x[0]; }).join('').slice(0, 2).toUpperCase();
+    return '<span class="ava"><b>' + esc(ini) + '</b></span>';
+  }
   function joonistaHooaeg() {
     var h = D.hooaeg_live, read = h.read;
-    document.getElementById('list-pealkiri').textContent = 'HOOAJA KOKKUVÕTE' + (h.kordaja && h.kordaja !== 1 ? ' • ×' + h.kordaja : '');
+    document.getElementById('list-pealkiri').textContent = 'HOOAJA SEIS' + (h.kordaja && h.kordaja !== 1 ? ' ×' + h.kordaja : '');
     var fs = Math.max(1.6, Math.min(2.8, 62 / Math.max(read.length, 1)));
     document.getElementById('list').innerHTML = read.map(function (r) {
       var lisa = r.lisa ? '+' + r.lisa : (r.mangus ? '♠' : '');
-      return '<div class="m hv' + (r.koht === 1 ? ' voitja' : '') + '" style="--fs:' + fs + 'vh"><span class="nr num">' + r.koht + '.</span><span class="nimi">' + esc(r.nimi) + '</span>' +
+      return '<div class="m hv' + (r.koht === 1 ? ' voitja' : '') + '" style="--fs:' + fs + 'vh"><span class="nr num">' + r.koht + '.</span>' + ava(r.nimi, r.foto_url) + '<span class="nimi">' + esc(r.nimi) + '</span>' +
         '<span class="pt-lisa num' + (r.mangus ? ' mang' : '') + '">' + lisa + '</span><span class="pt num">' + r.kokku + '</span></div>';
     }).join('');
   }
