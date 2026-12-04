@@ -17,7 +17,7 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; overflow: hidden; }
   .num { font-variant-numeric: tabular-nums; }
   .kuldne { background: linear-gradient(180deg, var(--kuld2) 0%, var(--kuld) 45%, var(--kuld3) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  #ekraan { display: grid; grid-template-columns: minmax(220px, 23vw) 1fr; grid-template-rows: 1fr auto; height: 100vh; gap: 1.4vh 1.6vw; padding: 2vh 2vw 3.2vh; }
+  #ekraan { display: grid; grid-template-columns: clamp(300px, 28vw, 620px) minmax(0, 1fr); grid-template-rows: 1fr auto; height: 100vh; gap: 1.4vh 1.6vw; padding: 2vh 2vw 3.2vh; }
   /* Mängijad */
   #mangijad { grid-row: 1 / 2; background: linear-gradient(180deg, rgba(212,175,55,.06), rgba(0,0,0,.2)); border: 1px solid var(--joon); border-radius: 1.4vh;
     padding: 1.6vh 1.2vw; display: flex; flex-direction: column; min-height: 0; }
@@ -26,13 +26,14 @@
   .m { flex: 1; max-height: 6.4vh; display: flex; align-items: center; gap: .8vw; padding: 0 .8vw; border-radius: .9vh;
     background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.04); font-size: var(--fs, 2.6vh); font-weight: 650; min-height: 0; }
   .m .nr { width: 2.2em; color: var(--kuld); font-weight: 800; text-align: right; opacity: .9; }
-  .m .nimi { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .m .nimi { flex: 1; min-width: 4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .m .lisad { font-size: .62em; color: var(--kuld2); opacity: .85; letter-spacing: .04em; }
   .m.out { background: transparent; border-color: transparent; color: #5b5750; }
   .m.out .nimi { text-decoration: line-through; text-decoration-color: rgba(224,82,74,.6); }
   .m.out .nr { color: #5b5750; }
-  .m .kul { font-size: .5em; font-weight: 800; letter-spacing: .1em; color: #8fb8ff; border: 1px solid rgba(111,168,255,.45); padding: .12em .4em; border-radius: .4em; }
-  body.kaks-vaadet #ekraan { grid-template-columns: minmax(280px, 28vw) 1fr; }
+  .m .kul { font-size: .42em; font-weight: 800; letter-spacing: .06em; flex: none; color: #8fb8ff; border: 1px solid rgba(111,168,255,.45); padding: .12em .4em; border-radius: .4em; }
+  body.kaks-vaadet #ekraan { grid-template-columns: clamp(300px, 28vw, 620px) minmax(0, 1fr); }
+  #kesk { min-width: 0; }
   .m.hv { font-size: min(var(--fs, 2.6vh), 2.4vh); gap: .5vw; }
   .m.hv .nr { width: 1.7em; }
   .m .bounty { font-size: .7em; font-weight: 900; color: var(--roheline); white-space: nowrap; background: rgba(95,211,138,.1); border: 1px solid rgba(95,211,138,.3); padding: .1em .45em; border-radius: .45em; }
