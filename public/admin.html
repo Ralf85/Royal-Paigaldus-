@@ -403,6 +403,13 @@
         <div class="vorm-rida">
           <div class="vorm-grupp"><label>Kirjeldus</label><input type="text" id="tt-kirjeldus" placeholder="nt. Riiulite paigaldus..."></div>
         </div>
+        <div class="vorm-rida">
+          <div class="vorm-grupp">
+            <label>Failid — tööde kirjeldus, plaanid (PDF või pilt, vabatahtlik)</label>
+            <input type="file" id="tt-failid" accept="application/pdf,image/*" multiple onchange="naitaTTValitudFailid()">
+            <div id="tt-failid-nimekiri" style="font-size:12px;color:var(--hall);margin-top:6px"></div>
+          </div>
+        </div>
         <div class="vorm-grupp" style="margin-bottom:12px">
           <label style="margin-bottom:8px;display:block">Töötajad</label>
           <div id="tt-workers-valik" style="background:var(--bg3);border:0.5px solid var(--sisend-piir);border-radius:8px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px">
@@ -1521,7 +1528,12 @@
       <div><label style="font-size:11px;color:var(--hall);display:block;margin-bottom:4px">Algus</label><input type="time" id="mt-algus"></div>
       <div><label style="font-size:11px;color:var(--hall);display:block;margin-bottom:4px">Lõpp</label><input type="time" id="mt-lopp"></div>
     </div>
-    <div style="margin-bottom:20px"><label style="font-size:11px;color:var(--hall);display:block;margin-bottom:4px">Kirjeldus</label><input type="text" id="mt-kirjeldus"></div>
+    <div style="margin-bottom:12px"><label style="font-size:11px;color:var(--hall);display:block;margin-bottom:4px">Kirjeldus</label><input type="text" id="mt-kirjeldus"></div>
+    <div style="margin-bottom:20px">
+      <label style="font-size:11px;color:var(--hall);display:block;margin-bottom:4px">Failid (PDF või pilt)</label>
+      <div id="mt-failid-olemas" style="margin-bottom:8px"></div>
+      <input type="file" id="mt-failid" accept="application/pdf,image/*" multiple>
+    </div>
     <div style="display:flex;gap:10px">
       <button onclick="salvestaMuutaTulevane()" style="flex:1;background:#2563eb;color:#ffffff;border:none;border-radius:8px;padding:11px;font-size:14px;font-weight:700;cursor:pointer">Salvesta</button>
       <button onclick="document.getElementById('muutaTulevaneModal').style.display='none'" style="background:var(--sisend-piir);color:var(--tekst3);border:none;border-radius:8px;padding:11px 20px;font-size:14px;cursor:pointer">Tühista</button>

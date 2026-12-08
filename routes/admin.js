@@ -24,6 +24,28 @@ const fotoUpload = multer({
     else cb(new Error('Ainult pildifailid!'));
   }
 });
+// Tulevase töö manused: PDF (tööde kirjeldus, plaanid) või pilt.
+const tulevaneFailUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 20 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype === 'application/pdf' || file.mimetype.startsWith('image/')) cb(null, true);
+    else cb(new Error('Lubatud on ainult PDF või pilt'));
+  }
+});
+// Puhastab kliendilt tulnud failide nimekirja — lubame ainult meie Cloudinary aadresse.
+function puhastaTulevaseFailid(failid) {
+  if (!Array.isArray(failid)) return [];
+  return failid
+    .filter(f => f && typeof f.url === 'string' && /^https:\/\/res\.cloudinary\.com\//.test(f.url))
+    .slice(0, 10)
+    .map(f => ({
+      url: f.url,
+      public_id: String(f.public_id || '').slice(0, 300),
+      nimi: String(f.nimi || 'fail.pdf').slice(0, 200),
+      tyyp: f.tyyp === 'image' ? 'image' : 'raw'
+    }));
+}
 function getResend() {
   console.log('RESEND_API_KEY:', process.env.RESEND_API_KEY ? 'OK' : 'PUUDUB');
   return new Resend(process.env.RESEND_API_KEY);
@@ -469,12 +491,43 @@ router.get('/tulevased', noudaAdmin, async (req, res) => {
   res.json(r.rows);
 });
 
+// Faili üleslaadimine tulevase töö juurde. Fail laetakse üles ÜKS kord ja sama viide pannakse
+// kõigile valitud töötajatele (POST /tulevased väli "failid").
+router.post('/tulevased/fail', noudaAdmin, (req, res) => {
+  tulevaneFailUpload.single('fail')(req, res, async (uploadErr) => {
+    if (uploadErr) {
+      const tekst = uploadErr.code === 'LIMIT_FILE_SIZE' ? 'Fail on liiga suur (max 20 MB)' : uploadErr.message;
+      return res.json({ ok: false, veateade: tekst });
+    }
+    if (!req.file) return res.json({ ok: false, veateade: 'Faili ei leitud' });
+    try {
+      const onPdf = req.file.mimetype === 'application/pdf';
+      const seaded = { folder: 'royal-paigaldus/tulevased-tood', resource_type: onPdf ? 'raw' : 'image' };
+      // PDF vajab laiendiga nime, muidu ei ava brauser seda õigesti (sama lahendus mis routes/arved.js-is).
+      if (onPdf) seaded.public_id = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.pdf`;
+      else seaded.quality = 'auto';
+      const tulemus = await new Promise((resolve, reject) => {
+        const stream = getCloudinary().uploader.upload_stream(seaded, (err, result) => err ? reject(err) : resolve(result));
+        stream.end(req.file.buffer);
+      });
+      // multer annab nime latin1-na — teisendame tagasi, et täpitähed (ä, õ, ü) jääksid õigeks
+      let nimi = req.file.originalname || (onPdf ? 'fail.pdf' : 'pilt.jpg');
+      try { nimi = Buffer.from(nimi, 'latin1').toString('utf8'); } catch (e) {}
+      res.json({ ok: true, fail: { url: tulemus.secure_url, public_id: tulemus.public_id, nimi, tyyp: onPdf ? 'raw' : 'image' } });
+    } catch (err) {
+      console.error('Tulevase töö faili üleslaadimine:', err.message);
+      res.status(500).json({ ok: false, veateade: 'Faili üleslaadimine ebaõnnestus' });
+    }
+  });
+});
+
 router.post('/tulevased', noudaAdmin, async (req, res) => {
   const { worker_id, ettevote_id, objekt_id, kuupaev, algus_kell, lopp_kell, kirjeldus } = req.body;
+  const failid = puhastaTulevaseFailid(req.body.failid);
   await pool.query(
-    `INSERT INTO tulevased_tood (worker_id, ettevote_id, objekt_id, kuupaev, algus_kell, lopp_kell, kirjeldus)
-     VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-    [worker_id, ettevote_id, objekt_id || null, kuupaev, algus_kell, lopp_kell, kirjeldus || '']
+    `INSERT INTO tulevased_tood (worker_id, ettevote_id, objekt_id, kuupaev, algus_kell, lopp_kell, kirjeldus, failid)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [worker_id, ettevote_id, objekt_id || null, kuupaev, algus_kell, lopp_kell, kirjeldus || '', JSON.stringify(failid)]
   );
   try {
     const ettevoteInfo = await pool.query('SELECT nimi FROM ettevotted WHERE id=$1', [ettevote_id]);
@@ -483,7 +536,7 @@ router.post('/tulevased', noudaAdmin, async (req, res) => {
     const objektNimi = objektInfo?.rows[0]?.nimi || '';
     const kp = new Date(kuupaev);
     const kuupaevTekst = `${kp.getDate()}.${kp.getMonth()+1}.${kp.getFullYear()}`;
-    const body = `${kuupaevTekst} ${algus_kell||''}${lopp_kell?'-'+lopp_kell:''} · ${ettevoteNimi}${objektNimi?' '+objektNimi:''}${kirjeldus?' · '+kirjeldus:''}`;
+    const body = `${kuupaevTekst} ${algus_kell||''}${lopp_kell?'-'+lopp_kell:''} · ${ettevoteNimi}${objektNimi?' '+objektNimi:''}${kirjeldus?' · '+kirjeldus:''}${failid.length?` · 📄 ${failid.length} fail${failid.length>1?'i':''}`:''}`;
     await saadaTeavitus(worker_id, '📅 Uus töö lisatud!', body, '/tootaja');
     const workerInfo = await pool.query('SELECT email, nimi FROM workers WHERE id=$1', [worker_id]);
     const workerEmail = workerInfo.rows[0]?.email;
@@ -497,6 +550,7 @@ router.post('/tulevased', noudaAdmin, async (req, res) => {
             <h2 style="color:#c9a84c">📅 Uus töö lisatud!</h2>
             <p>Tere ${workerInfo.rows[0].nimi}!</p>
             <p style="font-size:16px;background:#f5f5f5;padding:16px;border-radius:8px">${body}</p>
+            ${failid.length ? `<p><b>Failid:</b><br>${failid.map(f => `📄 <a href="${f.url}">${String(f.nimi).replace(/[<>&"]/g, '')}</a>`).join('<br>')}</p>` : ''}
             <p><a href="https://royal-paigaldus-production.up.railway.app/tootaja" style="background:#c9a84c;color:#000;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:bold">Vaata tööpäevikus</a></p>
             <p style="color:#888;font-size:12px">Royal Paigaldus Tööpäevik</p>
           </div>`
@@ -514,6 +568,11 @@ router.put('/tulevased/:id', noudaAdmin, async (req, res) => {
       'UPDATE tulevased_tood SET kuupaev=$1, algus_kell=$2, lopp_kell=$3, kirjeldus=$4 WHERE id=$5',
       [kuupaev, algus_kell, lopp_kell, kirjeldus||'', req.params.id]
     );
+    // Failid uuendatakse ainult siis, kui muutmise aken need kaasa saatis (vanemad kliendid ei kustuta neid kogemata).
+    if (Array.isArray(req.body.failid)) {
+      await pool.query('UPDATE tulevased_tood SET failid=$1 WHERE id=$2',
+        [JSON.stringify(puhastaTulevaseFailid(req.body.failid)), req.params.id]);
+    }
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ ok: false, veateade: err.message });

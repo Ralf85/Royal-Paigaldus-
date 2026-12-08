@@ -189,6 +189,8 @@
     .badge-edgf { background: #4c1d95; color: #a78bfa; }
     .tr-objekt { font-size: 13px; font-weight: 500; color: var(--text); }
     .tr-kirjeldus { font-size: 11px; color: var(--text4); margin-top: 3px; font-style: italic; }
+    .tr-failid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .tr-fail { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #2563eb; background: rgba(37,99,235,0.10); border: 0.5px solid rgba(37,99,235,0.3); border-radius: 6px; padding: 4px 10px; text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .tr-paevad { text-align: right; }
     .tr-paevad-arv { font-size: 11px; color: var(--muted); }
     .laek-kokkuvote { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--tint); border-bottom: 0.5px solid var(--border2); }
@@ -1020,6 +1022,7 @@
           + (t.algus_kell?'<div class="tr-kirjeldus">'+fmtKell(t.algus_kell)+(t.lopp_kell?' – '+fmtKell(t.lopp_kell):'')+'</div>':'')
           + (t.kirjeldus?'<div class="tr-kirjeldus">'+t.kirjeldus+'</div>':'')
           + (t.teised_tootajad&&t.teised_tootajad.length?'<div class="tr-kirjeldus" style="color:#22c55e">👷 '+t.teised_tootajad.join(', ')+'</div>':'')
+          + (Array.isArray(t.failid)&&t.failid.length?'<div class="tr-failid">'+t.failid.map(function(f){ return '<a href="'+esc(f.url)+'" target="_blank" rel="noopener" class="tr-fail">📄 '+esc(f.nimi||(LV?'File':'Fail'))+'</a>'; }).join('')+'</div>':'')
           + '</div><div class="tr-paevad"><div class="tr-paevad-arv">'+(paevJaani>0?paevJaani+'p':'täna')+'</div></div></div>';
       }).join('');
       if (koik.length > 5 && !naitaKoikTulevased) {

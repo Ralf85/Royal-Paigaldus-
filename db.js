@@ -956,6 +956,10 @@ async function initDB() {
     // (ettevõtte kaubik: töötaja km-hüvitist ei saa, km tulu jääb ettevõttele). Vaikimisi isiklik.
     await client.query(`ALTER TABLE tookirjed ADD COLUMN IF NOT EXISTS km_soiduk VARCHAR(10) NOT NULL DEFAULT 'isiklik'`);
 
+    // Tulevase töö manused (tööde kirjeldused, plaanid, joonised — PDF või pilt Cloudinarys).
+    // Massiiv kujul [{ url, public_id, nimi, tyyp }]. Sama töö kõigil töötajatel on samad failid.
+    await client.query(`ALTER TABLE tulevased_tood ADD COLUMN IF NOT EXISTS failid JSONB NOT NULL DEFAULT '[]'::jsonb`);
+
     // Kuu sulgemine (vt kuulukk.js)
     await client.query(`
       CREATE TABLE IF NOT EXISTS kuu_lukud (

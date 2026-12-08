@@ -911,7 +911,7 @@ async function laadiEttevoteLeht(nimi) {
     .sort((a, b) => new Date(a.kuupaev) - new Date(b.kuupaev))
     .slice(0, 6);
   tulevasedSisuEl.innerHTML = tList.length
-    ? tList.map(t => { const d = new Date(t.kuupaev); return `<div style="padding:8px 0;border-bottom:0.5px solid var(--piir3);font-size:13px">📅 ${d.getDate()}.${d.getMonth()+1} — ${t.objekt_nimi || '—'}${t.kirjeldus ? (' · ' + t.kirjeldus) : ''}</div>`; }).join('')
+    ? tList.map(t => { const d = new Date(t.kuupaev); return `<div style="padding:8px 0;border-bottom:0.5px solid var(--piir3);font-size:13px">📅 ${d.getDate()}.${d.getMonth()+1} — ${t.objekt_nimi || '—'}${t.kirjeldus ? (' · ' + t.kirjeldus) : ''}${(t.failid && t.failid.length) ? ' · 📄 ' + t.failid.length : ''}</div>`; }).join('')
     : '<div style="padding:16px;text-align:center;color:var(--hall)">Tulevasi töid pole</div>';
 
   // ── ARVED ──
@@ -2497,6 +2497,31 @@ async function laadiTTWorkers(filter) {
   });
 }
 
+// ── Tulevase töö failid (PDF / pildid) ──
+function naitaTTValitudFailid() {
+  const inp=document.getElementById('tt-failid'), el=document.getElementById('tt-failid-nimekiri');
+  if(!inp||!el) return;
+  el.innerHTML=[...inp.files].map(f=>`📄 ${tmEsc(f.name)} <span style="opacity:.7">(${(f.size/1024/1024).toFixed(1)} MB)</span>`).join('<br>');
+}
+// Laeb valitud failid ükshaaval serverisse. Tagastab { failid:[...], viga }.
+async function laadiTulevaseFailid(failiInput, teadeElId) {
+  const failid=[];
+  const valitud=failiInput?[...failiInput.files]:[];
+  for(let i=0;i<valitud.length;i++){
+    const f=valitud[i];
+    if(f.size>20*1024*1024) return { failid, viga:`${f.name} on liiga suur (max 20 MB)` };
+    if(teadeElId) naitaTeade(teadeElId,'ok',`⏳ Laen üles faili ${i+1}/${valitud.length}: ${f.name}`);
+    const fd=new FormData(); fd.append('fail',f);
+    const r=await api('/api/admin/tulevased/fail',{method:'POST',body:fd});
+    if(!r||!r.ok) return { failid, viga:`${f.name}: ${(r&&r.veateade)||'üleslaadimine ebaõnnestus'}` };
+    failid.push(r.fail);
+  }
+  return { failid, viga:'' };
+}
+function tulevaseFailideLingid(failid) {
+  return (Array.isArray(failid)?failid:[]).map(f=>`<a href="${tmEsc(f.url)}" target="_blank" rel="noopener" style="color:var(--sinine);text-decoration:none;display:inline-block;margin-right:8px;font-size:12px">📄 ${tmEsc(f.nimi||'fail')}</a>`).join('');
+}
+
 async function lisaTulevaneToo() {
   const ettevote_id=ttLukustatudEttevoteId||document.getElementById('tt-ettevote').value;
   const objekt_id=document.getElementById('tt-objekt').value||null;
@@ -2506,13 +2531,17 @@ async function lisaTulevaneToo() {
   const kirjeldus=document.getElementById('tt-kirjeldus').value;
   const workerIds=[...document.querySelectorAll('.tt-worker-cb:checked')].map(cb=>cb.value);
   if(!ettevote_id||!kuupaev||!workerIds.length) return naitaTeade('tt-teade','viga','Vali ettevõte, kuupäev ja vähemalt üks töötaja!');
+  // Failid laetakse üles üks kord; sama viide läheb kõigile valitud töötajatele.
+  const failiInput=document.getElementById('tt-failid');
+  const { failid, viga:failiViga }=await laadiTulevaseFailid(failiInput,'tt-teade');
+  if(failiViga) return naitaTeade('tt-teade','viga',`Faili viga — tööd ei lisatud. ${failiViga}`);
   // Server lisab töö iga töötaja kohta eraldi ning saadab talle ise teavituse (push + e-kiri, kui aadress on olemas).
   let lisatud=0, viga='';
   for (const worker_id of workerIds) {
-    const r=await api('/api/admin/tulevased',{method:'POST',body:JSON.stringify({worker_id,ettevote_id,objekt_id,kuupaev,algus_kell:algus||null,lopp_kell:lopp||null,kirjeldus})});
+    const r=await api('/api/admin/tulevased',{method:'POST',body:JSON.stringify({worker_id,ettevote_id,objekt_id,kuupaev,algus_kell:algus||null,lopp_kell:lopp||null,kirjeldus,failid})});
     if (r && r.ok) lisatud++; else viga=(r && r.veateade)||'Lisamine ebaõnnestus';
   }
-  if(lisatud){naitaTeade('tt-teade', viga?'viga':'ok', viga?`Lisatud ${lisatud}/${workerIds.length} töötajale. Viga: ${viga}`:`✅ Lisatud ${lisatud} töötajale, teavitus saadetud.`);document.getElementById('tt-kirjeldus').value='';document.querySelectorAll('.tt-worker-cb').forEach(cb=>cb.checked=false);laadiTulevasteToodTabel(ttAktiivneFilter);}
+  if(lisatud){naitaTeade('tt-teade', viga?'viga':'ok', viga?`Lisatud ${lisatud}/${workerIds.length} töötajale. Viga: ${viga}`:`✅ Lisatud ${lisatud} töötajale${failid.length?` (${failid.length} faili)`:''}, teavitus saadetud.`);document.getElementById('tt-kirjeldus').value='';if(failiInput)failiInput.value='';naitaTTValitudFailid();document.querySelectorAll('.tt-worker-cb').forEach(cb=>cb.checked=false);laadiTulevasteToodTabel(ttAktiivneFilter);}
   else naitaTeade('tt-teade','viga',viga||'Lisamine ebaõnnestus');
 }
 
@@ -2552,7 +2581,7 @@ async function laadiTulevasteToodTabel(filter) {
       <td>${d.getDate()}.${d.getMonth()+1}.${d.getFullYear()}${g.algus?` ${g.algus.slice(0,5)}${g.lopp?'-'+g.lopp.slice(0,5):''}`:''}</td>
       ${ttAktiivneFilter?'':`<td>${tmEsc(g.ettevote_nimi)}</td>`}
       <td>${tmEsc(g.objekt_nimi||'—')}</td>
-      <td>${tmEsc(g.kirjeldus||'—')}</td>
+      <td>${tmEsc(g.kirjeldus||'—')}${(g.failid&&g.failid.length)?`<div style="margin-top:4px">${tulevaseFailideLingid(g.failid)}</div>`:''}</td>
       <td>${g.workers.map(w=>tmEsc(w.nimi)).join(', ')}</td>
       <td style="text-align:right;white-space:nowrap">
         <button class="nupp hall" style="padding:4px 8px;font-size:11px" onclick='avaaMuutaTulevane(${tmEsc(JSON.stringify(g))})'>✏️</button>
@@ -2592,12 +2621,25 @@ function naitaTeade(elId,tyyp,tekst) {
   setTimeout(()=>{el.style.display='none';},4000);
 }
 
+// Muutmise aknas olemasolevad failid (saab eemaldada ✕-ga; uued lisatakse failivalijast).
+let mtFailid = [];
+function joonistaMtFailid() {
+  const el = document.getElementById('mt-failid-olemas');
+  if (!el) return;
+  el.innerHTML = mtFailid.length
+    ? mtFailid.map((f,i)=>`<div style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:4px"><a href="${tmEsc(f.url)}" target="_blank" rel="noopener" style="color:var(--sinine);text-decoration:none;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📄 ${tmEsc(f.nimi||'fail')}</a><button type="button" class="nupp punane" style="padding:2px 8px;font-size:11px" onclick="mtFailid.splice(${i},1);joonistaMtFailid()">✕</button></div>`).join('')
+    : '<div style="font-size:12px;color:var(--hall)">Faile pole lisatud</div>';
+}
+
 function avaaMuutaTulevane(g) {
   document.getElementById('mt-id').value = g.workers.map(w=>w.id).join(',');
   document.getElementById('mt-kuupaev').value = g.kuupaev.slice(0,10);
   document.getElementById('mt-algus').value = g.algus ? g.algus.slice(0,5) : '';
   document.getElementById('mt-lopp').value = g.lopp ? g.lopp.slice(0,5) : '';
   document.getElementById('mt-kirjeldus').value = g.kirjeldus || '';
+  mtFailid = Array.isArray(g.failid) ? g.failid.slice() : [];
+  const mtInp = document.getElementById('mt-failid'); if (mtInp) mtInp.value = '';
+  joonistaMtFailid();
   api('/api/admin/tootajad').then(workers => {
     const div=document.getElementById('mt-workers-valik');
     div.innerHTML='';
@@ -2617,7 +2659,10 @@ async function salvestaMuutaTulevane() {
   const lopp=document.getElementById('mt-lopp').value;
   const kirjeldus=document.getElementById('mt-kirjeldus').value;
   const ids=idsStr.split(',');
-  await Promise.all(ids.map(id=>api(`/api/admin/tulevased/${id}`,{method:'PUT',body:JSON.stringify({kuupaev,algus_kell:algus||null,lopp_kell:lopp||null,kirjeldus})})));
+  const { failid:uued, viga:failiViga }=await laadiTulevaseFailid(document.getElementById('mt-failid'));
+  if(failiViga) return alert('Faili viga: '+failiViga);
+  const failid=mtFailid.concat(uued);
+  await Promise.all(ids.map(id=>api(`/api/admin/tulevased/${id}`,{method:'PUT',body:JSON.stringify({kuupaev,algus_kell:algus||null,lopp_kell:lopp||null,kirjeldus,failid})})));
   document.getElementById('muutaTulevaneModal').style.display='none';
   laadiTulevasteToodTabel(ttAktiivneFilter);
 }
