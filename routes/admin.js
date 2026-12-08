@@ -524,16 +524,28 @@ router.post('/tulevased/fail', noudaAdmin, (req, res) => {
 router.post('/tulevased', noudaAdmin, async (req, res) => {
   const { worker_id, ettevote_id, objekt_id, kuupaev, algus_kell, lopp_kell, kirjeldus } = req.body;
   const failid = puhastaTulevaseFailid(req.body.failid);
-  await pool.query(
-    `INSERT INTO tulevased_tood (worker_id, ettevote_id, objekt_id, kuupaev, algus_kell, lopp_kell, kirjeldus, failid)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-    [worker_id, ettevote_id, objekt_id || null, kuupaev, algus_kell, lopp_kell, kirjeldus || '', JSON.stringify(failid)]
-  );
+  // Ühele päevale võib valida mitu objekti — iga objekti kohta tekib eraldi rida (sama töötaja, kuupäev, failid).
+  // Vanem klient saadab ühe objekt_id; uus saadab massiivi objekt_ids.
+  let objektIds = Array.isArray(req.body.objekt_ids)
+    ? [...new Set(req.body.objekt_ids.map(x => parseInt(x, 10)).filter(x => x > 0))].slice(0, 100)
+    : [];
+  if (!objektIds.length && parseInt(objekt_id, 10) > 0) objektIds = [parseInt(objekt_id, 10)];
+  const sisestatavad = objektIds.length ? objektIds : [null];
+  for (const oid of sisestatavad) {
+    await pool.query(
+      `INSERT INTO tulevased_tood (worker_id, ettevote_id, objekt_id, kuupaev, algus_kell, lopp_kell, kirjeldus, failid)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [worker_id, ettevote_id, oid, kuupaev, algus_kell, lopp_kell, kirjeldus || '', JSON.stringify(failid)]
+    );
+  }
+  // Töötaja saab ühe teavituse, kus on kõik objektid koos.
   try {
     const ettevoteInfo = await pool.query('SELECT nimi FROM ettevotted WHERE id=$1', [ettevote_id]);
-    const objektInfo = objekt_id ? await pool.query('SELECT nimi FROM objektid WHERE id=$1', [objekt_id]) : null;
+    const objektInfo = objektIds.length
+      ? await pool.query('SELECT nimi FROM objektid WHERE id = ANY($1::int[]) ORDER BY nimi', [objektIds])
+      : null;
     const ettevoteNimi = ettevoteInfo.rows[0]?.nimi || '';
-    const objektNimi = objektInfo?.rows[0]?.nimi || '';
+    const objektNimi = objektInfo ? objektInfo.rows.map(o => o.nimi).join(', ') : '';
     const kp = new Date(kuupaev);
     const kuupaevTekst = `${kp.getDate()}.${kp.getMonth()+1}.${kp.getFullYear()}`;
     const body = `${kuupaevTekst} ${algus_kell||''}${lopp_kell?'-'+lopp_kell:''} · ${ettevoteNimi}${objektNimi?' '+objektNimi:''}${kirjeldus?' · '+kirjeldus:''}${failid.length?` · 📄 ${failid.length} fail${failid.length>1?'i':''}`:''}`;

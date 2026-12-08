@@ -2464,11 +2464,29 @@ let ttAktiivneFilter=null, ttLukustatudEttevoteId=null;
 
 async function laadiTTObjektid() {
   const ettevoteId=document.getElementById('tt-ettevote').value;
-  const sel=document.getElementById('tt-objekt');
-  sel.innerHTML='<option value="">— Pole määratud —</option>';
-  if(!ettevoteId) return;
+  const div=document.getElementById('tt-objekt-valik');
+  const otsi=document.getElementById('tt-objekt-otsi'); if(otsi) otsi.value='';
+  div.innerHTML='<span style="color:var(--hall);font-size:13px">Laadimine...</span>';
+  if(!ettevoteId){ div.innerHTML='<span style="color:var(--hall);font-size:13px">Vali ettevõte...</span>'; uuendaTTObjektiArv(); return; }
   const objektid=await api(`/api/tood/objektid/${ettevoteId}`);
-  (Array.isArray(objektid)?objektid:[]).filter(o=>o.aktiivne).forEach(o=>{sel.innerHTML+=`<option value="${o.id}">${o.nimi}</option>`;});
+  const aktiivsed=(Array.isArray(objektid)?objektid:[]).filter(o=>o.aktiivne);
+  div.innerHTML=aktiivsed.length
+    ? aktiivsed.map(o=>`<label class="tt-objekt-silt" data-nimi="${tmEsc(String(o.nimi||'').toLowerCase())}" style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;white-space:nowrap;background:var(--bg2);border:0.5px solid var(--sisend-piir);border-radius:8px;padding:5px 10px"><input type="checkbox" value="${o.id}" class="tt-objekt-cb" style="width:auto" onchange="uuendaTTObjektiArv()"> ${tmEsc(o.nimi)}</label>`).join('')
+    : '<span style="color:var(--hall);font-size:13px">Objekte pole</span>';
+  uuendaTTObjektiArv();
+}
+function filtreeriTTObjektid() {
+  const q=(document.getElementById('tt-objekt-otsi').value||'').trim().toLowerCase();
+  document.querySelectorAll('.tt-objekt-silt').forEach(el=>{
+    // valitud objektid jäävad alati nähtavaks
+    const valitud=el.querySelector('input').checked;
+    el.style.display=(!q||valitud||el.dataset.nimi.includes(q))?'flex':'none';
+  });
+}
+function uuendaTTObjektiArv() {
+  const n=document.querySelectorAll('.tt-objekt-cb:checked').length;
+  const el=document.getElementById('tt-objekt-valitud');
+  if(el) el.textContent=n?`Valitud: ${n}`:'';
 }
 
 async function laadiTTWorkers(filter) {
@@ -2524,7 +2542,7 @@ function tulevaseFailideLingid(failid) {
 
 async function lisaTulevaneToo() {
   const ettevote_id=ttLukustatudEttevoteId||document.getElementById('tt-ettevote').value;
-  const objekt_id=document.getElementById('tt-objekt').value||null;
+  const objekt_ids=[...document.querySelectorAll('.tt-objekt-cb:checked')].map(cb=>cb.value);
   const kuupaev=document.getElementById('tt-kuupaev').value;
   const algus=document.getElementById('tt-algus').value;
   const lopp=document.getElementById('tt-lopp').value;
@@ -2538,10 +2556,10 @@ async function lisaTulevaneToo() {
   // Server lisab töö iga töötaja kohta eraldi ning saadab talle ise teavituse (push + e-kiri, kui aadress on olemas).
   let lisatud=0, viga='';
   for (const worker_id of workerIds) {
-    const r=await api('/api/admin/tulevased',{method:'POST',body:JSON.stringify({worker_id,ettevote_id,objekt_id,kuupaev,algus_kell:algus||null,lopp_kell:lopp||null,kirjeldus,failid})});
+    const r=await api('/api/admin/tulevased',{method:'POST',body:JSON.stringify({worker_id,ettevote_id,objekt_ids,kuupaev,algus_kell:algus||null,lopp_kell:lopp||null,kirjeldus,failid})});
     if (r && r.ok) lisatud++; else viga=(r && r.veateade)||'Lisamine ebaõnnestus';
   }
-  if(lisatud){naitaTeade('tt-teade', viga?'viga':'ok', viga?`Lisatud ${lisatud}/${workerIds.length} töötajale. Viga: ${viga}`:`✅ Lisatud ${lisatud} töötajale${failid.length?` (${failid.length} faili)`:''}, teavitus saadetud.`);document.getElementById('tt-kirjeldus').value='';if(failiInput)failiInput.value='';naitaTTValitudFailid();document.querySelectorAll('.tt-worker-cb').forEach(cb=>cb.checked=false);laadiTulevasteToodTabel(ttAktiivneFilter);}
+  if(lisatud){naitaTeade('tt-teade', viga?'viga':'ok', viga?`Lisatud ${lisatud}/${workerIds.length} töötajale. Viga: ${viga}`:`✅ Lisatud ${lisatud} töötajale${objekt_ids.length>1?`, ${objekt_ids.length} objekti`:''}${failid.length?` (${failid.length} faili)`:''}, teavitus saadetud.`);document.getElementById('tt-kirjeldus').value='';document.querySelectorAll('.tt-objekt-cb').forEach(cb=>cb.checked=false);uuendaTTObjektiArv();filtreeriTTObjektid();if(failiInput)failiInput.value='';naitaTTValitudFailid();document.querySelectorAll('.tt-worker-cb').forEach(cb=>cb.checked=false);laadiTulevasteToodTabel(ttAktiivneFilter);}
   else naitaTeade('tt-teade','viga',viga||'Lisamine ebaõnnestus');
 }
 
