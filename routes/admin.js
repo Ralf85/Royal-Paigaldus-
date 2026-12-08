@@ -61,7 +61,12 @@ function noudaAdmin(req, res, next) {
 // ── TÖÖTAJAD ──────────────────────────────────────────────────────
 
 router.get('/tootajad', noudaAdmin, async (req, res) => {
-  const r = await pool.query('SELECT id, nimi, pin, aktiivne, email, COALESCE(arhiveeritud,false) as arhiveeritud FROM workers ORDER BY nimi');
+  // ettevote_ids — millistesse ettevõtetesse töötaja on määratud (nt Tulevaste tööde valikus näidatakse ainult neid)
+  const r = await pool.query(
+    `SELECT w.id, w.nimi, w.pin, w.aktiivne, w.email, COALESCE(w.arhiveeritud,false) as arhiveeritud,
+            COALESCE((SELECT array_agg(we.ettevote_id) FROM worker_ettevotted we WHERE we.worker_id = w.id), '{}') AS ettevote_ids
+     FROM workers w ORDER BY w.nimi`
+  );
   res.json(r.rows);
 });
 

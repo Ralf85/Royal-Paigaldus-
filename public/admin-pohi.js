@@ -2508,11 +2508,27 @@ async function laadiTTWorkers(filter) {
     laadiTTObjektid();
   }
   const workers=await api('/api/admin/tootajad');
+  ttKoikTootajad=(Array.isArray(workers)?workers:[]).filter(w=>w.aktiivne);
+  joonistaTTWorkers();
+}
+
+// Töötajate valik: vaikimisi ainult valitud ettevõttesse (nt LIDL) määratud töötajad.
+// "Näita kõiki töötajaid" linnuke näitab kõiki aktiivseid (kui keegi pole veel ettevõttesse määratud).
+let ttKoikTootajad=[];
+function joonistaTTWorkers() {
   const div=document.getElementById('tt-workers-valik');
-  div.innerHTML='';
-  workers.filter(w=>w.aktiivne).forEach(w=>{
-    div.innerHTML+=`<label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;white-space:nowrap;background:var(--bg2);border:0.5px solid var(--sisend-piir);border-radius:8px;padding:6px 12px"><input type="checkbox" value="${w.id}" class="tt-worker-cb" style="width:auto"> ${tmEsc(w.nimi)}</label>`;
-  });
+  if(!div) return;
+  const ettevoteId=String(ttLukustatudEttevoteId||document.getElementById('tt-ettevote').value||'');
+  const naitaKoiki=document.getElementById('tt-koik-tootajad')?.checked;
+  const valitud=new Set([...document.querySelectorAll('.tt-worker-cb:checked')].map(cb=>cb.value));
+  const maaratud=ttKoikTootajad.filter(w=>(w.ettevote_ids||[]).map(String).includes(ettevoteId));
+  const naita=(naitaKoiki||!ettevoteId)?ttKoikTootajad:maaratud;
+  const infoEl=document.getElementById('tt-workers-info');
+  const ettevoteNimi=document.getElementById('tt-ettevote').selectedOptions[0]?.textContent||'';
+  if(infoEl) infoEl.textContent=(naitaKoiki||!ettevoteId)?`(kõik, ${naita.length})`:`(${ettevoteNimi} alla määratud, ${naita.length})`;
+  div.innerHTML=naita.length
+    ? naita.map(w=>`<label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;white-space:nowrap;background:var(--bg2);border:0.5px solid var(--sisend-piir);border-radius:8px;padding:6px 12px"><input type="checkbox" value="${w.id}" class="tt-worker-cb" style="width:auto" ${valitud.has(String(w.id))?'checked':''}> ${tmEsc(w.nimi)}</label>`).join('')
+    : `<span style="color:var(--hall);font-size:13px">Ühtegi töötajat pole ${tmEsc(ettevoteNimi)} alla määratud — vali "Näita kõiki töötajaid" või määra töötajad Töötajate lehel.</span>`;
 }
 
 // ── Tulevase töö failid (PDF / pildid) ──
