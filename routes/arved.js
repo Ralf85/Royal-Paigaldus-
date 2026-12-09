@@ -342,7 +342,13 @@ function fmtKp(d) {
 }
 function fmtNum(n, kohti) {
   const num = parseFloat(n) || 0;
-  const parts = num.toFixed(kohti === undefined ? 1 : kohti).split('.');
+  // Vaikimisi 1 komakoht, AGA kui kogusel on rohkem komakohti (nt 31,67 h), näidatakse need ära.
+  // Muidu oli arvel "31,7 h × 27,00 = 855,09" ja Lidl lükkas arve tagasi (kogus × hind ≠ summa).
+  if (kohti === undefined) {
+    kohti = 1;
+    while (kohti < 3 && Math.abs(Math.round(num * Math.pow(10, kohti)) - num * Math.pow(10, kohti)) > 1e-6) kohti++;
+  }
+  const parts = num.toFixed(kohti).split('.');
   parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   return parts.join(',');
 }
@@ -1375,6 +1381,8 @@ router.post('/', noudaAdmin, async (req, res) => {
     // Käibemaks lähtub rangelt müüja-ettevõtte käibemaksukohuslase seadest — mitte vabast valikust,
     // et vältida valesid/vastuolulisi arveid (sama loogika, mis töötaja Minu Arved moodulis).
     const muujaKmKohuslane = muujaR.rows[0].km_kohuslane !== false;
+    const kontrolliViga = kontrolliArveRead(read, req.body.aruanne);
+    if (kontrolliViga) return res.json({ ok: false, veateade: kontrolliViga });
 
     await detailVeergValmis;
     await client.query('BEGIN');
@@ -1709,6 +1717,9 @@ router.put('/:id(\\d+)', noudaAdmin, async (req, res) => {
     const paevi = parseInt(b.maksetahtaeg_paevad, 10) || 14;
     const tahtaeg = new Date(kp); tahtaeg.setDate(tahtaeg.getDate() + paevi);
     const viideTyyp = ['po', 'projekt'].includes(b.viide_tyyp) ? b.viide_tyyp : 'po';
+    // Kontroll: kogus × hind = summa ja (kui raport jääb alles) raporti summa = arve summa
+    const kontrolliViga = kontrolliArveRead(read, b.aruanne !== undefined ? b.aruanne : arve.aruanne);
+    if (kontrolliViga) return res.json({ ok: false, veateade: kontrolliViga });
     const summaKmTa = +read.reduce((s, r) => s + (parseFloat(r.summa) || 0), 0).toFixed(2);
     const kaibemaksProtsent = parseFloat(arve.kaibemaks_protsent) || 0;
     const kaibemaks = +(summaKmTa * kaibemaksProtsent / 100).toFixed(2);
@@ -1847,6 +1858,7 @@ async function lisaKreeditViide(arve) {
 
 function renderArvePdf(muuja, arve, read, logoBuf, valikud) {
     const onKreedit = !!arve.kreedit_algne_arve_id;
+    // valikud.jatka: arve järele lisatakse samasse faili raport (renderRaportPdf/renderLisadPdf), doc.end() teeb kutsuja
     const doc = new PDFDocument({ size: 'A4', margin: 40 });
     if (valikud && valikud.eelvaade) {
       const vesimark = () => {
@@ -2004,15 +2016,16 @@ function renderArvePdf(muuja, arve, read, logoBuf, valikud) {
     if (muuja.pangakonto) doc.text('IBAN ' + muuja.pangakonto, leftX, footY + 11, { width: CONTENT_W, align: 'right' });
 
 
-    doc.end();
+    if (!(valikud && valikud.jatka)) doc.end();
     return doc;
 }
 
 // LISADE ARUANNE (eraldi PDF, mitte arve osa): arve ridade detail — Lidli "Transport" rea iga sõit ja
 // "Lisakulud" rea iga kulu. Põhiarve jääb puhtaks; aruande saab vajadusel Lidlile eraldi saata.
-function renderLisadPdf(arve, read) {
+function renderLisadPdf(arve, read, olemasDoc) {
     const onKreedit = !!arve.kreedit_algne_arve_id;
-    const doc = new PDFDocument({ size: 'A4', margin: 40 });
+    const doc = olemasDoc || new PDFDocument({ size: 'A4', margin: 40 });
+    if (olemasDoc) doc.addPage();
     const MARGIN = 40, PAGE_W = 595.28, CONTENT_W = PAGE_W - MARGIN * 2;
     const leftX = MARGIN;
     let y = MARGIN;
@@ -2088,13 +2101,14 @@ function renderLisadPdf(arve, read) {
       }
     });
 
-    doc.end();
+    if (!olemasDoc) doc.end();
     return doc;
 }
 // ARVE RAPORT (Lidl): poe kaupa päevad (projekt, tunnid, km, summad), kombo-read ja lisakulud —
 // andmed arvelduse ülevaatest (ümardatud), salvestatud arvega (arved.aruanne). Kokku = arve summa km-ta.
-function renderRaportPdf(arve, a) {
-  const doc = new PDFDocument({ size: 'A4', margin: 40 });
+function renderRaportPdf(arve, a, olemasDoc) {
+  const doc = olemasDoc || new PDFDocument({ size: 'A4', margin: 40 });
+  if (olemasDoc) doc.addPage();
   const M = 40, W = 595.28 - M * 2, ALL = 790;
   let y = M;
   const c = { kp: M + 4, proj: M + 62, h: M + 262, too: M + 312, km: M + 372, tr: M + 422, kokku: M + 472 };
@@ -2222,8 +2236,28 @@ function renderRaportPdf(arve, a) {
   } else {
     doc.font('Helvetica').fontSize(8).fillColor('#6b7280').text('Raporti summa võrdub arve summaga (km-ta).', M + 260, y, { width: W - 264, align: 'right' });
   }
-  doc.end();
+  if (!olemasDoc) doc.end();
   return doc;
+}
+// Arve kontroll enne salvestamist: iga rea kogus × hind = summa ja Lidli raporti summa = arve summa.
+// Tagastab veateate või null. Selliseid arveid ei tohi kliendile minna.
+function kontrolliArveRead(read, aruanne) {
+  const vead = [];
+  (read || []).forEach((r, i) => {
+    const kogus = parseFloat(r.kogus) || 0, hind = parseFloat(r.hind) || 0, summa = parseFloat(r.summa) || 0;
+    const oige = Math.round(kogus * hind * 100) / 100;
+    if (Math.abs(oige - summa) > 0.005) {
+      vead.push(`Rida ${i + 1} „${String(r.kirjeldus || '').slice(0, 40)}“: ${fmtNum(kogus)} × ${fmtEur(hind)} = ${fmtEur(oige)}, aga summa on ${fmtEur(summa)}`);
+    }
+  });
+  if (aruanne && Array.isArray(aruanne.poed) && aruanne.kokku_kmta != null) {
+    const arveKmta = Math.round((read || []).reduce((a, r) => a + (parseFloat(r.summa) || 0), 0) * 100) / 100;
+    const raport = Math.round((parseFloat(aruanne.kokku_kmta) || 0) * 100) / 100;
+    if (Math.abs(arveKmta - raport) > 0.005) {
+      vead.push(`Arve summa km-ta ${fmtEur(arveKmta)} ei võrdu raporti summaga ${fmtEur(raport)}. Täida arve uuesti nupuga „Lidl – täida“, et raport ja arve klapiksid.`);
+    }
+  }
+  return vead.length ? 'Arvet ei salvestatud:\n' + vead.join('\n') : null;
 }
 function onLisasid(read) {
   return read.some(r => {
@@ -2247,7 +2281,15 @@ router.get('/:id/pdf', noudaArvedLubatud, async (req, res) => {
     let logoBuf = null;
     if (muuja.logo_url) { try { logoBuf = await fetchImageBuffer(muuja.logo_url); } catch (e) {} }
     await lisaKreeditViide(arve);
-    const doc = renderArvePdf(muuja, arve, readR.rows, logoBuf);
+    // ?koos=1 — arve ja SELLE SAMA arve raport ühes failis. Nii ei saa kliendile kogemata teise arve
+    // raportit kaasa panna (RP-2611-008 läks Lidlile RP-2611-007 raportiga ja lükati tagasi).
+    const raportiga = req.query.koos === '1' && ((arve.aruanne && Array.isArray(arve.aruanne.poed)) || onLisasid(readR.rows));
+    const doc = renderArvePdf(muuja, arve, readR.rows, logoBuf, raportiga ? { jatka: true } : undefined);
+    if (raportiga) {
+      if (arve.aruanne && Array.isArray(arve.aruanne.poed)) renderRaportPdf(arve, arve.aruanne, doc);
+      else renderLisadPdf(arve, readR.rows, doc);
+      doc.end();
+    }
     // Failinimi näitab ainult arve numbrit, mitte müüja-ettevõtte nime — sest arveid tehakse
     // mitme erineva ettevõtte (mitte ainult Royal Paigalduse) alt ja vana kõvakodeeritud nimi eksitas.
     const failiNimi = String(arve.number).replace(/[\\/:*?"<>|]/g, '-');
