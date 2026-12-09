@@ -851,6 +851,102 @@ router.put('/kohad/:id/kinnita', noudaPadelLigipaas, noudaRyhmaLiige('koht'), as
   }
 });
 
+// Kelle saab asendajaks panna: grupi liikmed, teised padelimängijad ja külalised (kes pole trennil juba paaris)
+router.get('/nadalad/:id/asendajad', noudaPadelLigipaas, noudaRyhmaLiige('nadal'), async (req, res) => {
+  try {
+    const mangijad = await pool.query(
+      `SELECT w.id AS worker_id, w.nimi, EXISTS (SELECT 1 FROM padel_liikmed pl WHERE pl.ryhm_id = pn.ryhm_id AND pl.worker_id = w.id) AS grupis
+       FROM padel_nadalad pn, workers w
+       WHERE pn.id=$1 AND w.aktiivne = true AND EXISTS (SELECT 1 FROM padel_lubatud x WHERE x.worker_id = w.id)
+         AND w.id IS DISTINCT FROM $2::int
+         AND NOT EXISTS (SELECT 1 FROM padel_kohad pk JOIN padel_liikmed pl ON pl.id = pk.liige_id
+                         WHERE pk.nadal_id = pn.id AND pl.worker_id = w.id AND (pk.paar IS NOT NULL OR NOT pk.osaleb))
+       ORDER BY 3 DESC, w.nimi`,
+      [req.params.id, req.session.workerId || null]
+    );
+    const kylalised = await pool.query(
+      `SELECT ky.id, ky.nimi FROM padel_kylalised ky
+       WHERE NOT EXISTS (SELECT 1 FROM padel_kohad pk JOIN padel_liikmed pl ON pl.id = pk.liige_id
+                         WHERE pk.nadal_id=$1 AND pl.kylaline_id = ky.id AND pk.paar IS NOT NULL)
+       ORDER BY ky.nimi`,
+      [req.params.id]
+    );
+    res.json({ ok: true, mangijad: mangijad.rows, kylalised: kylalised.rows });
+  } catch (err) {
+    res.status(500).json({ ok: false, veateade: err.message });
+  }
+});
+
+// "Ma ei saa tulla, minu asemel mängib X" — mängija annab OMA koha asendajale.
+// X = worker_id (kontoga mängija) või kylaline_nimi (ilma kontota). Asendaja koht jääb kinnitamata:
+// kinnitab asendaja ise või admin, alles siis läheb tasu asendaja (mitte loobuja) arvele.
+router.post('/kohad/:id/asendaja', noudaPadelLigipaas, noudaRyhmaLiige('koht'), async (req, res) => {
+  const workerId = parseInt(req.body.worker_id, 10) || null;
+  const nimi = puhastaNimi(req.body.kylaline_nimi);
+  if (!workerId && nimi.length < 2) return res.json({ ok: false, veateade: 'Vali asendaja' });
+  const client = await pool.connect();
+  const loobu = async (veateade) => { await client.query('ROLLBACK'); return res.json({ ok: false, veateade }); };
+  try {
+    await client.query('BEGIN');
+    const kR = await client.query(
+      `SELECT pk.id, pk.paar, pk.liige_id, pk.nadal_id, pl.worker_id, pl.pysi_paar, w.nimi, pn.ryhm_id, r.nimi AS ryhm_nimi, r.hind,
+              to_char(pn.kuupaev,'DD.MM') AS kp, to_char(pn.kellaaeg,'HH24:MI') AS kell, ${POLE_ALANUD} AS pole_alanud
+       FROM padel_kohad pk JOIN padel_liikmed pl ON pl.id = pk.liige_id LEFT JOIN workers w ON w.id = pl.worker_id
+       JOIN padel_nadalad pn ON pn.id = pk.nadal_id JOIN padel_ryhmad r ON r.id = pn.ryhm_id
+       WHERE pk.id=$1 FOR UPDATE OF pn`,
+      [req.params.id]
+    );
+    if (!kR.rows.length) return await loobu('Kohta ei leitud');
+    const k = kR.rows[0];
+    if (!req.session.isAdmin && k.worker_id !== req.session.workerId) return await loobu('Asendaja saad panna ainult enda asemele');
+    if (!k.pole_alanud) return await loobu('Trenn on juba alanud');
+    if (workerId && workerId === k.worker_id) return await loobu('Vali keegi teine');
+
+    // Vaba koht: minu enda paar, või kui olen juba loobunud, siis esimene vaba
+    const arvud = (await client.query('SELECT paar, COUNT(*)::int AS c FROM padel_kohad WHERE nadal_id=$1 AND id<>$2 AND paar IS NOT NULL GROUP BY paar', [k.nadal_id, k.id])).rows;
+    const mitu = p => (arvud.find(x => x.paar === p) || { c: 0 }).c;
+    const paar = [k.paar, k.pysi_paar, 1, 2].find(p => p && mitu(p) < 2);
+    if (!paar) return await loobu('Trenn on juba täis — keegi jõudis selle koha võtta');
+
+    // Asendaja "liikmerida" selles grupis (vajadusel luuakse)
+    let liige;
+    if (workerId) {
+      const lub = await client.query('SELECT 1 FROM padel_lubatud x JOIN workers w ON w.id = x.worker_id AND w.aktiivne = true WHERE x.worker_id=$1', [workerId]);
+      if (!lub.rows.length) return await loobu('Sellel mängijal pole Padeli ligipääsu');
+      liige = { veerg: 'worker_id', id: workerId };
+    } else {
+      const ky = await client.query(
+        `INSERT INTO padel_kylalised (nimi) VALUES ($1) ON CONFLICT (LOWER(nimi)) DO UPDATE SET nimi = padel_kylalised.nimi RETURNING id`, [nimi]
+      );
+      liige = { veerg: 'kylaline_id', id: ky.rows[0].id };
+    }
+    await client.query(
+      `INSERT INTO padel_liikmed (ryhm_id, ${liige.veerg}, jrk_nr)
+       VALUES ($1,$2,(SELECT COALESCE(MAX(jrk_nr),-1)+1 FROM padel_liikmed WHERE ryhm_id=$1)) ON CONFLICT DO NOTHING`,
+      [k.ryhm_id, liige.id]
+    );
+    const liigeId = (await client.query(`SELECT id FROM padel_liikmed WHERE ryhm_id=$1 AND ${liige.veerg}=$2`, [k.ryhm_id, liige.id])).rows[0].id;
+    const juba = await client.query('SELECT paar FROM padel_kohad WHERE nadal_id=$1 AND liige_id=$2', [k.nadal_id, liigeId]);
+    if (juba.rows.length && juba.rows[0].paar) return await loobu('See mängija on juba sellel trennil kirjas');
+
+    if (k.pysi_paar) await client.query('UPDATE padel_kohad SET osaleb=false, paar=NULL, kinnitatud=false WHERE id=$1', [k.id]);
+    else await client.query('DELETE FROM padel_kohad WHERE id=$1', [k.id]);
+    await client.query(
+      `INSERT INTO padel_kohad (nadal_id, liige_id, paar, osaleb, kinnitatud, summa) VALUES ($1,$2,$3,true,false,$4)
+       ON CONFLICT (nadal_id, liige_id) DO UPDATE SET paar=$3, osaleb=true, kinnitatud=false, vaikimisi=false`,
+      [k.nadal_id, liigeId, paar, k.hind]
+    );
+    await client.query('COMMIT');
+    if (workerId) saadaTeavitus(workerId, '🎾 Sind pandi asendajaks', `${k.nimi || 'Mängija'} ei saa tulla — ${k.ryhm_nimi} ${k.kp}${k.kell ? ' kell ' + k.kell : ''}. Ava ja kinnita, kas tuled.`, '/padel');
+    res.json({ ok: true });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.status(500).json({ ok: false, veateade: err.message });
+  } finally {
+    client.release();
+  }
+});
+
 // Paari vaba muutmine — täielik vabadus panna keegi Paar 1 / Paar 2 / Ootele, ükskõik millal
 // (enne trenni või kohapeal), niikaua kui tulemust pole veel sisestatud.
 router.put('/kohad/:id/paar', noudaPadelLigipaas, noudaRyhmaLiige('koht'), async (req, res) => {
