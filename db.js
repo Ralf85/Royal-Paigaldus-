@@ -828,6 +828,9 @@ async function initDB() {
     await client.query(`ALTER TABLE padel_ryhmad ADD COLUMN IF NOT EXISTS nadalapaev INTEGER CHECK (nadalapaev BETWEEN 1 AND 7);`);
     await client.query(`ALTER TABLE padel_liikmed ADD COLUMN IF NOT EXISTS pysi_paar INTEGER CHECK (pysi_paar IN (1,2));`);
     await client.query(`ALTER TABLE padel_kohad ADD COLUMN IF NOT EXISTS vaikimisi BOOLEAN NOT NULL DEFAULT false;`);
+    // Püsimängija on lihtsalt jah/ei — paarid segab süsteem iga trenni jaoks ise (pysi_paar enam ei kasutata).
+    await client.query(`ALTER TABLE padel_liikmed ADD COLUMN IF NOT EXISTS pysi BOOLEAN NOT NULL DEFAULT false;`);
+    await client.query(`UPDATE padel_liikmed SET pysi = true, pysi_paar = NULL WHERE pysi_paar IS NOT NULL;`);
     await client.query(`
       UPDATE padel_ryhmad SET nadalapaev = CASE
         WHEN nimi ILIKE '%esmasp%' THEN 1 WHEN nimi ILIKE '%teisip%' THEN 2 WHEN nimi ILIKE '%kolmap%' THEN 3
@@ -835,6 +838,19 @@ async function initDB() {
         WHEN nimi ILIKE '%pühap%' THEN 7 END
       WHERE nadalapaev IS NULL;
     `);
+    // ÜHEKORDNE: trennid mõlemale grupile kuni 30.04.2027 (täidab ka vahele jäänud 21.12.2026).
+    // Märge tabelis padel_yhekordsed tagab, et hiljem kustutatud trenn järgmisel käivitusel tagasi ei tule.
+    await client.query(`CREATE TABLE IF NOT EXISTS padel_yhekordsed (nimi VARCHAR(60) PRIMARY KEY, tehtud TIMESTAMP DEFAULT NOW());`);
+    const padelUusi = await client.query(`
+      WITH esimene AS (INSERT INTO padel_yhekordsed (nimi) VALUES ('trennid-kuni-2027-04-30') ON CONFLICT DO NOTHING RETURNING 1)
+      INSERT INTO padel_nadalad (ryhm_id, kuupaev, kellaaeg)
+      SELECT r.id, p::date, r.vaikimisi_kellaaeg
+      FROM esimene, padel_ryhmad r, generate_series('2026-12-10'::timestamp, '2027-04-30'::timestamp, INTERVAL '1 day') AS p
+      WHERE r.aktiivne = true AND r.nadalapaev = EXTRACT(ISODOW FROM p)
+      ON CONFLICT (ryhm_id, kuupaev) DO NOTHING
+      RETURNING ryhm_id, to_char(kuupaev,'YYYY-MM-DD') AS kp;
+    `);
+    if (padelUusi.rowCount) console.log('🎾 Padel: lisatud ' + padelUusi.rowCount + ' trenni: ' + padelUusi.rows.map(x => x.ryhm_id + ':' + x.kp).join(', '));
     await client.query(`ALTER TABLE arved ADD COLUMN IF NOT EXISTS kreedit_algne_arve_id INTEGER REFERENCES arved(id) ON DELETE SET NULL;`);
     await client.query(`ALTER TABLE objektid ADD COLUMN IF NOT EXISTS pood_number VARCHAR(20);`);
 

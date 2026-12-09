@@ -54,9 +54,48 @@ const OIGE_PAEV = '(r.nadalapaev IS NULL OR EXTRACT(ISODOW FROM pn.kuupaev) = r.
 // Trenn pole veel alanud (Eesti aja järgi)
 const POLE_ALANUD = "(pn.kuupaev + COALESCE(pn.kellaaeg, TIME '23:59')) > (NOW() AT TIME ZONE 'Europe/Tallinn')";
 
-// Paneb grupi püsimängijad kirja kõigile selle grupi tulevastele trennidele (või ainult ühele: nadalId).
-// Kohad on KINNITAMATA — admin kinnitab, alles siis läheb tasu arvele. Käsitsi lisatud, kinnitatud ja
-// "ei saa tulla" kohti ei puututa. Vale nädalapäeva ja juba alanud trennid jäetakse vahele.
+// ── PAARIDE SEGAMINE ──
+// Valib paarid nii, et koos mängiksid need, kes on viimastel trennidel kõige vähem koos olnud.
+// paigas: [{id, paar}] kohad, mida ei muudeta; vabad: [id] mängijad, kellele paar otsitakse;
+// ajalugu: [[a,b], ...] viimaste trennide paarid; keelatud: paaride võti, mida vältida (praegused paarid).
+const paarVoti = (a, b) => [a, b].sort((x, y) => x - y).join('-');
+function jaotuseVoti(jaotus) {
+  return [1, 2].map(p => Object.keys(jaotus).filter(id => jaotus[id] === p).map(Number).sort((a, b) => a - b).join('-')).sort().join('|');
+}
+function segaPaarid(paigas, vabad, ajalugu, keelatud) {
+  let parimad = [], parimHind = Infinity;
+  for (let m = 0; m < (1 << vabad.length); m++) {
+    const jaotus = {};
+    paigas.forEach(k => { jaotus[k.id] = k.paar; });
+    vabad.forEach((id, i) => { jaotus[id] = (m >> i) & 1 ? 2 : 1; });
+    const paarid = [1, 2].map(p => Object.keys(jaotus).filter(id => jaotus[id] === p).map(Number));
+    if (paarid.some(x => x.length > 2)) continue;
+    if (keelatud && jaotuseVoti(jaotus) === keelatud) continue;
+    const votmed = paarid.filter(x => x.length === 2).map(x => paarVoti(x[0], x[1]));
+    const hind = ajalugu.filter(x => votmed.includes(paarVoti(x[0], x[1]))).length;
+    if (hind < parimHind) { parimHind = hind; parimad = [jaotus]; } else if (hind === parimHind) parimad.push(jaotus);
+  }
+  return parimad.length ? parimad[Math.floor(Math.random() * parimad.length)] : null;
+}
+// Grupi viimase 6 trenni paarid enne antud trenni
+async function paarideAjalugu(client, ryhmId, nadalId) {
+  const r = await client.query(
+    `SELECT array_agg(pk.liige_id) AS m
+     FROM padel_kohad pk
+     WHERE pk.paar IS NOT NULL AND pk.nadal_id IN (
+       SELECT x.id FROM padel_nadalad x WHERE x.ryhm_id=$1 AND x.kuupaev < (SELECT kuupaev FROM padel_nadalad WHERE id=$2)
+         AND EXISTS (SELECT 1 FROM padel_kohad y WHERE y.nadal_id = x.id AND y.paar IS NOT NULL)
+       ORDER BY x.kuupaev DESC LIMIT 6)
+     GROUP BY pk.nadal_id, pk.paar HAVING COUNT(*) = 2`,
+    [ryhmId, nadalId]
+  );
+  return r.rows.map(x => x.m);
+}
+
+// Paneb grupi püsimängijad kirja kõigile selle grupi tulevastele trennidele (või ainult ühele: nadalId)
+// ja segab paarid. Kohad on KINNITAMATA — admin kinnitab, alles siis läheb tasu arvele. Käsitsi lisatud,
+// kinnitatud ja "ei saa tulla" kohti ei puututa; trenni, kus midagi ei muutu, ei segata ümber.
+// Vale nädalapäeva ja juba alanud trennid jäetakse vahele.
 async function rakendaPysimangijad(ryhmId, nadalId) {
   const client = await pool.connect();
   try {
@@ -65,32 +104,36 @@ async function rakendaPysimangijad(ryhmId, nadalId) {
       `SELECT pn.id, r.hind FROM padel_nadalad pn JOIN padel_ryhmad r ON r.id = pn.ryhm_id
        WHERE pn.ryhm_id=$1 AND ($2::int IS NULL OR pn.id=$2) AND ${OIGE_PAEV} AND ${POLE_ALANUD}
          AND NOT EXISTS (SELECT 1 FROM padel_setid ps WHERE ps.nadal_id = pn.id)
-       FOR UPDATE OF pn`,
+       ORDER BY pn.kuupaev FOR UPDATE OF pn`,
       [ryhmId, nadalId || null]
     )).rows;
-    await client.query(
-      `DELETE FROM padel_kohad pk USING padel_liikmed pl
-       WHERE pl.id = pk.liige_id AND pk.nadal_id = ANY($1::int[]) AND pk.vaikimisi AND NOT pk.kinnitatud
-         AND (pk.osaleb OR pl.pysi_paar IS NULL)`,
-      [nadalad.map(n => n.id)]
-    );
-    const pysi = (await client.query(
-      'SELECT id, pysi_paar FROM padel_liikmed WHERE ryhm_id=$1 AND pysi_paar IS NOT NULL ORDER BY pysi_paar, jrk_nr', [ryhmId]
-    )).rows;
+    const pysi = (await client.query('SELECT id FROM padel_liikmed WHERE ryhm_id=$1 AND pysi ORDER BY jrk_nr, id', [ryhmId])).rows.map(l => l.id);
     for (const n of nadalad) {
-      const kohad = (await client.query('SELECT liige_id, paar FROM padel_kohad WHERE nadal_id=$1', [n.id])).rows;
-      const arv = { 1: kohad.filter(k => k.paar === 1).length, 2: kohad.filter(k => k.paar === 2).length };
-      for (const l of pysi) {
-        if (kohad.some(k => k.liige_id === l.id)) continue;
-        const teine = l.pysi_paar === 1 ? 2 : 1;
-        const paar = arv[l.pysi_paar] < 2 ? l.pysi_paar : (arv[teine] < 2 ? teine : null);
-        if (!paar) continue; // trenn on juba täis
-        arv[paar]++;
+      const eemaldati = (await client.query(
+        `DELETE FROM padel_kohad pk USING padel_liikmed pl
+         WHERE pl.id = pk.liige_id AND pk.nadal_id=$1 AND pk.vaikimisi AND NOT pk.kinnitatud AND NOT pl.pysi`, [n.id]
+      )).rowCount;
+      const kohad = (await client.query('SELECT liige_id, paar, vaikimisi, kinnitatud FROM padel_kohad WHERE nadal_id=$1', [n.id])).rows;
+      const vabuKohti = 4 - kohad.filter(k => k.paar).length;
+      const uued = pysi.filter(id => !kohad.some(k => k.liige_id === id)).slice(0, Math.max(0, vabuKohti));
+      if (!uued.length && !eemaldati) continue;
+      // Segada tohib ainult automaatselt pandud ja veel kinnitamata mängijaid
+      const segatav = k => k.vaikimisi && !k.kinnitatud;
+      const jaotus = segaPaarid(
+        kohad.filter(k => k.paar && !segatav(k)).map(k => ({ id: k.liige_id, paar: k.paar })),
+        kohad.filter(k => k.paar && segatav(k)).map(k => k.liige_id).concat(uued),
+        await paarideAjalugu(client, ryhmId, n.id)
+      );
+      if (!jaotus) continue;
+      for (const id of uued) {
         await client.query(
           `INSERT INTO padel_kohad (nadal_id, liige_id, paar, osaleb, kinnitatud, summa, vaikimisi)
            VALUES ($1,$2,$3,true,false,$4,true) ON CONFLICT (nadal_id, liige_id) DO NOTHING`,
-          [n.id, l.id, paar, n.hind]
+          [n.id, id, jaotus[id], n.hind]
         );
+      }
+      for (const k of kohad.filter(k => k.paar && segatav(k))) {
+        await client.query('UPDATE padel_kohad SET paar=$1 WHERE nadal_id=$2 AND liige_id=$3', [jaotus[k.liige_id], n.id, k.liige_id]);
       }
     }
     await client.query('COMMIT');
@@ -100,6 +143,15 @@ async function rakendaPysimangijad(ryhmId, nadalId) {
     throw err;
   } finally {
     client.release();
+  }
+}
+// Serveri käivitumisel (vt server.js): kõik grupid, kus on püsimängijaid
+async function rakendaKoikPysimangijad() {
+  try {
+    const r = await pool.query('SELECT DISTINCT ryhm_id FROM padel_liikmed WHERE pysi');
+    for (const g of r.rows) await rakendaPysimangijad(g.ryhm_id);
+  } catch (err) {
+    console.error('Padeli püsimängijate kirjapanek ebaõnnestus:', err.message);
   }
 }
 
@@ -195,7 +247,7 @@ router.get('/admin/ryhmad', noudaAdmin, async (req, res) => {
   try {
     const ryhmadR = await pool.query('SELECT * FROM padel_ryhmad ORDER BY nadalapaev NULLS LAST, nimi');
     const liikmedR = await pool.query(
-      `SELECT pl.id, pl.ryhm_id, pl.worker_id, pl.jrk_nr, pl.pysi_paar, ${fotoSql('pl')} AS foto_url, w.nimi
+      `SELECT pl.id, pl.ryhm_id, pl.worker_id, pl.jrk_nr, pl.pysi, ${fotoSql('pl')} AS foto_url, w.nimi
        FROM padel_liikmed pl JOIN workers w ON w.id = pl.worker_id
        ORDER BY pl.ryhm_id, pl.jrk_nr`
     );
@@ -247,20 +299,40 @@ router.put('/admin/ryhmad/:id/nadalapaev', noudaAdmin, async (req, res) => {
     res.status(500).json({ ok: false, veateade: err.message });
   }
 });
-// Liikme püsikoht: paar 1 / 2 või null (pole püsimängija). Kehtib kohe kõigile tulevastele trennidele.
+// Liige püsimängijaks (või maha). Kehtib kohe kõigile tulevastele trennidele, paarid segab süsteem.
 router.put('/admin/liikmed/:id/pysi', noudaAdmin, async (req, res) => {
-  const paar = req.body.paar === 1 || req.body.paar === 2 ? req.body.paar : null;
+  const pysi = req.body.pysi === true;
   try {
     const l = await pool.query('SELECT ryhm_id FROM padel_liikmed WHERE id=$1', [req.params.id]);
     if (!l.rows.length) return res.json({ ok: false, veateade: 'Liiget ei leitud' });
     const ryhmId = l.rows[0].ryhm_id;
-    if (paar) {
-      const c = await pool.query('SELECT COUNT(*)::int AS c FROM padel_liikmed WHERE ryhm_id=$1 AND pysi_paar=$2 AND id<>$3', [ryhmId, paar, req.params.id]);
-      if (c.rows[0].c >= 2) return res.json({ ok: false, veateade: `Paar ${paar} püsikoosseis on juba täis` });
+    if (pysi) {
+      const c = await pool.query('SELECT COUNT(*)::int AS c FROM padel_liikmed WHERE ryhm_id=$1 AND pysi AND id<>$2', [ryhmId, req.params.id]);
+      if (c.rows[0].c >= 4) return res.json({ ok: false, veateade: 'Sellel päeval on juba 4 püsimängijat — võta enne keegi maha' });
     }
-    await pool.query('UPDATE padel_liikmed SET pysi_paar=$1 WHERE id=$2', [paar, req.params.id]);
+    await pool.query('UPDATE padel_liikmed SET pysi=$1 WHERE id=$2', [pysi, req.params.id]);
     const trenne = await rakendaPysimangijad(ryhmId);
     res.json({ ok: true, trenne });
+  } catch (err) {
+    res.status(500).json({ ok: false, veateade: err.message });
+  }
+});
+// Sega ühe trenni paarid uuesti (kuni tulemust pole sisestatud)
+router.post('/admin/nadalad/:id/sega', noudaAdmin, async (req, res) => {
+  try {
+    const n = await pool.query('SELECT ryhm_id, EXISTS (SELECT 1 FROM padel_setid WHERE nadal_id=$1) AS tulemus FROM padel_nadalad WHERE id=$1', [req.params.id]);
+    if (!n.rows.length) return res.json({ ok: false, veateade: 'Trenni ei leitud' });
+    if (n.rows[0].tulemus) return res.json({ ok: false, veateade: 'Tulemus on juba sees — paare enam segada ei saa' });
+    const kohad = (await pool.query('SELECT liige_id, paar FROM padel_kohad WHERE nadal_id=$1 AND paar IS NOT NULL', [req.params.id])).rows;
+    if (kohad.length !== 4) return res.json({ ok: false, veateade: 'Segamiseks peab paarides olema 4 mängijat' });
+    const praegu = {};
+    kohad.forEach(k => { praegu[k.liige_id] = k.paar; });
+    const jaotus = segaPaarid([], kohad.map(k => k.liige_id), await paarideAjalugu(pool, n.rows[0].ryhm_id, req.params.id), jaotuseVoti(praegu));
+    await pool.query(
+      `UPDATE padel_kohad pk SET paar = t.p FROM unnest($2::int[], $3::int[]) AS t(l, p) WHERE pk.nadal_id=$1 AND pk.liige_id = t.l`,
+      [req.params.id, kohad.map(k => k.liige_id), kohad.map(k => jaotus[k.liige_id])]
+    );
+    res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ ok: false, veateade: err.message });
   }
@@ -590,7 +662,7 @@ router.get('/ryhm/:id', noudaPadelLigipaas, noudaRyhmaLiige('ryhm'), async (req,
     const ryhmR = await pool.query('SELECT * FROM padel_ryhmad WHERE id=$1', [req.params.id]);
     if (!ryhmR.rows.length) return res.json({ ok: false, veateade: 'Gruppi ei leitud' });
     const liikmedR = await pool.query(
-      `SELECT pl.id, pl.worker_id, pl.jrk_nr, pl.pysi_paar, ${fotoSql('pl')} AS foto_url, w.nimi
+      `SELECT pl.id, pl.worker_id, pl.jrk_nr, pl.pysi, ${fotoSql('pl')} AS foto_url, w.nimi
        FROM padel_liikmed pl JOIN workers w ON w.id = pl.worker_id
        WHERE pl.ryhm_id=$1 ORDER BY pl.jrk_nr`,
       [req.params.id]
@@ -641,7 +713,7 @@ router.get('/ryhm/:id', noudaPadelLigipaas, noudaRyhmaLiige('ryhm'), async (req,
 
     const nadaladR = await pool.query(
       `SELECT pn.*, to_char(pn.kuupaev,'YYYY-MM-DD') AS kuupaev, NOT ${OIGE_PAEV} AS vale_paev,
-              (SELECT json_agg(json_build_object('liige_id', pk.liige_id, 'worker_id', pl2.worker_id, 'paar', pk.paar, 'osaleb', pk.osaleb, 'kinnitatud', pk.kinnitatud, 'vaikimisi', pk.vaikimisi, 'pysi', (pl2.pysi_paar IS NOT NULL), 'asendaja_nimi', pk.asendaja_nimi, 'nimi', COALESCE(w.nimi, ky.nimi), 'kylaline', (pl2.kylaline_id IS NOT NULL), 'foto_url', ${fotoSql('pl2')}, 'id', pk.id, 'makstud', pk.makstud, 'summa', pk.summa))
+              (SELECT json_agg(json_build_object('liige_id', pk.liige_id, 'worker_id', pl2.worker_id, 'paar', pk.paar, 'osaleb', pk.osaleb, 'kinnitatud', pk.kinnitatud, 'vaikimisi', pk.vaikimisi, 'pysi', pl2.pysi, 'asendaja_nimi', pk.asendaja_nimi, 'nimi', COALESCE(w.nimi, ky.nimi), 'kylaline', (pl2.kylaline_id IS NOT NULL), 'foto_url', ${fotoSql('pl2')}, 'id', pk.id, 'makstud', pk.makstud, 'summa', pk.summa))
                 FROM padel_kohad pk JOIN padel_liikmed pl2 ON pl2.id = pk.liige_id
                 LEFT JOIN workers w ON w.id = pl2.worker_id
                 LEFT JOIN padel_kylalised ky ON ky.id = pl2.kylaline_id
@@ -889,7 +961,7 @@ router.post('/kohad/:id/asendaja', noudaPadelLigipaas, noudaRyhmaLiige('koht'), 
   try {
     await client.query('BEGIN');
     const kR = await client.query(
-      `SELECT pk.id, pk.paar, pk.liige_id, pk.nadal_id, pl.worker_id, pl.pysi_paar, w.nimi, pn.ryhm_id, r.nimi AS ryhm_nimi, r.hind,
+      `SELECT pk.id, pk.paar, pk.liige_id, pk.nadal_id, pl.worker_id, pl.pysi, w.nimi, pn.ryhm_id, r.nimi AS ryhm_nimi, r.hind,
               to_char(pn.kuupaev,'DD.MM') AS kp, to_char(pn.kellaaeg,'HH24:MI') AS kell, ${POLE_ALANUD} AS pole_alanud
        FROM padel_kohad pk JOIN padel_liikmed pl ON pl.id = pk.liige_id LEFT JOIN workers w ON w.id = pl.worker_id
        JOIN padel_nadalad pn ON pn.id = pk.nadal_id JOIN padel_ryhmad r ON r.id = pn.ryhm_id
@@ -905,7 +977,7 @@ router.post('/kohad/:id/asendaja', noudaPadelLigipaas, noudaRyhmaLiige('koht'), 
     // Vaba koht: minu enda paar, või kui olen juba loobunud, siis esimene vaba
     const arvud = (await client.query('SELECT paar, COUNT(*)::int AS c FROM padel_kohad WHERE nadal_id=$1 AND id<>$2 AND paar IS NOT NULL GROUP BY paar', [k.nadal_id, k.id])).rows;
     const mitu = p => (arvud.find(x => x.paar === p) || { c: 0 }).c;
-    const paar = [k.paar, k.pysi_paar, 1, 2].find(p => p && mitu(p) < 2);
+    const paar = [k.paar, 1, 2].find(p => p && mitu(p) < 2);
     if (!paar) return await loobu('Trenn on juba täis — keegi jõudis selle koha võtta');
 
     // Asendaja "liikmerida" selles grupis (vajadusel luuakse)
@@ -929,7 +1001,7 @@ router.post('/kohad/:id/asendaja', noudaPadelLigipaas, noudaRyhmaLiige('koht'), 
     const juba = await client.query('SELECT paar FROM padel_kohad WHERE nadal_id=$1 AND liige_id=$2', [k.nadal_id, liigeId]);
     if (juba.rows.length && juba.rows[0].paar) return await loobu('See mängija on juba sellel trennil kirjas');
 
-    if (k.pysi_paar) await client.query('UPDATE padel_kohad SET osaleb=false, paar=NULL, kinnitatud=false WHERE id=$1', [k.id]);
+    if (k.pysi) await client.query('UPDATE padel_kohad SET osaleb=false, paar=NULL, kinnitatud=false WHERE id=$1', [k.id]);
     else await client.query('DELETE FROM padel_kohad WHERE id=$1', [k.id]);
     await client.query(
       `INSERT INTO padel_kohad (nadal_id, liige_id, paar, osaleb, kinnitatud, summa) VALUES ($1,$2,$3,true,false,$4)
@@ -975,7 +1047,7 @@ router.delete('/kohad/:id', noudaPadelLigipaas, noudaRyhmaLiige('koht'), async (
     const ei = await pool.query(
       `UPDATE padel_kohad pk SET osaleb=false, paar=NULL, kinnitatud=false
        FROM padel_liikmed pl, padel_nadalad pn
-       WHERE pk.id=$1 AND pl.id = pk.liige_id AND pn.id = pk.nadal_id AND pl.pysi_paar IS NOT NULL AND ${POLE_ALANUD}
+       WHERE pk.id=$1 AND pl.id = pk.liige_id AND pn.id = pk.nadal_id AND pl.pysi AND ${POLE_ALANUD}
        RETURNING pk.id`,
       [req.params.id]
     );
@@ -1548,4 +1620,5 @@ async function kontrolliUksekoodiTeavitusi() {
 }
 setInterval(kontrolliUksekoodiTeavitusi, 5 * 60 * 1000);
 
+router.rakendaKoikPysimangijad = rakendaKoikPysimangijad;
 module.exports = router;

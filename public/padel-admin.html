@@ -166,6 +166,9 @@
 
   /* Grupid */
   .liige-tag { background: var(--bg3); border-radius: 20px; padding: 5px 6px 5px 12px; font-size: 13px; display: inline-flex; align-items: center; gap: 4px; margin: 0 4px 6px 0; }
+  .liige-tag label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+  .liige-tag input { width: 17px; height: 17px; accent-color: var(--roheline); cursor: pointer; }
+  .liige-tag.pysi { background: var(--roheline-bg); box-shadow: inset 0 0 0 1px rgba(74,222,128,0.4); font-weight: 700; }
   .liige-tag button { background: none; border: none; color: var(--tekst3); cursor: pointer; font-size: 13px; padding: 0 4px; }
   .liige-tag button:hover { color: var(--punane); }
   .vali-rida { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--piir); }
@@ -495,6 +498,7 @@ function trenniKeha(n, ryhmId, moodas) {
   });
   html += '<div class="rida-flex" style="justify-content:space-between;margin-bottom:8px">'
     + '<span style="font-size:13px;font-weight:700">Mängijad <span style="color:var(--tekst3);font-weight:500">· ' + s.kinnitatud + ' kinnitatud' + (s.ootab ? ', ' + s.ootab + ' ootab' : '') + '</span></span>'
+    + (s.paaris === 4 && !s.tulemus ? '<button class="nupp hall pisike" onclick="segaPaarid(' + n.id + ',' + ryhmId + ')">🔀 Sega paarid</button>' : '')
     + (s.ootab ? '<button class="nupp pisike" onclick="kinnitaKoik(' + n.id + ',' + ryhmId + ')">✔ Kinnita kõik</button>' : '')
     + '</div>';
 
@@ -695,6 +699,11 @@ async function kinnitaKoik(nadalId, ryhmId) {
   var r = await api('/api/padel/admin/nadalad/' + nadalId + '/kinnita-koik', { method: 'POST' });
   if (!r.ok) return naitaTeade('trenn-teade-' + nadalId, r.veateade || 'Ei õnnestunud', false);
   await laadiGrupp(ryhmId); laadiMaksed();
+}
+async function segaPaarid(nadalId, ryhmId) {
+  var r = await api('/api/padel/admin/nadalad/' + nadalId + '/sega', { method: 'POST' });
+  if (!r.ok) return naitaTeade('trenn-teade-' + nadalId, r.veateade || 'Ei õnnestunud', false);
+  await laadiGrupp(ryhmId);
 }
 async function muudaPaar(kohaId, v, nadalId, ryhmId) {
   var paar = v ? parseInt(v, 10) : null;
@@ -970,11 +979,10 @@ function renderGrupid() {
       +   '<span class="vihje">' + g.liikmed.length + ' liiget</span>'
       + '</div>'
       + '<div>' + (g.liikmed.length ? g.liikmed.map(function(l) {
-          return '<span class="liige-tag">' + esc(l.nimi) + '<select title="Püsikoht" style="padding:2px 4px;font-size:11px' + (l.pysi_paar ? ';color:var(--roheline)' : '') + '" onchange="muudaPysi(' + l.id + ',this.value,' + g.id + ')">'
-            + [['', '— vajadusel'], ['1', '📌 Püsi · Paar 1'], ['2', '📌 Püsi · Paar 2']].map(function(v) { return '<option value="' + v[0] + '"' + (String(l.pysi_paar || '') === v[0] ? ' selected' : '') + '>' + v[1] + '</option>'; }).join('')
-            + '</select><button onclick="eemaldaLiige(' + l.id + ')" title="Eemalda grupist">✕</button></span>';
+          return '<span class="liige-tag' + (l.pysi ? ' pysi' : '') + '"><label title="Püsimängija"><input type="checkbox"' + (l.pysi ? ' checked' : '') + ' onchange="muudaPysi(' + l.id + ',this.checked,' + g.id + ')">' + esc(l.nimi) + (l.pysi ? ' 📌' : '') + '</label>'
+            + '<button onclick="eemaldaLiige(' + l.id + ')" title="Eemalda grupist">✕</button></span>';
         }).join('') : '<div class="vihje" style="margin-bottom:8px">Liikmeid pole.</div>') + '</div>'
-      + '<div class="vihje" style="margin-bottom:8px">📌 Püsimängija pannakse igale tulevasele trennile ise kirja — sina ainult kinnitad. Kes ei saa tulla, selle asemele vali trennil asendaja.</div>'
+      + '<div class="vihje" style="margin-bottom:8px">📌 Püsimängijaid: <b>' + g.liikmed.filter(function(l) { return l.pysi; }).length + '/4</b>. Märgi linnukesega, kes sel päeval alati mängivad — nad pannakse igale tulevasele trennile ise kirja ja paarid segatakse iga kord automaatselt. Sina ainult kinnitad.</div>'
       + '<div id="pysi-teade-' + g.id + '" class="teade"></div>'
       + '<div class="rida-flex" style="margin-bottom:6px">'
       +   '<select id="lisa-sel-' + g.id + '" style="flex:1;min-width:150px"><option value="">+ Lisa liige…</option>' + valikud + '</select>'
@@ -1068,7 +1076,7 @@ async function lisaLiige(ryhmId) {
   await laadiKoikTrennid(); laadiMaksed();
 }
 async function muudaPysi(liigeId, v, ryhmId) {
-  var r = await api('/api/padel/admin/liikmed/' + liigeId + '/pysi', { method: 'PUT', body: JSON.stringify({ paar: v ? parseInt(v, 10) : null }) });
+  var r = await api('/api/padel/admin/liikmed/' + liigeId + '/pysi', { method: 'PUT', body: JSON.stringify({ pysi: v }) });
   await laadiKoikTrennid();
   naitaTeade('pysi-teade-' + ryhmId, r.ok ? '✓ Salvestatud — rakendus ' + r.trenne + ' tulevasele trennile' : (r.veateade || 'Viga'), r.ok);
 }
