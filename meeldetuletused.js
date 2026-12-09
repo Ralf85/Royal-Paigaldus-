@@ -11,6 +11,7 @@
 // andmebaasi tabelisse tunni_meeldetuletused — üks rida päeva kohta.
 const { pool } = require('./db');
 const { saadaTeavitus } = require('./routes/push');
+const { nadalavahetuseNali } = require('./naljad');
 
 const KELL = '17:30';        // Eesti aeg
 const AKEN_MINUTID = 60;     // kui server oli 17:30 maas, saadetakse teade veel kuni 18:30
@@ -19,6 +20,11 @@ const ETTEVOTTE_TYYBID = ['lidl', 'cramo'];
 const ETTEVOTTE_NIMED = ['TELJE 10', 'MUU'];
 const PEALKIRI = '⏰ PANE TÄNASED TUNNID KIRJA';
 const SONUM = 'Tööpäev läbi? Lisa oma tänased töötunnid rakendusse.';
+
+// NÄDALAVAHETUSE NALI: laupäeval Cramo ja Lidli töötajatele (tekstid failis naljad.js).
+const NALJA_KELL = '11:00';
+// Lidl Eesti (klient) konto on samuti töötajate tabelis — talle meie sisenalju EI saadeta.
+const NALJA_VALISTUS = [17];
 
 // Ühekordsed lisasaatmised (nt proovimiseks). Möödunud kuupäevaga rida ei tee midagi.
 // Kui real on "nimed", läheb teade ainult neile töötajatele (nime algus), sõltumata ettevõttest ja
@@ -38,7 +44,8 @@ function eestiAeg() {
   return {
     kuupaev: `${osad.year}-${osad.month}-${osad.day}`,
     minutid: parseInt(osad.hour, 10) * 60 + parseInt(osad.minute, 10),
-    toopaev: !['Sat', 'Sun'].includes(osad.weekday)
+    toopaev: !['Sat', 'Sun'].includes(osad.weekday),
+    laupaev: osad.weekday === 'Sat'
   };
 }
 
@@ -113,12 +120,34 @@ async function saada(kuupaev, liik, nimed) {
     + `; ${juba} on tunnid juba kirja pannud; ${lubamata} pole teavitusi lubanud.`);
 }
 
+async function saadaNali(kuupaev) {
+  const b = await pool.query(
+    `INSERT INTO tunni_meeldetuletused (kuupaev, liik) VALUES ($1, 'nali') ON CONFLICT DO NOTHING RETURNING kuupaev`, [kuupaev]);
+  if (!b.rowCount) return; // täna juba saadetud
+  const r = await pool.query(
+    `SELECT w.id, w.nimi FROM workers w
+     WHERE w.aktiivne = true AND NOT (w.id = ANY($2))
+       AND EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.worker_id = w.id)
+       AND EXISTS (SELECT 1 FROM worker_ettevotted we JOIN ettevotted e ON e.id = we.ettevote_id
+                   WHERE we.worker_id = w.id AND e.aktiivne = true AND LOWER(e.tyyp) = ANY($1))
+     ORDER BY w.nimi`,
+    [ETTEVOTTE_TYYBID, NALJA_VALISTUS]);
+  const nali = nadalavahetuseNali(kuupaev);
+  await Promise.all(r.rows.map(w => saadaTeavitus(w.id, '😄 Nädalavahetuse nali', nali, '/tootaja')));
+  await pool.query(`UPDATE tunni_meeldetuletused SET saajaid=$1 WHERE kuupaev=$2 AND liik='nali'`, [r.rows.length, kuupaev]);
+  console.log(`😄 Nädalavahetuse nali (${kuupaev}): saadetud [${r.rows.map(w => w.nimi).join(', ')}] — ${nali}`);
+}
+
 async function kontrolli() {
   try {
     const nyyd = eestiAeg();
     const ajad = [];
     if (nyyd.toopaev) ajad.push({ kell: KELL, liik: 'paev' });
     YHEKORDSED.filter(y => y.kuupaev === nyyd.kuupaev).forEach(y => ajad.push({ kell: y.kell, liik: 'test-' + y.kell, nimed: y.nimed }));
+    if (nyyd.laupaev) {
+      const algus = minutiteks(NALJA_KELL);
+      if (nyyd.minutid >= algus && nyyd.minutid < algus + AKEN_MINUTID) { await looTabel(); await saadaNali(nyyd.kuupaev); }
+    }
     for (const a of ajad) {
       const algus = minutiteks(a.kell);
       if (nyyd.minutid < algus || nyyd.minutid >= algus + AKEN_MINUTID) continue;
@@ -135,4 +164,4 @@ function kaivita() {
   kontrolli();
 }
 
-module.exports = { kaivita, kontrolli, eestiAeg };
+module.exports = { kaivita, kontrolli, eestiAeg, saadaNali, looTabel };

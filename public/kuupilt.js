@@ -30,16 +30,62 @@
     'See maja pidi valmis saama jaanipäevaks.',
     'Kohe valmis! (Ütleme nii juba novembrist.)'
   ];
+  // Nädalapäeva naljad (0 = pühapäev ... 6 = laupäev) — esimesena näidatakse alati tänase päeva oma.
+  var NADAL = [
+    ['Pühapäev. Vatupass puhkab, diivan on loodis.',
+     'Homme on esmaspäev. Vabandust, keegi pidi seda ütlema.',
+     'Ralf teeb praegu äppi uut nuppu. Homme selgub, mida see lõhub.',
+     'Täna ei tööta keegi. Ka mina. Ma lihtsalt jalutan siin.',
+     'Keela endal täna sõna „objekt“. Proovi pere peal.'],
+    ['Esmaspäev. Kohv enne, küsimused pärast.',
+     'Ralf mõtles nädalavahetusel uusi ideid välja. Hoidke alt.',
+     'Kelle akud jäid nädalavahetuseks laadimata? Ma vaatan sinu poole.',
+     'Nädala esimene kruvi läheb alati viltu. See on traditsioon.',
+     'Ralf ütles, et täna läheb kiiresti. Eelmisel esmaspäeval ütles ka.',
+     'Reedeni on ainult neli ärkamist.'],
+    ['Teisipäev. Sama mis esmaspäev, aga vabandused on otsas.',
+     'Ralf tuli objektile appi. Nüüd läheb kaks korda kauem.',
+     '„Teeme kiiresti ära“ on kõige pikem tööülesanne.',
+     'Ralf lubas viie minutiga. Kell pandi käima eile.',
+     'Redel on ka trenažöör. Täna on jalapäev.',
+     'Pliiats on kõrva taga. Ära täna.'],
+    ['Kolmapäev. Pool nädalat püsti, pool veel kinnitamata.',
+     'Kolmapäev on Ralfi padelipäev. Kui ta vastu ei võta, on pall võrgus.',
+     'Juhend oli karbis. Karp on konteineris.',
+     'Kolm kruvi jäi üle. Ütleme, et varu.',
+     'Siit edasi on nädal allamäge. Hoia redelist.',
+     'Ralf ütles „väike muudatus“. Kõik istusid maha.'],
+    ['Neljapäev on väike reede. Ära Ralfile ütle.',
+     'Ralf tegi öösel äppi uue nupu. Palun ära vajuta.',
+     'Ralfi „kohe tulen“ on ajaühik. Umbes poolteist tundi.',
+     'Täna mõõdame kaks korda, sest eile mõõtsime korra.',
+     'Kui ei klapi, ütle kindla häälega, et joonisel ongi nii.',
+     'Teibirulli otsa otsitakse juba kolmandat tundi.'],
+    ['Reede! Viimane kruvi on alati kõige kangem.',
+     'Ralf: „Üks väike asi veel.“ Kõik jooksid.',
+     'Ralf küsis, kas keegi laupäeval saab. Kõigil kadus levi.',
+     'Pane tunnid kirja, enne kui nädalavahetus need ära sööb.',
+     'Akud laadima. Enda oma ka.',
+     'Reedel kell kolm leitakse alati veel midagi.'],
+    ['Laupäev. Kui sa seda loed, pane telefon käest.',
+     'Ralf on discgolfirajal. Puud on rahutud.',
+     'Täna ainus lubatud tööriist on telekapult.',
+     'Mina olen ainus, kes täna tööl on. Ja mulle ei maksta.',
+     'Ralf ütles, et täna puhkab. Keegi ei usu.']
+  ];
   var NALJAD_PADEL = [
-    'Pall oli sees. Ma nägin. Umbes.',
-    'Kaotajad toovad glögi.',
-    'Kui lööd võrku, vaata vihaselt paarilist.',
-    'Klaasist läbi ei saa. Ma proovisin.',
-    'Lob on alati õige vastus.',
-    'Jõuluvana näeb ka su padelisaldot.',
-    'Reket kaasa, vabandused koju.',
-    'Uksekood tuleb 30 minutit enne. Ära koputa.',
-    'Padel on nagu tennis, aga vabandusi on rohkem.',
+    "Ralf ütleb, et pall oli sees. Pall oli Saues.",
+    "Ralf harjutas terve nädala. Vabandusi.",
+    "Edetabel ei valeta. Sellepärast Ralf seda ei vaata.",
+    "Hoiatus: Ralfil on uus löök. Suunda sellel veel pole.",
+    "Kaotajad toovad joogid. Ralf, võta rahakott kaasa.",
+    "Ilmateade: sees kuiv, Ralfi servil hoovihm.",
+    "Kui sa ei tea, mida lüüa, löö lob. Kui tead, löö ikka lob.",
+    "Ralf tegi äpi, mis paarid ise segab. Nüüd süüdistab äppi.",
+    "Reket, tossud, vabandused. Kõik kaasas?",
+    "Klaas on täna su sõber. Paariline ehk ka.",
+    "Kes täna Ralfiga paaris on, sellele jõudu ja tervist.",
+    "Padel on nagu tennis, aga Ralfil on rohkem seinu, mida süüdistada.",
     'Ma ei libisenud. See oli bandeja.',
     'Paarilist valida ei saa. Süüdistada saab.',
     'Soojendus? Ma käisin saunas.'
@@ -98,7 +144,7 @@
     + '.kp-tekst { position: relative; z-index: 2; padding: 15px 56px 0 18px; pointer-events: none; }'
     + '.kp-tere { font-size: 20px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; overflow-wrap: anywhere; }'
     + '.kp-paevi { font-size: 14px; font-weight: 700; color: #FFD56A; margin-top: 3px; }'
-    + '.kp-nali { font-size: 14px; line-height: 1.4; margin-top: 4px; min-height: 2.8em; color: #E9F1FF; }'
+    + '.kp-nali { font-size: 14px; line-height: 1.4; margin-top: 4px; min-height: 2.8em; color: #E9F1FF; } .kp-nali:empty { min-height: 0; }'
     + '.kp-pilt { display: block; width: 100%; padding: 0; margin: 2px 0 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }'
     + '.kp-pilt:focus-visible { outline: 2px solid #FFD56A; outline-offset: -3px; border-radius: 16px; }'
     + '.kp-pilt svg { display: block; width: 100%; height: auto; overflow: visible; }'
@@ -141,7 +187,10 @@
     var koht = document.getElementById('kuupilt');
     var t = tanane(), s = STSEENID[t.getMonth() + 1];
     if (!koht || !s) return;
-    var p = t.getDate(), en = !!o.en, pilt = s.pilt(p, en, !!o.padel), naljad = en ? s.naljad_en : (o.padel && s.naljad_padel) || s.naljad, nr = p % naljad.length;
+    var p = t.getDate(), en = !!o.en, pilt = s.pilt(p, en, !!o.padel), paev = NADAL[t.getDay()];
+    var naljad = en ? s.naljad_en : o.padel ? s.naljad_padel : paev.concat(s.naljad);
+    var nr = en || o.padel ? p % naljad.length : Math.floor((p - 1) / 7) % paev.length;   // töötajal tänase nädalapäeva nali
+    var naitaNalja = o.nali !== false;
     if (!document.getElementById('kp-css')) {
       var st = document.createElement('style'); st.id = 'kp-css'; st.textContent = CSS; document.head.appendChild(st);
     }
@@ -151,7 +200,7 @@
     var eesnimi = String(o.nimi || '').trim().split(' ')[0];
 
     koht.innerHTML = '<div class="kuup ' + pilt.klass + '">'
-      + '<div class="kp-tekst"><div class="kp-tere">' + (en ? 'Hi, ' : 'Tere, ') + esc(eesnimi) + '!</div><div class="kp-paevi">' + esc(s.tekst(p, en)) + '</div><div class="kp-nali" aria-live="polite">' + esc(naljad[nr]) + '</div></div>'
+      + '<div class="kp-tekst"><div class="kp-tere">' + (en ? 'Hi, ' : 'Tere, ') + esc(eesnimi) + '!</div><div class="kp-paevi">' + esc(s.tekst(p, en)) + '</div><div class="kp-nali" aria-live="polite">' + (naitaNalja ? esc(naljad[nr]) : '') + '</div></div>'
       + (s.sajab ? lumi() : '')
       + '<button type="button" class="kp-pilt" aria-label="' + esc(en ? s.kiri_en : s.kiri) + '">' + pilt.svg + '</button>'
       + '<button type="button" class="kp-stopp"></button></div>';
@@ -177,5 +226,7 @@
     };
     // Kui pilt pole ekraanil, ei kuluta see telefoni akut
     if ('IntersectionObserver' in window) new IntersectionObserver(function (e) { kp.classList.toggle('peidus', !e[0].isIntersecting); }).observe(kp);
+    // Padel: nali tuleb nähtavale ainult mängupäeval (leht kutsub, kui teab, et täna on trenn)
+    return { naitaNalja: function () { kp.querySelector('.kp-nali').textContent = naljad[nr]; } };
   };
 })();

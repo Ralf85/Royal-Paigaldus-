@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { pool } = require('../db');
 const { saadaTeavitus } = require('./push');
+const { padeliNali } = require('../naljad');
 const cloudinary = require('cloudinary').v2;
 const multer = require('multer');
 
@@ -1567,6 +1568,8 @@ async function kontrolliAutomaatseidMeeldetuletusi() {
        WHERE pn.kuupaev = CURRENT_DATE AND pn.meeldetuletus_saadetud = false AND r.aktiivne = true
          AND (${OIGE_PAEV} OR EXISTS (SELECT 1 FROM padel_kohad pk WHERE pk.nadal_id = pn.id AND pk.osaleb))`
     );
+    // Mängupäeva hommikul läheb meeldetuletusega kaasa üks nali (vt naljad.js)
+    const nali = padeliNali(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Tallinn' }).format(new Date()));
     for (const nadal of tanaR.rows) {
       // Kes on juba "ei saa tulla" märkinud, seda ei tülita.
       const liikmedR = await pool.query(
@@ -1575,7 +1578,7 @@ async function kontrolliAutomaatseidMeeldetuletusi() {
         [nadal.ryhm_id, nadal.id]
       );
       for (const l of liikmedR.rows) {
-        saadaTeavitus(l.worker_id, '🎾 Padel', `Täna on trenn (${nadal.ryhm_nimi})! Kas tuled?`, '/padel');
+        saadaTeavitus(l.worker_id, '🎾 Padel', `Täna on trenn (${nadal.ryhm_nimi})! Kas tuled?\n😄 ${nali}`, '/padel');
       }
       await pool.query('UPDATE padel_nadalad SET meeldetuletus_saadetud=true WHERE id=$1', [nadal.id]);
     }

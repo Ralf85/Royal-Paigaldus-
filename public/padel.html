@@ -239,8 +239,10 @@ async function init() {
   praeguneTootajaNimi = kontroll.worker_nimi || '';
   document.getElementById('sisu').style.display = 'block';
   // Kuu pilt lehe ülaosas (vt kuupilt.js)
-  try { kuupilt({ nimi: praeguneTootajaNimi, padel: true }); } catch (e) {}
+  var pilt = null;
+  try { pilt = kuupilt({ nimi: praeguneTootajaNimi, padel: true, nali: false }); } catch (e) {}
   await Promise.all([laadiSaldo(), laadiRyhmad()]);
+  if (pilt && tananeTrenniLeitud.length) pilt.naitaNalja();   // nali ainult mängupäeval
 }
 
 // Ralfi kontod, kuhu padeli võlad tasutakse — muudetav ainult siin, ühes kohas.
