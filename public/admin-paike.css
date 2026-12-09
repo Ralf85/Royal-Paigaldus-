@@ -1,0 +1,123 @@
+/* ── AVALEHT "PÄIKE" (dets 2026) ─────────────────────────────────────
+   Admini avalehe (tab0) + külgmenüü/ülariba välimus: päikesekollane, must, raske Geologica kiri.
+   Laetakse pärast admin.css-i. Teised lehed jäävad samaks. Loogika: admin-paike.js.
+   Päikesebänner ja numbrikaardid on mõlemas teemas tumedad. */
+:root { --pk-kollane: #FECA00; --pk-must: #111111; }
+.sidebar, .topbar, #tab0 { font-family: 'Geologica', 'Manrope', Arial, sans-serif; }
+
+/* Külgmenüü: aktiivne punkt kollane. Logo jääb nagu on. */
+.sidebar .tab.ak { background: var(--pk-kollane); color: var(--pk-must); font-weight: 700; }
+.sidebar .tab.ak::before { display: none; }
+.sidebar .tab.ak .sb-ic { color: var(--pk-must); }
+.topbar-title { font-weight: 800; letter-spacing: -.02em; }
+.kasutaja-avatar { background: var(--pk-kollane); border-color: var(--pk-kollane); color: var(--pk-must); }
+.vr-nupp { border-radius: 6px; }
+.vr-nupp:hover { border-color: var(--pk-kollane); color: inherit; }
+
+/* ── BÄNNER ── */
+.pk-hero { position: relative; overflow: hidden; isolation: isolate; border-radius: 20px; background: #100F0B; color: #F7F7F5; }
+.pk-kuma { position: absolute; inset: 0; z-index: -1; animation: pk-hingab 6s ease-in-out infinite;
+  background: radial-gradient(ellipse 78% 92% at 54% 100%, #FECA00 0%, rgba(254,190,0,.78) 18%, rgba(214,132,0,.46) 42%, rgba(120,66,0,.24) 68%, transparent 100%); }
+.pk-sisu { display: flex; flex-wrap: wrap; gap: 14px 32px; padding: 32px 36px 178px; }
+.pk-vasak { flex: 1 1 330px; min-width: 0; }
+.pk-tere { font-size: 15px; font-weight: 600; color: #F3E7B8; }
+.pk-kuu { font-size: clamp(42px, 5vw, 74px); font-weight: 900; letter-spacing: -.045em; line-height: 1; margin: 12px 0 14px; }
+.pk-lause { font-size: 16px; line-height: 1.5; margin: 0 0 22px; max-width: 24em; color: #F2EBD3; min-height: 3em; }
+.pk-hero .kuu-rida { margin: 0; gap: 8px; }
+.pk-hero .kuu-rida select, .pk-hero .kuu-rida .nupp, .pk-hero .kuu-rida .raport-nupp {
+  height: 42px; border-radius: 4px; font-size: 14px; font-weight: 700; font-family: inherit; border: 0; padding: 0 16px;
+  background: #000; color: #fff; display: inline-flex; align-items: center; text-decoration: none; box-sizing: border-box; }
+.pk-hero .kuu-rida select { padding: 0 12px; border: 1px solid rgba(255,255,255,.22); background: rgba(0,0,0,.55); }
+.pk-hero .kuu-rida .nupp.kull { background: var(--pk-kollane); color: var(--pk-must); }
+.pk-hero .kuu-rida .nupp:hover, .pk-hero .kuu-rida .raport-nupp:hover { filter: brightness(1.15); }
+.pk-parem { flex: 2 1 440px; min-width: 0; }
+.pk-riba { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pk-selgitus { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; }
+.pk-selgitus span { display: inline-flex; align-items: center; gap: 8px; }
+.pk-selgitus i { width: 18px; height: 4px; background: var(--pk-kollane); }
+.pk-selgitus .eelm { color: #CFC8B2; } .pk-selgitus .eelm i { height: 2px; background: #CFC8B2; }
+.pk-valik { display: flex; background: rgba(0,0,0,.5); border-radius: 6px; padding: 3px; }
+.pk-valik button { height: 36px; padding: 0 16px; border: 0; border-radius: 4px; background: none; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.pk-valik button.on { background: var(--pk-kollane); color: var(--pk-must); }
+.pk-graafik { position: relative; height: 290px; margin-right: 18px; touch-action: pan-y; }
+.pk-graafik svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pk-paike-koht { position: absolute; width: 0; height: 0; transition: top .7s cubic-bezier(.2,.8,.2,1); }
+.pk-paike { position: absolute; transform: translate(-50%, -50%); width: 104px; height: 104px; border-radius: 50%; background: var(--pk-kollane); color: var(--pk-must);
+  box-shadow: 0 0 70px 12px rgba(254,202,0,.55); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; pointer-events: none; }
+.pk-paike b { font-size: 25px; font-weight: 900; letter-spacing: -.04em; line-height: 1; white-space: nowrap; }
+.pk-paike.pikk b { font-size: 20px; }
+.pk-paike small { font-size: 13px; font-weight: 600; }
+.pk-joon { position: absolute; top: 0; bottom: 8px; width: 1px; background: #fff; opacity: .7; pointer-events: none; }
+.pk-vihje { position: absolute; top: 0; transform: translateX(-50%); background: #fff; color: var(--pk-must); border-radius: 6px; padding: 8px 12px; font-size: 13px; line-height: 1.45; white-space: nowrap; pointer-events: none; z-index: 2; }
+.pk-tyhi { position: absolute; inset: 0; display: grid; place-items: center; color: #F2EBD3; font-size: 15px; }
+
+/* ── NUMBRIKAARDID (klaas bänneri peal) ── */
+#tab0 #stat-kaardid { position: relative; margin: -152px 22px 22px; }
+#tab0 .stat-kaart { background: rgba(17,18,21,.78); color: #F7F7F5; border: 1px solid rgba(255,255,255,.11); border-radius: 14px; padding: 18px 20px; display: block; min-width: 0;
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 18px 40px rgba(0,0,0,.3); transition: transform .25s, border-color .25s; }
+#tab0 .stat-kaart:hover { transform: translateY(-5px); border-color: var(--pk-kollane); }
+#tab0 .stat-kaart-ikoon { display: none; }
+#tab0 .stat-kaart-label { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 600; color: #B9BDC6; margin-bottom: 8px; }
+#tab0 .stat-kaart-val { font-size: 25px; font-weight: 800; letter-spacing: -.035em; color: #F7F7F5 !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#tab0 .stat-kaart-sub { font-size: 12.5px; color: #B9BDC6; line-height: 1.4; min-height: 2.8em; }
+#tab0 #stat-emta-kaart { background: var(--pk-kollane); border-color: var(--pk-kollane); }
+#tab0 #stat-emta-kaart .stat-kaart-val { color: var(--pk-must) !important; }
+#tab0 #stat-emta-kaart .stat-kaart-label, #tab0 #stat-emta-kaart .stat-kaart-sub { color: #3A3000; }
+.pk-viz { height: 38px; margin-top: 12px; display: flex; align-items: flex-end; gap: 3px; }
+.pk-viz > i { flex: 1; min-width: 2px; background: var(--pk-kollane); border-radius: 2px; transform-origin: bottom; animation: pk-tous .7s cubic-bezier(.2,.8,.2,1) backwards; }
+.pk-viz.tapid { flex-wrap: wrap; align-content: flex-end; gap: 4px; }
+.pk-viz.tapid > i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #3F434C; animation: none; } .pk-viz.tapid > i.on { background: var(--pk-kollane); }
+.pk-viz svg { width: 100%; height: 38px; }
+.pk-viz.voladjad { gap: 12px; flex-wrap: wrap; overflow: hidden; font-size: 13px; font-weight: 600; }
+.pk-viz.voladjad span.k { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pk-viz.emta { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 7px; font-size: 13px; font-weight: 700; color: var(--pk-must); }
+.pk-viz.emta div { height: 8px; border-radius: 4px; background: rgba(0,0,0,.18); overflow: hidden; }
+.pk-viz.emta div b { display: block; height: 100%; border-radius: 4px; background: var(--pk-must); transform-origin: left; animation: pk-kasv 1s; }
+.pk-joonistub { animation: pk-joonista 1.5s cubic-bezier(.3,.7,.2,1); }
+
+/* ── FOTOD: mustvalged kollases rõngas, hiirega värvi ── */
+.pk-ava, #tab0 .top-tootaja-avatar, #tab0 .tabel-avatar { background: var(--pk-kollane) !important; color: var(--pk-must); font-weight: 800; box-sizing: border-box; overflow: hidden; border-radius: 50%; }
+.pk-ava { width: 30px; height: 30px; padding: 2px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; }
+.pk-ava img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.pk-ava img, #tab0 .top-tootaja-avatar img, #tab0 .tabel-avatar img { filter: grayscale(1) contrast(1.12) brightness(1.05); transition: filter .3s; }
+#tab0 .top-tootaja-kaart:hover img, #tab0 tr:hover .tabel-avatar img, #tab0 .tegevus-rida:hover img { filter: none; }
+#tab0 .top-tootaja-avatar { width: 76px; height: 76px; padding: 4px; font-size: 28px; margin-bottom: 12px; }
+#tab0 .tabel-avatar { width: 32px; height: 32px; padding: 2px; font-size: 13px; margin-right: 10px; vertical-align: middle; }
+
+/* ── ÜLEJÄÄNUD AVALEHT ── */
+#tab0 .kaart, #tab0 .top-tootajad-kaart { border-radius: 16px; }
+#tab0 .kaart-hdr, #tab0 .top-tootajad-hdr, #tab0 .tj-arhiiv-toggle { font-family: inherit; font-size: 17px; font-weight: 800; letter-spacing: -.02em; color: var(--tekst); }
+#tab0 .kaart-hdr { border-bottom: 0; padding: 18px 20px 4px; }
+#tab0 .top-tootajad-hdr { padding: 18px 20px 0; }
+#tab0 .tj-arhiiv-toggle { padding: 16px 20px; }
+#tab0 .top-tootajad-scroll { padding-top: 18px; }
+#tab0 .top-tootaja-kaart { border-radius: 14px; border-color: transparent; padding: 16px; flex-basis: 158px; transition: transform .25s, border-color .25s; }
+#tab0 .top-tootaja-kaart:hover { transform: translateY(-6px); border-color: var(--pk-kollane); }
+#tab0 .top-tootaja-nimi { font-size: 14px; font-weight: 700; } #tab0 .top-tootaja-info { font-size: 12.5px; }
+#tab0 .top-noole-nupp:hover { border-color: var(--pk-kollane); color: inherit; }
+#tab0 .dash-staatus-pill.aktiivne { background: var(--pk-kollane); border-color: var(--pk-kollane); color: var(--pk-must); }
+#tab0 .dash-staatus-pill:hover { border-color: var(--pk-kollane); }
+#tab0 td.dash-nimi[style*="2563eb"] { color: var(--tekst) !important; }
+#tab0 .kiirinfo-rida, #tab0 .tegevus-rida { font-size: 14px; } #tab0 .kiirinfo-rida { padding: 11px 0; }
+#tab0 .tegevus-rida { align-items: center; gap: 12px; } #tab0 .tegevus-aeg { font-size: 12px; }
+#tab0 .tegevus-dot { background: var(--pk-kollane); width: 8px; height: 8px; margin: 0; }
+
+@keyframes pk-hingab { 50% { opacity: .74; } }
+@keyframes pk-tous { from { transform: scaleY(0); } }
+@keyframes pk-kasv { from { transform: scaleX(0); } }
+@keyframes pk-joonista { from { clip-path: inset(-20px 100% -20px 0); } }
+@keyframes pk-paikesetous { from { transform: translate(-50%, 60%) scale(.6); opacity: 0; } }
+.pk-paike.tous { animation: pk-paikesetous 1.5s cubic-bezier(.2,.8,.2,1); }
+
+@media (max-width: 720px) {
+  .pk-sisu { padding: 22px 18px 172px; }
+  .pk-graafik { height: 230px; } .pk-lause { min-height: 0; }
+  .pk-paike { width: 86px; height: 86px; } .pk-paike b { font-size: 20px; } .pk-paike.pikk b { font-size: 17px; }
+  #tab0 #stat-kaardid { margin: -152px 10px 18px; gap: 8px; }
+  #tab0 .stat-kaart { padding: 14px; } #tab0 #stat-kaardid .stat-kaart-val { font-size: 19px; }
+  #tab0 #stat-emta-kaart { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pk-kuma, .pk-viz > i, .pk-viz.emta div b, .pk-joonistub, .pk-paike.tous { animation: none; }
+  #tab0 .stat-kaart, #tab0 .top-tootaja-kaart, .pk-paike-koht { transition: none; }
+}

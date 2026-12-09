@@ -1169,6 +1169,7 @@ async function laadiKokkuvote() {
   laadiEmtaKaart(parseInt(kuu, 10), parseInt(aasta, 10));
   kvLukkUuenda(parseInt(aasta, 10), parseInt(kuu, 10));
   laadiKate(aasta, kuu);
+  if (typeof paikeNaita === 'function') paikeNaita(dashViimatiLaaditud, parseInt(aasta, 10), parseInt(kuu, 10));
 }
 
 // ── EMTA tasu kaart ─────────────────────────────────────────────────
@@ -1182,6 +1183,7 @@ async function laadiEmtaKaart(kuu, aasta) {
   const kaart = document.getElementById('stat-emta-kaart');
   if (!valEl || typeof etArvuta !== 'function') return;
   valEl.textContent = '…';
+  if (typeof paikeEmta === 'function') paikeEmta(null);
   try {
     const [m, a, s] = await Promise.all([api('/api/arved/muujad'), api('/api/arved'), api('/api/arved/sisse')]);
     etMuujad = (m && Array.isArray(m.muujad)) ? m.muujad : [];
@@ -1208,6 +1210,7 @@ async function laadiEmtaKaart(kuu, aasta) {
     labelEl.textContent = tagasi ? 'EMTA tagastab' : 'EMTA tasu';
     valEl.textContent = fEur(Math.abs(kokku));
     valEl.style.color = tagasi ? 'var(--roheline)' : 'var(--kuld)';
+    if (typeof paikeEmta === 'function') paikeEmta(kokku, aasta, kuu);
     subEl.textContent = `KM müük ${fEur0(kmMuuk)} − ost ${fEur0(kmOst)} · tähtaeg ${etKmTahtaeg(aasta, kuu)}`;
     kaart.title = `Käibemaks ${KUUD[kuu-1]} ${aasta}\n` + read.join('\n') + '\n\nVajuta, et avada Ettevõtted → käibemaksu raport';
   } catch (e) {
@@ -1517,13 +1520,14 @@ async function laadiViimasedTegevused() {
       const aeg = a.loodud ? new Date(a.loodud).toLocaleString('et-EE', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '—';
       const tegevusTekst = (typeof AUDIT_TEGEVUSED !== 'undefined' && AUDIT_TEGEVUSED[a.tegevus]) || (a.tegevus ? String(a.tegevus).toLowerCase().replace(/_/g, ' ') : '—');
       return `<div class="tegevus-rida">
-        <div class="tegevus-dot"></div>
+        <div class="tegevus-dot" data-nimi="${tmEsc(a.worker_nimi || '')}"></div>
         <div>
           <div class="tegevus-tekst"><b>${escapeHtmlXs(a.worker_nimi || 'Admin')}</b> — ${escapeHtmlXs(tegevusTekst)}</div>
           <div class="tegevus-aeg">${aeg}</div>
         </div>
       </div>`;
     }).join('');
+    if (typeof paikeTegevused === 'function') paikeTegevused();
   } catch(e) {
     div.innerHTML = '<div style="font-size:12px;color:var(--hall)">Ei õnnestunud laadida</div>';
   }

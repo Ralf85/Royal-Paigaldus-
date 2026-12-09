@@ -15,7 +15,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@400..900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/admin.css">
+  <link rel="stylesheet" href="/admin-paike.css">
 </head>
 <body class="teema-tume">
 <div class="app-layout">
@@ -138,6 +140,30 @@
     </div>
     <div class="konteiner">
   <div class="sektsioon nhtav" id="tab0">
+    <section class="pk-hero" id="pk-hero">
+      <div class="pk-kuma"></div>
+      <div class="pk-sisu">
+        <div class="pk-vasak">
+          <div class="pk-tere">Tere, Ralf</div>
+          <h1 class="pk-kuu" id="pk-kuu">&nbsp;</h1>
+          <p class="pk-lause" id="pk-lause">&nbsp;</p>
+        <div class="kuu-rida">
+          <select id="kv-kuu"></select>
+          <select id="kv-aasta"></select>
+          <button class="nupp kull" onclick="laadiKokkuvote()">Rakenda filtrid</button>
+          <a class="raport-nupp" href="#" onclick="laadiCSV(event)">⬇ Ekspordi CSV</a>
+          <button class="nupp hall" id="kv-lukk-nupp" style="display:none" onclick="kvLukkVaheta()" title="Suletud kuu kirjeid ei saa töötajad enam lisada, muuta ega kustutada. Admin saab ikka muuta."></button>
+        </div>
+        </div>
+        <div class="pk-parem">
+          <div class="pk-riba">
+            <div class="pk-selgitus"><span><i></i><span id="pk-see"></span></span><span class="eelm" id="pk-eelm" style="display:none"><i></i><span></span></span></div>
+            <div class="pk-valik" id="pk-valik"><button type="button" class="on" aria-pressed="true" data-mis="tunnid">Tunnid</button><button type="button" aria-pressed="false" data-mis="raha" title="Töötasu, km-raha ja töökirjete lisakulud">Raha</button></div>
+          </div>
+          <div class="pk-graafik" id="pk-graafik"></div>
+        </div>
+      </div>
+    </section>
     <div class="stat-kaardid" id="stat-kaardid">
       <div class="stat-kaart">
         <div class="stat-kaart-ikoon" style="background:rgba(37,99,235,.12);color:var(--sinine)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.2 14.2c2.6.3 4.8 2.2 4.8 5.3"/></svg></div>
@@ -145,6 +171,7 @@
           <div class="stat-kaart-label">Töötajad</div>
           <div class="stat-kaart-val" id="stat-tootajaid">—</div>
           <div class="stat-kaart-sub" id="stat-tootajaid-sub">&nbsp;</div>
+          <div class="pk-viz tapid" id="pk-viz-tootajad"></div>
         </div>
       </div>
       <div class="stat-kaart">
@@ -153,6 +180,7 @@
           <div class="stat-kaart-label">Töötunnid</div>
           <div class="stat-kaart-val" id="stat-tunnid" style="color:var(--sinine)">—</div>
           <div class="stat-kaart-sub" id="stat-tunnid-sub">&nbsp;</div>
+          <div class="pk-viz" id="pk-viz-tunnid"></div>
         </div>
       </div>
       <div class="stat-kaart">
@@ -161,6 +189,7 @@
           <div class="stat-kaart-label">Teenitud</div>
           <div class="stat-kaart-val" id="stat-teenitud" style="color:var(--roheline)">—</div>
           <div class="stat-kaart-sub" id="stat-teenitud-sub">koos kuludega</div>
+          <div class="pk-viz" id="pk-viz-teenitud"></div>
         </div>
       </div>
       <div class="stat-kaart">
@@ -169,6 +198,7 @@
           <div class="stat-kaart-label">Tasumata</div>
           <div class="stat-kaart-val" id="stat-volgu" style="color:var(--oranz)">—</div>
           <div class="stat-kaart-sub" id="stat-volgu-sub">&nbsp;</div>
+          <div class="pk-viz voladjad" id="pk-viz-volgu"></div>
         </div>
       </div>
       <div class="stat-kaart stat-kaart-klikitav" id="stat-emta-kaart" onclick="avatTab(13)" title="Ava Ettevõtted → käibemaksu raport">
@@ -177,18 +207,12 @@
           <div class="stat-kaart-label" id="stat-emta-label">EMTA tasu</div>
           <div class="stat-kaart-val" id="stat-emta" style="color:var(--kuld)">—</div>
           <div class="stat-kaart-sub" id="stat-emta-sub">&nbsp;</div>
+          <div class="pk-viz emta" id="pk-viz-emta"></div>
         </div>
       </div>
     </div>
     <div class="dash-grid">
       <div class="dash-main">
-        <div class="kuu-rida">
-          <select id="kv-kuu"></select>
-          <select id="kv-aasta"></select>
-          <button class="nupp kull" onclick="laadiKokkuvote()">Rakenda filtrid</button>
-          <a class="raport-nupp" href="#" onclick="laadiCSV(event)">⬇ Ekspordi CSV</a>
-          <button class="nupp hall" id="kv-lukk-nupp" style="display:none" onclick="kvLukkVaheta()" title="Suletud kuu kirjeid ei saa töötajad enam lisada, muuta ega kustutada. Admin saab ikka muuta."></button>
-        </div>
         <div id="kokkuvote-tootajad-kaardid"></div>
         <div class="kaart tj-arhiiv-kaart" style="margin-top:0">
           <button type="button" class="tj-arhiiv-toggle" onclick="kvToggleUlevaade()">
@@ -1575,6 +1599,7 @@
 </div>
 <script src="/aipilt.js"></script>
 <script src="/admin-pohi.js"></script>
+<script src="/admin-paike.js"></script>
 <script src="/admin-moodulid.js"></script>
 <script src="/admin-arved.js"></script>
 <script src="/admin-ettevotted.js"></script>
