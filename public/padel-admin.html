@@ -66,10 +66,17 @@
 
   /* Trenni kaart */
   .trenn { background: var(--bg2); border: 1px solid var(--piir); border-radius: 14px; margin-bottom: 8px; overflow: hidden; }
-  .trenn.lahti { border-color: var(--piir2); }
+  .trenn { border-left: 6px solid var(--gv, var(--piir)); }
+  .trenn.lahti { border-color: var(--piir2); border-left-color: var(--gv, var(--piir2)); }
+  .trenn-pais { background: linear-gradient(90deg, color-mix(in srgb, var(--gv, transparent) 14%, transparent), transparent 60%); }
+  .paev-silt { display: inline-block; background: var(--gv); color: #0d0f13; font-weight: 800; font-size: 12px; letter-spacing: 0.6px; text-transform: uppercase; padding: 2px 9px; border-radius: 6px; margin-right: 8px; }
+  .silt.viga { background: rgba(248,113,113,0.15); color: var(--punane); }
+  .silt.kinnita { background: var(--kollane); color: #2a1d00; border: none; cursor: pointer; font-family: inherit; }
+  .ei-tule { background: rgba(248,113,113,0.1); border-radius: 10px; padding: 9px 12px; margin-top: 10px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pysi-silt { font-size: 10px; color: var(--tekst3); margin-left: 6px; }
   .trenn-pais { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; }
   .trenn-kp { width: 46px; text-align: center; flex-shrink: 0; }
-  .trenn-kp .p { font-size: 11px; color: var(--tekst3); font-weight: 700; text-transform: uppercase; }
+  .trenn-kp .p { font-size: 12px; color: var(--gv, var(--tekst3)); font-weight: 700; text-transform: uppercase; }
   .trenn-kp .n { font-size: 18px; font-weight: 800; line-height: 1.1; }
   .trenn-info { flex: 1; min-width: 0; }
   .trenn-info .pealkiri { font-size: 14px; font-weight: 700; }
@@ -207,6 +214,7 @@
   <!-- ── TRENNID ── -->
   <div class="leht" id="leht-trennid">
     <div class="filtrid" id="grupiFilter"></div>
+    <div id="valePaev"></div>
     <div class="sektsioon-pealkiri"><span>Tulevased trennid</span><span id="tulevasteArv"></span></div>
     <div id="tulevased"><div class="tyhi">Laadimine...</div></div>
     <div class="sektsioon-pealkiri"><span>Möödunud trennid</span><span id="moodunuteArv"></span></div>
@@ -277,8 +285,17 @@ function kpVoti(d) { var x = new Date(d); return x.getFullYear() + '-' + String(
 function fmtKp(d) { if (!d) return '—'; var x = new Date(d); return String(x.getDate()).padStart(2,'0') + '.' + String(x.getMonth()+1).padStart(2,'0') + '.' + x.getFullYear(); }
 function tanaVoti() { return kpVoti(new Date()); }
 var NADALAPAEV = ['P','E','T','K','N','R','L'];
+var PAEVA_NIMED = ['', 'Esmaspäev', 'Teisipäev', 'Kolmapäev', 'Neljapäev', 'Reede', 'Laupäev', 'Pühapäev'];
+// Igal nädalapäeval on oma kindel värv (E oranž, K sinine ...) — sama, mis mängijate lehel.
+var PAEVA_VARVID = ['', '#fb923c', '#f472b6', '#60a5fa', '#fbbf24', '#a78bfa', '#2dd4bf', '#fb7185'];
 var GRUPI_VARVID = ['#4ade80', '#60a5fa', '#f472b6', '#fbbf24', '#a78bfa', '#2dd4bf'];
 function eesnimi(nimi) { return String(nimi || '').split(' ')[0]; }
+// Eesnimed; kui samal trennil on kaks ühesugust (nt kaks Kristjanit), lisatakse perenime algustäht
+function lyhinimi(k, kohad) {
+  var e = eesnimi(k.nimi), osad = String(k.nimi || '').trim().split(' ');
+  var sama = kohad.filter(function(x) { return eesnimi(x.nimi) === e; }).length > 1;
+  return sama && osad.length > 1 ? e + ' ' + osad[osad.length - 1].charAt(0) + '.' : e;
+}
 
 // ═══════════════════════════════════════════════════════════════════
 //  OLEK
@@ -342,6 +359,8 @@ async function laadiGrupp(ryhmId) {
 }
 
 function grupiVarv(ryhmId) {
+  var gr = ryhmad.find(function(g) { return g.id === ryhmId; });
+  if (gr && gr.nadalapaev) return PAEVA_VARVID[gr.nadalapaev];
   var i = ryhmad.findIndex(function(g) { return g.id === ryhmId; });
   return GRUPI_VARVID[(i < 0 ? 0 : i) % GRUPI_VARVID.length];
 }
@@ -367,10 +386,13 @@ function renderFilter() {
 function valiFilter(f) { grupiFilter = f; renderFilter(); renderTrennid(); }
 
 function trenniStaatus(n) {
-  var kohad = n.kohad || [];
+  // "Ei saa tulla" märkega püsimängijad eraldi (vanad asendajaga kohad jäävad nimekirja)
+  var eiTule = (n.kohad || []).filter(function(k) { return k.osaleb === false && !k.asendaja_nimi && !k.paar; });
+  var kohad = (n.kohad || []).filter(function(k) { return eiTule.indexOf(k) === -1; });
   var paaris = kohad.filter(function(k) { return k.paar === 1 || k.paar === 2; });
   return {
     kohad: kohad,
+    eiTule: eiTule,
     paaris: paaris.length,
     kinnitatud: kohad.filter(function(k) { return k.kinnitatud; }).length,
     ootab: kohad.filter(function(k) { return !k.kinnitatud; }).length,
@@ -380,14 +402,16 @@ function trenniStaatus(n) {
 
 function renderTrennid() {
   var tana = tanaVoti();
+  renderValePaev(tana);
   var list = koikNadalad();
-  var tulevased = list.filter(function(x) { return x.voti >= tana; }).sort(function(a, b) { return a.voti < b.voti ? -1 : a.voti > b.voti ? 1 : 0; });
+  var tulevased = list.filter(function(x) { return x.voti >= tana; }).sort(function(a, b) { return a.voti < b.voti ? -1 : a.voti > b.voti ? 1 : (a.n.vale_paev ? 1 : 0) - (b.n.vale_paev ? 1 : 0); });
   var moodunud = list.filter(function(x) { return x.voti < tana; }).sort(function(a, b) { return a.voti > b.voti ? -1 : a.voti < b.voti ? 1 : 0; });
 
-  // Kinnitust ootavad (tulevased, kõik grupid) -> mull vahelehel
+  // Kinnitust ootavad (järgmise 7 päeva trennid, kõik grupid) -> mull vahelehel
+  var nadalPiir = kpVoti(new Date(Date.now() + 7 * 86400000));
   var ootabKokku = 0;
   Object.keys(grupiAndmed).forEach(function(id) {
-    (grupiAndmed[id].nadalad || []).forEach(function(n) { if (kpVoti(n.kuupaev) >= tana) ootabKokku += trenniStaatus(n).ootab; });
+    (grupiAndmed[id].nadalad || []).forEach(function(n) { if (kpVoti(n.kuupaev) >= tana && kpVoti(n.kuupaev) <= nadalPiir) ootabKokku += trenniStaatus(n).ootab; });
   });
   document.getElementById('mull-ootab').innerHTML = ootabKokku ? '<span class="mull">' + ootabKokku + '</span>' : '';
 
@@ -416,8 +440,8 @@ function trenniKaart(n, ryhmId, moodas) {
 
   var alam;
   if (s.paaris) {
-    var p1 = s.kohad.filter(function(k) { return k.paar === 1; }).map(function(k) { return eesnimi(k.nimi); }).join(' & ') || '—';
-    var p2 = s.kohad.filter(function(k) { return k.paar === 2; }).map(function(k) { return eesnimi(k.nimi); }).join(' & ') || '—';
+    var p1 = s.kohad.filter(function(k) { return k.paar === 1; }).map(function(k) { return lyhinimi(k, s.kohad); }).join(' & ') || '—';
+    var p2 = s.kohad.filter(function(k) { return k.paar === 2; }).map(function(k) { return lyhinimi(k, s.kohad); }).join(' & ') || '—';
     alam = p1 + ' vs ' + p2;
     if (s.tulemus) {
       var g1 = 0, g2 = 0; n.setid.forEach(function(x) { g1 += x.paar1_geimid; g2 += x.paar2_geimid; });
@@ -428,15 +452,17 @@ function trenniKaart(n, ryhmId, moodas) {
   }
 
   var sildid = '';
-  if (s.ootab) sildid += '<span class="silt ootab" title="Ootab kinnitust">⏳ ' + s.ootab + '</span>';
+  if (n.vale_paev) sildid += '<span class="silt viga" title="Kuupäev ei lange grupi nädalapäevale">⚠ vale päev</span>';
+  if (s.eiTule.length) sildid += '<span class="silt viga" title="Ei saa tulla">🚫 ' + s.eiTule.length + '</span>';
+  if (s.ootab) sildid += '<button class="silt kinnita" title="Kinnita kõik selle trenni mängijad" onclick="event.stopPropagation();kinnitaKoik(' + n.id + ',' + ryhmId + ')">✔ Kinnita ' + s.ootab + '</button>';
   sildid += '<span class="silt' + (s.paaris === 4 && !s.ootab ? ' ok' : '') + '" title="Mängijaid paaris">' + s.paaris + '/4</span>';
   if (!moodas) sildid += '<span class="silt kood" title="Uksekood">🔑 ' + (n.ukse_kood ? esc(n.ukse_kood) : '—') + '</span>';
   else if (!s.tulemus && s.paaris) sildid += '<span class="silt">tulemus puudub</span>';
 
-  return '<div class="trenn' + (lahti ? ' lahti' : '') + '" id="trenn-' + n.id + '">'
+  return '<div class="trenn' + (lahti ? ' lahti' : '') + '" id="trenn-' + n.id + '" style="--gv:' + grupiVarv(ryhmId) + '">'
     + '<div class="trenn-pais" onclick="lylitaTrenn(' + n.id + ')">'
     +   '<div class="trenn-kp"><div class="p">' + NADALAPAEV[d.getDay()] + '</div><div class="n">' + d.getDate() + '.' + (d.getMonth()+1) + '</div></div>'
-    +   '<div class="trenn-info"><div class="pealkiri"><span class="punkt" style="background:' + grupiVarv(ryhmId) + '"></span>' + esc(grupiNimi(ryhmId)) + (kell ? ' · ' + kell : '') + '</div>'
+    +   '<div class="trenn-info"><div class="pealkiri"><span class="paev-silt">' + esc(grupiNimi(ryhmId)) + '</span>' + kell + '</div>'
     +   '<div class="alam">' + esc(alam) + '</div></div>'
     +   '<div class="trenn-staatus">' + sildid + '<span class="nool">▶</span></div>'
     + '</div>'
@@ -478,7 +504,7 @@ function trenniKeha(n, ryhmId, moodas) {
         var pv = k.paar === 1 ? '1' : k.paar === 2 ? '2' : '';
         var tasuArvel = k.kinnitatud && k.osaleb !== false;
         return '<div class="mangija">'
-          + '<span class="nimi" title="' + esc(k.nimi) + (k.kylaline ? ' (külaline, ilma kontota)' : '') + '">' + esc(k.nimi) + kylSilt(k.kylaline) + '</span>'
+          + '<span class="nimi" title="' + esc(k.nimi) + (k.kylaline ? ' (külaline, ilma kontota)' : '') + '">' + esc(k.nimi) + kylSilt(k.kylaline) + (k.pysi ? '<span class="pysi-silt" title="Püsimängija">📌 püsi</span>' : '') + '</span>'
           + '<span class="paar"><select onchange="muudaPaar(' + k.id + ',this.value,' + n.id + ',' + ryhmId + ')">'
           +   '<option value="1"' + (pv === '1' ? ' selected' : '') + '>Paar 1</option>'
           +   '<option value="2"' + (pv === '2' ? ' selected' : '') + '>Paar 2</option>'
@@ -488,16 +514,24 @@ function trenniKeha(n, ryhmId, moodas) {
               ? '<button class="kinnitatud-silt" title="Vajuta, et kinnitus maha võtta" onclick="kinnita(' + k.id + ',false,' + ryhmId + ')">✓ Kinnitatud</button>'
               : '<button class="kinnita-nupp" onclick="kinnita(' + k.id + ',true,' + ryhmId + ')">Kinnita</button>') + '</span>'
           + '<span class="tasu' + (tasuArvel ? '' : ' pole') + '" title="' + (tasuArvel ? 'Trennitasu on arvel' : 'Kinnitamata — tasu pole arvel') + '">' + (tasuArvel ? fmtEur(k.summa != null ? k.summa : hind) : '—') + '</span>'
-          + '<span class="x"><button class="nupp kustuta" title="Eemalda trennilt" onclick="eemaldaKoht(' + k.id + ',' + ryhmId + ')">✕</button></span>'
+          + '<span class="x"><button class="nupp kustuta" title="' + (k.pysi && !moodas ? 'Ei saa tulla / eemalda' : 'Eemalda trennilt') + '" onclick="eemaldaKoht(' + k.id + ',' + ryhmId + ',' + (k.pysi && !moodas ? 'true' : 'false') + ')">✕</button></span>'
           + '</div>';
       }).join('') + '</div>';
   } else {
     html += '<div class="vihje" style="padding:6px 2px">Keegi pole veel registreerunud.</div>';
   }
 
+  // Püsimängijad, kes ei saa tulla -> siia on vaja asendajat
+  s.eiTule.forEach(function(k) {
+    html += '<div class="ei-tule"><span>🚫 <b>' + esc(k.nimi) + '</b> ei saa tulla' + (s.paaris < 4 ? ' — vali all asendaja' : '') + '</span>'
+      + '<button class="nupp hall pisike" onclick="tulebSiiski(' + n.id + ',' + k.liige_id + ',' + ryhmId + ')">Tuleb siiski</button></div>';
+  });
+
   // Lisa mängija
   var registreeritud = s.kohad.map(function(k) { return k.liige_id; });
-  var vabad = ((andmed && andmed.liikmed) || []).filter(function(l) { return registreeritud.indexOf(l.id) === -1; });
+  var grupis = ((andmed && andmed.liikmed) || []).map(function(l) { return l.worker_id; });
+  var teised = koikTootajad.filter(function(t) { return t.lubatud && grupis.indexOf(t.id) === -1; });
+  var vabad = ((andmed && andmed.liikmed) || []).filter(function(l) { return registreeritud.indexOf(l.id) === -1 && !s.eiTule.some(function(k) { return k.liige_id === l.id; }); });
   var p1 = s.kohad.filter(function(k) { return k.paar === 1; }).length, p2 = s.kohad.filter(function(k) { return k.paar === 2; }).length;
   var vaikePaar = p1 < 2 ? '1' : (p2 < 2 ? '2' : '');
   // Külalised (ilma kontota), kes pole veel sellel trennil kirjas
@@ -506,6 +540,7 @@ function trenniKeha(n, ryhmId, moodas) {
   html += '<div class="lisa-rida">'
     + '<select id="lisa-liige-' + n.id + '" onchange="lisaValikMuutus(' + n.id + ')"><option value="">+ Lisa mängija…</option>'
     + (vabad.length ? '<optgroup label="Grupi liikmed">' + vabad.map(function(l) { return '<option value="l:' + l.id + '">' + esc(l.nimi) + '</option>'; }).join('') + '</optgroup>' : '')
+    + (teised.length ? '<optgroup label="Teised padelimängijad (lisatakse ka gruppi)">' + teised.map(function(t) { return '<option value="w:' + t.id + '">' + esc(t.nimi) + '</option>'; }).join('') + '</optgroup>' : '')
     + '<optgroup label="Külalised (ilma kontota)">'
     +   vabadKylalised.map(function(k) { return '<option value="k:' + k.id + '">' + esc(k.nimi) + '</option>'; }).join('')
     +   '<option value="uus">＋ Uus külaline (kirjuta nimi)…</option>'
@@ -526,8 +561,8 @@ function trenniKeha(n, ryhmId, moodas) {
 
 function tulemuseVorm(n, ryhmId) {
   var s = trenniStaatus(n);
-  var p1 = s.kohad.filter(function(k) { return k.paar === 1; }).map(function(k) { return esc(eesnimi(k.nimi)); }).join(' & ') || '—';
-  var p2 = s.kohad.filter(function(k) { return k.paar === 2; }).map(function(k) { return esc(eesnimi(k.nimi)); }).join(' & ') || '—';
+  var p1 = s.kohad.filter(function(k) { return k.paar === 1; }).map(function(k) { return esc(lyhinimi(k, s.kohad)); }).join(' & ') || '—';
+  var p2 = s.kohad.filter(function(k) { return k.paar === 2; }).map(function(k) { return esc(lyhinimi(k, s.kohad)); }).join(' & ') || '—';
   var setid = (n.setid && n.setid.length) ? n.setid : [{ paar1_geimid: '', paar2_geimid: '' }];
   return '<div class="tulemus">'
     + '<div style="font-size:12px;font-weight:700;color:var(--tekst2);margin-bottom:8px">Tulemus' + (s.tulemus ? ' ✓' : '') + '</div>'
@@ -695,14 +730,24 @@ async function lisaMangija(nadalId, ryhmId) {
     }
     r = await api('/api/padel/admin/nadalad/' + nadalId + '/lisa-kylaline', { method: 'POST', body: JSON.stringify(keha) });
   } else {
-    r = await api('/api/padel/admin/nadalad/' + nadalId + '/lisa', { method: 'POST', body: JSON.stringify({ liige_id: parseInt(valik.slice(2), 10), paar: paar }) });
+    var lk = { paar: paar };
+    lk[valik.indexOf('w:') === 0 ? 'worker_id' : 'liige_id'] = parseInt(valik.slice(2), 10);
+    r = await api('/api/padel/admin/nadalad/' + nadalId + '/lisa', { method: 'POST', body: JSON.stringify(lk) });
   }
   if (!r.ok) return naitaTeade('trenn-teade-' + nadalId, r.veateade || 'Lisamine ebaõnnestus', false);
   await laadiKylalised();
+  if (valik.indexOf('w:') === 0) await laadiKoikTrennid(); else await laadiGrupp(ryhmId);
+  laadiMaksed();
+}
+async function tulebSiiski(nadalId, liigeId, ryhmId) {
+  var kohad = trenniStaatus(leiaNadal(nadalId, ryhmId)).kohad;
+  var paaris = function(p) { return kohad.filter(function(k) { return k.paar === p; }).length; };
+  var r = await api('/api/padel/admin/nadalad/' + nadalId + '/lisa', { method: 'POST', body: JSON.stringify({ liige_id: liigeId, paar: paaris(1) < 2 ? 1 : (paaris(2) < 2 ? 2 : null) }) });
+  if (!r.ok) return naitaTeade('trenn-teade-' + nadalId, r.veateade || 'Ei õnnestunud', false);
   await laadiGrupp(ryhmId); laadiMaksed();
 }
-async function eemaldaKoht(kohaId, ryhmId) {
-  if (!await kysi('Eemaldada see mängija trennilt? Trenni tasu talle siis arvele ei lähe.')) return;
+async function eemaldaKoht(kohaId, ryhmId, pysi) {
+  if (!await kysi(pysi ? 'Märkida, et püsimängija ei saa sellele trennile tulla? Koht jääb asendajale vabaks ja tasu talle ei lähe.' : 'Eemaldada see mängija trennilt? Trenni tasu talle siis arvele ei lähe.')) return;
   await api('/api/padel/kohad/' + kohaId, { method: 'DELETE' });
   await laadiGrupp(ryhmId); laadiMaksed(); laadiKylalised();
 }
@@ -714,7 +759,7 @@ async function kustutaTrenn(nadalId, ryhmId) {
 }
 async function salvestaTulemus(nadalId, ryhmId) {
   var n = leiaNadal(nadalId, ryhmId);
-  var kohad = n.kohad || [];
+  var kohad = trenniStaatus(n).kohad;
   var p1 = kohad.filter(function(k) { return k.paar === 1; }).length, p2 = kohad.filter(function(k) { return k.paar === 2; }).length;
   if (p1 !== 2 || p2 !== 2) return naitaTeade('tul-teade-' + nadalId, 'Pane enne mõlemasse paari 2 mängijat', false);
   var setid = [], viga = false;
@@ -925,12 +970,19 @@ function renderGrupid() {
       +   '<span class="vihje">' + g.liikmed.length + ' liiget</span>'
       + '</div>'
       + '<div>' + (g.liikmed.length ? g.liikmed.map(function(l) {
-          return '<span class="liige-tag">' + esc(l.nimi) + '<button onclick="eemaldaLiige(' + l.id + ')" title="Eemalda grupist">✕</button></span>';
+          return '<span class="liige-tag">' + esc(l.nimi) + '<select title="Püsikoht" style="padding:2px 4px;font-size:11px' + (l.pysi_paar ? ';color:var(--roheline)' : '') + '" onchange="muudaPysi(' + l.id + ',this.value,' + g.id + ')">'
+            + [['', '— vajadusel'], ['1', '📌 Püsi · Paar 1'], ['2', '📌 Püsi · Paar 2']].map(function(v) { return '<option value="' + v[0] + '"' + (String(l.pysi_paar || '') === v[0] ? ' selected' : '') + '>' + v[1] + '</option>'; }).join('')
+            + '</select><button onclick="eemaldaLiige(' + l.id + ')" title="Eemalda grupist">✕</button></span>';
         }).join('') : '<div class="vihje" style="margin-bottom:8px">Liikmeid pole.</div>') + '</div>'
+      + '<div class="vihje" style="margin-bottom:8px">📌 Püsimängija pannakse igale tulevasele trennile ise kirja — sina ainult kinnitad. Kes ei saa tulla, selle asemele vali trennil asendaja.</div>'
+      + '<div id="pysi-teade-' + g.id + '" class="teade"></div>'
       + '<div class="rida-flex" style="margin-bottom:6px">'
       +   '<select id="lisa-sel-' + g.id + '" style="flex:1;min-width:150px"><option value="">+ Lisa liige…</option>' + valikud + '</select>'
       +   '<button class="nupp hall pisike" onclick="lisaLiige(' + g.id + ')">Lisa</button>'
       + '</div>'
+      + '<div class="vali-rida"><span>Nädalapäev</span><div class="rida-flex"><select onchange="muudaPaeva(' + g.id + ',this.value)">'
+      +   ['— määramata'].concat(PAEVA_NIMED.slice(1)).map(function(p, i) { return '<option value="' + (i || '') + '"' + ((g.nadalapaev || 0) === i ? ' selected' : '') + '>' + p + '</option>'; }).join('')
+      + '</select></div></div>'
       + '<div class="vali-rida"><span>Hind / trenn</span><div class="rida-flex">'
       +   '<input type="number" step="0.01" id="hind-' + g.id + '" value="' + (parseFloat(g.hind) || 0).toFixed(2) + '" style="width:100px"><span class="vihje">€</span>'
       +   '<button class="nupp hall pisike" onclick="salvestaHind(' + g.id + ')">Salvesta</button><span id="hind-teade-' + g.id + '" class="teade" style="margin:0"></span></div></div>'
@@ -1015,9 +1067,38 @@ async function lisaLiige(ryhmId) {
   if (!r.ok) return teata(r.veateade || 'Viga');
   await laadiKoikTrennid(); laadiMaksed();
 }
+async function muudaPysi(liigeId, v, ryhmId) {
+  var r = await api('/api/padel/admin/liikmed/' + liigeId + '/pysi', { method: 'PUT', body: JSON.stringify({ paar: v ? parseInt(v, 10) : null }) });
+  await laadiKoikTrennid();
+  naitaTeade('pysi-teade-' + ryhmId, r.ok ? '✓ Salvestatud — rakendus ' + r.trenne + ' tulevasele trennile' : (r.veateade || 'Viga'), r.ok);
+}
+async function muudaPaeva(ryhmId, v) {
+  var r = await api('/api/padel/admin/ryhmad/' + ryhmId + '/nadalapaev', { method: 'PUT', body: JSON.stringify({ nadalapaev: v }) });
+  if (!r.ok) return teata(r.veateade || 'Viga');
+  await laadiKoikTrennid();
+}
+// Hoiatus: trennid, mille kuupäev ei lange grupi nädalapäevale (nt esmaspäeva grupi trenn kolmapäeval)
+function renderValePaev(tana) {
+  document.getElementById('valePaev').innerHTML = ryhmad.map(function(g) {
+    var valed = ((grupiAndmed[g.id] || {}).nadalad || []).filter(function(n) { return n.vale_paev && kpVoti(n.kuupaev) >= tana; });
+    if (!valed.length) return '';
+    return '<div class="hoiatus"><span>⚠ <b>' + esc(g.nimi) + '</b>: ' + valed.length + ' tulevast trenni on valel nädalapäeval (' + valed.slice().reverse().slice(0, 6).map(function(n) { return fmtKp(n.kuupaev).slice(0, 5); }).join(', ') + (valed.length > 6 ? '…' : '') + ').</span>'
+      + '<button class="nupp pisike" onclick="kustutaValePaev(' + g.id + ')">Kustuta tühjad</button></div>';
+  }).join('');
+}
+async function kustutaValePaev(ryhmId) {
+  if (!await kysi('Kustutada grupi "' + grupiNimi(ryhmId) + '" kõik valel nädalapäeval olevad TÜHJAD trennid (ka möödunud)?\n\nTrennid, kus on mängijaid, tulemus või uksekood, jäävad alles.')) return;
+  var r = await api('/api/padel/admin/ryhmad/' + ryhmId + '/vale-paev', { method: 'DELETE' });
+  await laadiKoikTrennid();
+  teata(r.ok ? '✓ Kustutati ' + r.kustutati + ' tühja trenni.' : (r.veateade || 'Viga'));
+}
 async function eemaldaLiige(liigeId) {
   if (!await kysi('Eemaldada see liige grupist?')) return;
-  await api('/api/padel/admin/liikmed/' + liigeId, { method: 'DELETE' });
+  var r = await api('/api/padel/admin/liikmed/' + liigeId, { method: 'DELETE' });
+  if (r.vajab_kinnitust) {
+    if (!await kysi('TÄHELEPANU: tal on selles grupis ' + r.trenne + ' kinnitatud trenni. Eemaldamine kustutab need jäädavalt — ka võla, edetabeli ja statistika.\n\nKas kustutada siiski?')) return;
+    await api('/api/padel/admin/liikmed/' + liigeId + '?jah=1', { method: 'DELETE' });
+  }
   await laadiKoikTrennid(); laadiMaksed();
 }
 async function salvestaHind(ryhmId) {
@@ -1038,6 +1119,10 @@ async function genereeriNadalad(ryhmId) {
   var arv = document.getElementById('gen-arv-' + ryhmId).value;
   if (!kp) return naitaTeade('gen-teade-' + ryhmId, 'Vali esimese trenni kuupäev', false);
   var r = await api('/api/padel/admin/ryhmad/' + ryhmId + '/genereeri-nadalad', { method: 'POST', body: JSON.stringify({ algus: kp, arv: arv }) });
+  if (r.vale_paev) {
+    if (!await kysi(r.veateade + '.\n\nKas luua trennid ikkagi sellele päevale?')) return;
+    r = await api('/api/padel/admin/ryhmad/' + ryhmId + '/genereeri-nadalad', { method: 'POST', body: JSON.stringify({ algus: kp, arv: arv, luba_muu_paev: true }) });
+  }
   if (!r.ok) return naitaTeade('gen-teade-' + ryhmId, r.veateade || 'Viga', false);
   var uusi = r.tulemused.filter(function(t) { return t.uus; }).length;
   await laadiGrupp(ryhmId);

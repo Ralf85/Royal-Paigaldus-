@@ -822,6 +822,19 @@ async function initDB() {
     await client.query(`ALTER TABLE padel_liikmed ADD COLUMN IF NOT EXISTS kylaline_id INTEGER REFERENCES padel_kylalised(id) ON DELETE CASCADE;`);
     await client.query(`CREATE UNIQUE INDEX IF NOT EXISTS padel_liikmed_ryhm_kylaline_uniq ON padel_liikmed (ryhm_id, kylaline_id) WHERE kylaline_id IS NOT NULL;`);
     await client.query(`ALTER TABLE padel_maksed ADD COLUMN IF NOT EXISTS kylaline_id INTEGER REFERENCES padel_kylalised(id) ON DELETE CASCADE;`);
+    // Püsimängijad + nädalapäev (dets 2026): grupil on kindel nädalapäev (1=E ... 7=P) ja liikmel võib
+    // olla püsikoht (pysi_paar 1/2) — ta pannakse igale selle grupi tulevasele trennile automaatselt kirja.
+    // padel_kohad.vaikimisi = koht tekkis püsikoosseisust (mitte käsitsi lisamisest).
+    await client.query(`ALTER TABLE padel_ryhmad ADD COLUMN IF NOT EXISTS nadalapaev INTEGER CHECK (nadalapaev BETWEEN 1 AND 7);`);
+    await client.query(`ALTER TABLE padel_liikmed ADD COLUMN IF NOT EXISTS pysi_paar INTEGER CHECK (pysi_paar IN (1,2));`);
+    await client.query(`ALTER TABLE padel_kohad ADD COLUMN IF NOT EXISTS vaikimisi BOOLEAN NOT NULL DEFAULT false;`);
+    await client.query(`
+      UPDATE padel_ryhmad SET nadalapaev = CASE
+        WHEN nimi ILIKE '%esmasp%' THEN 1 WHEN nimi ILIKE '%teisip%' THEN 2 WHEN nimi ILIKE '%kolmap%' THEN 3
+        WHEN nimi ILIKE '%neljap%' THEN 4 WHEN nimi ILIKE '%reede%' THEN 5 WHEN nimi ILIKE '%laup%' THEN 6
+        WHEN nimi ILIKE '%pühap%' THEN 7 END
+      WHERE nadalapaev IS NULL;
+    `);
     await client.query(`ALTER TABLE arved ADD COLUMN IF NOT EXISTS kreedit_algne_arve_id INTEGER REFERENCES arved(id) ON DELETE SET NULL;`);
     await client.query(`ALTER TABLE objektid ADD COLUMN IF NOT EXISTS pood_number VARCHAR(20);`);
 
