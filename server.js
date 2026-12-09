@@ -155,6 +155,17 @@ app.use('/api/kaubik', require('./routes/kaubik'));
 app.use('/api/pank', require('./routes/pank'));
 // Arvelduse ülevaade: kliendile (Lidl) arvele minevad ümardatud tunnid/km päeva ja poe kaupa, vt routes/arveldus.js
 app.use('/api/arveldus', require('./routes/arveldus'));
+// REISIKULUD — Ralfi perereisi kulud ja asukohad. Reisija avab lingiga /reis/<salajane võti> (ilma PIN-ita),
+// haldus adminile /reis-admin. Oma tabelid (reis_*), ei puuduta Arveid ega firma kulusid. Vt routes/reis.js.
+const reis = require('./routes/reis');
+app.use('/api/reis', reis);
+app.get('/reis-admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'reis-admin.html')));
+app.get('/reis', (req, res) => res.redirect('/reis-admin'));
+app.get('/reis/:voti/manifest.json', reis.manifest);
+app.get('/reis/:voti', (req, res) => {
+  res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache');
+  res.sendFile(path.join(__dirname, 'public', 'reis.html'));
+});
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/tootaja', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tootaja.html')));
 app.get('/admin-login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-login.html')));
@@ -222,6 +233,8 @@ initDB().then(async () => {
   require('./routes/padel').rakendaKoikPysimangijad();
   // Tööpäeviti 17:30 teavitus Lidli ja Cramo töötajatele: "PANE TÄNASED TUNNID KIRJA" (vt meeldetuletused.js)
   require('./meeldetuletused').kaivita();
+  // Reisi õhtune meeldetuletus kell 21 reisija kohaliku aja järgi (vt routes/reis.js)
+  reis.kaivita();
   // Kui porti ei saa avada, pole mõtet "poolikult" tööle jääda — väljume, Railway käivitab uuesti.
   server.on('error', (err) => {
     console.error('❌ Serveri käivitamine ebaõnnestus:', err.message);

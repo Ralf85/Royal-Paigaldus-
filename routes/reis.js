@@ -1,0 +1,519 @@
+// routes/reis.js — REISIKULUD: Ralfi perereisi kulude ja asukohtade päevik.
+//
+//  * EI OLE seotud Royal Paigalduse raamatupidamisega — oma tabelid (reis_*), midagi ei lähe Arvetesse.
+//  * Õigused:
+//      - reisija (Ralf, Liis) = salajane võti lingis /reis/<võti> (päis x-reis-voti). PIN-i pole.
+//        Võti avab AINULT selle reisi; mitte midagi muud rakenduses.
+//      - admin = req.session.isAdmin: reisid, reisijad ja lingid lehel /reis-admin.
+//  * Telefon töötab ka võrguta: iga kirje saab telefonis kordumatu koodi (kid). Kui sama kirje jõuab
+//    siia kaks korda (halb ühendus), salvestatakse see ikkagi üks kord.
+//  * Kustutamine on "pehme" (kustutatud=true) — kogemata kustutatu saab andmebaasist taastada.
+const express = require('express');
+const router = express.Router();
+const crypto = require('crypto');
+const { pool } = require('../db');
+const cloudinary = require('cloudinary').v2;
+const multer = require('multer');
+const webpush = require('web-push');
+const { aiFailid, loeDokument, arv, puhasKuupaev } = require('../ailugeja');
+
+const KATEGOORIAD = {
+  sook: 'Söök väljas', pood: 'Toidupood', transport: 'Transport', majutus: 'Majutus',
+  elamused: 'Elamused', ostud: 'Ostud', lennud: 'Lennud', muu: 'Muu'
+};
+const AI_PIIR_PAEVAS = 100;       // tšekke ühe reisi kohta 24 h jooksul (kaitse, kui link lekib)
+const MEELDETULETUS_KELL = 21;    // õhtune teade, reisija enda kohaliku aja järgi
+const KURSI_URL = process.env.KURSI_URL || 'https://open.er-api.com/v6/latest/EUR';
+const KOHANIME_URL = process.env.KOHANIME_URL || 'https://nominatim.openstreetmap.org/reverse';
+// Varukursid (09.12.2026), kui kursiteenus ei vasta. 1 EUR = x.
+const VARUKURSID = { EUR: 1, THB: 36.76, MYR: 4.5 };
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith('image/') || file.mimetype === 'application/pdf') cb(null, true);
+    else cb(new Error('Ainult pildid või PDF!'));
+  }
+});
+function getCloudinary() {
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET
+  });
+  return cloudinary;
+}
+// PDF läheb 'raw' tüübina, sest muidu avaneb Cloudinary PDF tühja lehena (sama mis routes/arved.js).
+function laePilv(fail) {
+  const pdf = fail.mimetype === 'application/pdf';
+  const opts = pdf
+    ? { folder: 'royal-paigaldus/reis', resource_type: 'raw', public_id: crypto.randomBytes(10).toString('hex') + '.pdf' }
+    : { folder: 'royal-paigaldus/reis', resource_type: 'image', quality: 'auto' };
+  return new Promise((resolve, reject) => {
+    const s = getCloudinary().uploader.upload_stream(opts, (err, r) => err ? reject(err) : resolve(r));
+    s.end(fail.buffer);
+  });
+}
+
+// ── TABELID ───────────────────────────────────────────────────────────────
+async function looTabelid() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS reis_reisid (
+      id SERIAL PRIMARY KEY,
+      nimi VARCHAR(100) NOT NULL,
+      algus DATE NOT NULL,
+      lopp DATE NOT NULL,
+      valuutad VARCHAR(60) NOT NULL DEFAULT 'EUR',
+      loodud TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS reis_inimesed (
+      id SERIAL PRIMARY KEY,
+      reis_id INTEGER NOT NULL REFERENCES reis_reisid(id) ON DELETE CASCADE,
+      nimi VARCHAR(60) NOT NULL,
+      voti VARCHAR(64) NOT NULL UNIQUE,
+      aktiivne BOOLEAN NOT NULL DEFAULT true,
+      ajavoond VARCHAR(60) NOT NULL DEFAULT 'Europe/Tallinn',
+      push JSONB,
+      viimane_teade DATE,
+      viimati TIMESTAMPTZ,
+      loodud TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS reis_kulud (
+      id SERIAL PRIMARY KEY,
+      kid VARCHAR(40) NOT NULL UNIQUE,
+      reis_id INTEGER NOT NULL REFERENCES reis_reisid(id) ON DELETE CASCADE,
+      inimene_id INTEGER NOT NULL REFERENCES reis_inimesed(id) ON DELETE CASCADE,
+      kuupaev DATE NOT NULL,
+      aeg TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      summa NUMERIC(14,2) NOT NULL,
+      valuuta VARCHAR(3) NOT NULL DEFAULT 'EUR',
+      summa_eur NUMERIC(12,2) NOT NULL,
+      eur_kasitsi BOOLEAN NOT NULL DEFAULT false,
+      kategooria VARCHAR(20) NOT NULL DEFAULT 'muu',
+      kirjeldus VARCHAR(300) NOT NULL DEFAULT '',
+      ettemaks BOOLEAN NOT NULL DEFAULT false,
+      lat DOUBLE PRECISION, lng DOUBLE PRECISION, koht VARCHAR(200) NOT NULL DEFAULT '',
+      foto_url TEXT, foto_public_id TEXT,
+      kustutatud BOOLEAN NOT NULL DEFAULT false,
+      loodud TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS reis_kulud_reis_idx ON reis_kulud(reis_id);
+    CREATE TABLE IF NOT EXISTS reis_kohad (
+      id SERIAL PRIMARY KEY,
+      kid VARCHAR(40) NOT NULL UNIQUE,
+      reis_id INTEGER NOT NULL REFERENCES reis_reisid(id) ON DELETE CASCADE,
+      inimene_id INTEGER NOT NULL REFERENCES reis_inimesed(id) ON DELETE CASCADE,
+      kuupaev DATE NOT NULL,
+      aeg TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      lat DOUBLE PRECISION NOT NULL, lng DOUBLE PRECISION NOT NULL,
+      koht VARCHAR(200) NOT NULL DEFAULT '',
+      kommentaar VARCHAR(500) NOT NULL DEFAULT '',
+      foto_url TEXT, foto_public_id TEXT,
+      kustutatud BOOLEAN NOT NULL DEFAULT false,
+      loodud TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS reis_kohad_reis_idx ON reis_kohad(reis_id);
+    CREATE TABLE IF NOT EXISTS reis_kursid (kuupaev DATE PRIMARY KEY, kursid JSONB NOT NULL);
+    CREATE TABLE IF NOT EXISTS reis_ai_logi (id SERIAL PRIMARY KEY, reis_id INTEGER NOT NULL, aeg TIMESTAMPTZ DEFAULT NOW());
+  `);
+  // Esimene reis kohe valmis (ainult siis, kui ühtegi reisi veel pole).
+  const n = await pool.query('SELECT COUNT(*)::int AS n FROM reis_reisid');
+  if (!n.rows[0].n) {
+    const r = await pool.query(`INSERT INTO reis_reisid (nimi, algus, lopp, valuutad)
+      VALUES ('Tai ja Malaisia', '2027-01-17', '2027-02-18', 'THB,MYR,EUR') RETURNING id`);
+    for (const nimi of ['Ralf', 'Liis']) await lisaInimene(r.rows[0].id, nimi);
+  }
+}
+const uusVoti = () => crypto.randomBytes(16).toString('hex');
+async function lisaInimene(reisId, nimi) {
+  await pool.query('INSERT INTO reis_inimesed (reis_id, nimi, voti) VALUES ($1,$2,$3)', [reisId, nimi, uusVoti()]);
+}
+let valmisLubadus = null;
+function valmis() {
+  if (!valmisLubadus) valmisLubadus = looTabelid().catch(e => { valmisLubadus = null; throw e; });
+  return valmisLubadus;
+}
+router.use((req, res, next) => { valmis().then(() => next(), next); });
+
+// ── ABID ──────────────────────────────────────────────────────────────────
+const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const tekst = (s, n) => String(s == null ? '' : s).replace(/</g, '‹').replace(/>/g, '›').trim().slice(0, n);
+const onKid = s => /^[a-z0-9-]{8,40}$/i.test(String(s || ''));
+const onVoti = s => /^[a-f0-9]{32}$/.test(String(s || ''));
+const jah = v => v === true || v === 'true' || v === '1';
+function koord(lat, lng) {
+  if (lat == null || lng == null || lat === '' || lng === '') return null;
+  const a = Number(lat), b = Number(lng);
+  return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180 ? { lat: a, lng: b } : null;
+}
+function ajaks(s) { const d = new Date(s); return s && !isNaN(d) ? d : new Date(); }
+function onAjavoond(tz) { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return !!tz && tz.length <= 60; } catch (e) { return false; } }
+// Reisija kohalik kuupäev ja tund
+function kohalik(tz) {
+  const o = {};
+  new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date()).forEach(x => { o[x.type] = x.value; });
+  return { kuupaev: `${o.year}-${o.month}-${o.day}`, tund: parseInt(o.hour, 10) };
+}
+
+// ── VALUUTAKURSID (1 EUR = x). Iga päeva kursid jäävad andmebaasi alles. ───
+let kursiKatse = 0;
+async function uuendaKursid() {
+  const olemas = await pool.query('SELECT 1 FROM reis_kursid WHERE kuupaev = CURRENT_DATE');
+  if (olemas.rows.length || Date.now() - kursiKatse < 10 * 60 * 1000) return;
+  kursiKatse = Date.now();
+  try {
+    const r = await fetch(KURSI_URL, { signal: AbortSignal.timeout(5000) });
+    const d = await r.json();
+    if (!r.ok || !d.rates || !(d.rates.THB > 0)) throw new Error('vigane vastus');
+    await pool.query('INSERT INTO reis_kursid (kuupaev, kursid) VALUES (CURRENT_DATE, $1) ON CONFLICT DO NOTHING', [JSON.stringify(d.rates)]);
+  } catch (e) { console.error('Reis: kursse ei saanud uuendada:', e.message); }
+}
+// Kursid antud kuupäeval: lähim varasem, selle puudumisel esimene hilisem, muidu varukursid.
+async function kursid(kuupaev) {
+  await uuendaKursid();
+  const r = await pool.query(`SELECT kursid FROM reis_kursid
+    ORDER BY (kuupaev > $1::date), ABS(kuupaev - $1::date) LIMIT 1`, [kuupaev]);
+  return r.rows[0] ? Object.assign({}, r.rows[0].kursid, { EUR: 1 }) : VARUKURSID;
+}
+
+// ── KOHANIMI koordinaatide järgi (OpenStreetMap). Taustal — kirje salvestamine ei oota selle järel. ──
+async function kohanimi(lat, lng) {
+  try {
+    const u = `${KOHANIME_URL}?format=jsonv2&zoom=16&accept-language=en&lat=${lat.toFixed(4)}&lon=${lng.toFixed(4)}`;
+    const r = await fetch(u, { headers: { 'User-Agent': 'RoyalReis/1.0 (info@royalco.ee)' }, signal: AbortSignal.timeout(6000) });
+    const a = (await r.json()).address || {};
+    const lahem = a.beach || a.tourism || a.neighbourhood || a.suburb || a.quarter || a.village || a.hamlet;
+    const linn = a.city || a.town || a.municipality || a.county || a.state;
+    return tekst([lahem, linn].filter((x, i, m) => x && m.indexOf(x) === i).join(', '), 200);
+  } catch (e) { return ''; }
+}
+let kohaJarjekord = Promise.resolve(); // teenus lubab 1 päringu sekundis
+function taidaKoht(tabel, id, lat, lng) {
+  kohaJarjekord = kohaJarjekord.then(async () => {
+    const nimi = await kohanimi(lat, lng);
+    if (nimi) await pool.query(`UPDATE ${tabel} SET koht=$1 WHERE id=$2 AND koht=''`, [nimi, id]);
+    await new Promise(r => setTimeout(r, 1100));
+  }).catch(e => console.error('Reis: kohanimi:', e.message));
+}
+
+// ══ ADMIN ═════════════════════════════════════════════════════════════════
+function noudaAdmin(req, res, next) {
+  if (!req.session || !req.session.isAdmin) return res.status(401).json({ ok: false, veateade: 'Admin õigused puuduvad' });
+  next();
+}
+function reisiVorm(b) {
+  const nimi = tekst(b.nimi, 100), algus = puhasKuupaev(b.algus), lopp = puhasKuupaev(b.lopp);
+  const valuutad = [...new Set(String(b.valuutad || '').toUpperCase().split(/[^A-Z]+/).filter(v => v.length === 3))].slice(0, 8);
+  if (!valuutad.includes('EUR')) valuutad.push('EUR');
+  if (!nimi || !algus || !lopp || lopp < algus) return null;
+  return [nimi, algus, lopp, valuutad.join(',')];
+}
+const VORMI_VIGA = { ok: false, veateade: 'Kontrolli nime ja kuupäevi (lõpp ei saa olla enne algust).' };
+
+router.get('/admin/reisid', noudaAdmin, async (req, res) => {
+  const r = await pool.query(`SELECT r.id, r.nimi, to_char(r.algus,'YYYY-MM-DD') AS algus, to_char(r.lopp,'YYYY-MM-DD') AS lopp, r.valuutad,
+      (SELECT COALESCE(SUM(summa_eur),0)::float FROM reis_kulud k WHERE k.reis_id=r.id AND NOT kustutatud) AS kokku,
+      (SELECT COUNT(*)::int FROM reis_kulud k WHERE k.reis_id=r.id AND NOT kustutatud) AS kulusid
+    FROM reis_reisid r ORDER BY r.algus DESC`);
+  const i = await pool.query(`SELECT id, reis_id, nimi, voti, aktiivne, viimati, push IS NOT NULL AS teavitused FROM reis_inimesed ORDER BY id`);
+  res.json({ ok: true, reisid: r.rows.map(x => ({ ...x, inimesed: i.rows.filter(y => y.reis_id === x.id) })) });
+});
+router.post('/admin/reisid', noudaAdmin, async (req, res) => {
+  const v = reisiVorm(req.body);
+  if (!v) return res.status(400).json(VORMI_VIGA);
+  const nimed = String(req.body.inimesed || '').split(',').map(s => tekst(s, 60)).filter(Boolean).slice(0, 10);
+  if (!nimed.length) return res.status(400).json({ ok: false, veateade: 'Lisa vähemalt üks reisija nimi.' });
+  const r = await pool.query('INSERT INTO reis_reisid (nimi, algus, lopp, valuutad) VALUES ($1,$2,$3,$4) RETURNING id', v);
+  for (const n of nimed) await lisaInimene(r.rows[0].id, n);
+  res.json({ ok: true });
+});
+router.put('/admin/reisid/:id(\\d+)', noudaAdmin, async (req, res) => {
+  const v = reisiVorm(req.body);
+  if (!v) return res.status(400).json(VORMI_VIGA);
+  await pool.query('UPDATE reis_reisid SET nimi=$1, algus=$2, lopp=$3, valuutad=$4 WHERE id=$5', [...v, req.params.id]);
+  res.json({ ok: true });
+});
+router.post('/admin/reisid/:id(\\d+)/inimesed', noudaAdmin, async (req, res) => {
+  const nimi = tekst(req.body.nimi, 60);
+  if (!nimi) return res.status(400).json({ ok: false, veateade: 'Nimi puudub' });
+  await lisaInimene(req.params.id, nimi);
+  res.json({ ok: true });
+});
+// Uus link: vana lakkab kohe töötamast (nt telefon kadus). Teavituste tellimus kustub samuti.
+router.post('/admin/inimesed/:id(\\d+)/uus-link', noudaAdmin, async (req, res) => {
+  await pool.query('UPDATE reis_inimesed SET voti=$1, push=NULL, aktiivne=true WHERE id=$2', [uusVoti(), req.params.id]);
+  res.json({ ok: true });
+});
+router.post('/admin/inimesed/:id(\\d+)/aktiivne', noudaAdmin, async (req, res) => {
+  await pool.query('UPDATE reis_inimesed SET aktiivne=$1 WHERE id=$2', [jah(req.body.aktiivne), req.params.id]);
+  res.json({ ok: true });
+});
+
+// ══ REISIJA ═══════════════════════════════════════════════════════════════
+router.use(async (req, res, next) => {
+  const voti = req.headers['x-reis-voti'];
+  const keeld = () => res.status(403).json({ ok: false, lukus: true, veateade: 'See link ei kehti enam. Küsi Ralfilt uus link.' });
+  if (!onVoti(voti)) return keeld();
+  try {
+    const r = await pool.query(`SELECT i.id, i.nimi, i.ajavoond, i.push IS NOT NULL AS teavitused, r.id AS reis_id, r.nimi AS reis_nimi,
+        to_char(r.algus,'YYYY-MM-DD') AS algus, to_char(r.lopp,'YYYY-MM-DD') AS lopp, r.valuutad
+      FROM reis_inimesed i JOIN reis_reisid r ON r.id=i.reis_id WHERE i.voti=$1 AND i.aktiivne`, [voti]);
+    if (!r.rows.length) return keeld();
+    req.mina = r.rows[0];
+    next();
+  } catch (e) { next(e); }
+});
+
+const KULU_VALJAD = `k.kid, to_char(k.kuupaev,'YYYY-MM-DD') AS kuupaev, k.aeg, k.summa::float AS summa, k.valuuta, k.summa_eur::float AS summa_eur,
+  k.eur_kasitsi, k.kategooria, k.kirjeldus, k.ettemaks, k.lat, k.lng, k.koht, k.foto_url, i.nimi AS kes`;
+const KOHA_VALJAD = `k.kid, to_char(k.kuupaev,'YYYY-MM-DD') AS kuupaev, k.aeg, k.lat, k.lng, k.koht, k.kommentaar, k.foto_url, i.nimi AS kes`;
+async function laeAndmed(reisId) {
+  const [kulud, kohad] = await Promise.all([
+    pool.query(`SELECT ${KULU_VALJAD} FROM reis_kulud k JOIN reis_inimesed i ON i.id=k.inimene_id
+      WHERE k.reis_id=$1 AND NOT k.kustutatud ORDER BY k.kuupaev, k.aeg`, [reisId]),
+    pool.query(`SELECT ${KOHA_VALJAD} FROM reis_kohad k JOIN reis_inimesed i ON i.id=k.inimene_id
+      WHERE k.reis_id=$1 AND NOT k.kustutatud ORDER BY k.kuupaev, k.aeg`, [reisId])
+  ]);
+  return { kulud: kulud.rows, kohad: kohad.rows };
+}
+
+router.get('/andmed', async (req, res) => {
+  const m = req.mina, tz = String(req.query.tz || '');
+  pool.query('UPDATE reis_inimesed SET viimati=NOW(), ajavoond=$1 WHERE id=$2', [onAjavoond(tz) ? tz : m.ajavoond, m.id]).catch(() => {});
+  const a = await laeAndmed(m.reis_id);
+  const tana = kohalik(onAjavoond(tz) ? tz : m.ajavoond).kuupaev;
+  res.set('Cache-Control', 'no-store').json({
+    ok: true, mina: m.nimi, teavitused: m.teavitused,
+    reis: { nimi: m.reis_nimi, algus: m.algus, lopp: m.lopp, valuutad: m.valuutad.split(',') },
+    kursid: await kursid(tana), ...a
+  });
+});
+
+// Kontrollib kulu välju. Tagastab { viga } või väljad.
+async function kuluVorm(b, m) {
+  const summa = r2(arv(b.summa));
+  if (!(summa > 0) || summa > 1e9) return { viga: 'Summa peab olema suurem kui 0.' };
+  const kuupaev = puhasKuupaev(b.kuupaev);
+  if (!kuupaev) return { viga: 'Kuupäev puudub.' };
+  const valuuta = String(b.valuuta || 'EUR').toUpperCase().slice(0, 3);
+  const k = await kursid(kuupaev);
+  let eur = r2(arv(b.summa_eur));
+  const kasitsi = valuuta !== 'EUR' && eur > 0;
+  if (!kasitsi) {
+    if (!(k[valuuta] > 0)) return { viga: `Valuuta ${valuuta} kurssi ei leitud — kirjuta eurosumma käsitsi.` };
+    eur = r2(summa / k[valuuta]);
+  }
+  return {
+    summa, kuupaev, valuuta, eur, kasitsi,
+    kategooria: KATEGOORIAD[b.kategooria] ? b.kategooria : 'muu',
+    kirjeldus: tekst(b.kirjeldus, 300), ettemaks: jah(b.ettemaks)
+  };
+}
+
+async function juba(tabel, kid, reisId) {
+  const r = await pool.query(`SELECT reis_id FROM ${tabel} WHERE kid=$1`, [kid]);
+  if (!r.rows.length) return null;
+  return r.rows[0].reis_id === reisId ? 'olemas' : 'voora';
+}
+
+router.post('/kulud', upload.single('foto'), async (req, res) => {
+  const b = req.body, m = req.mina;
+  if (!onKid(b.kid)) return res.status(400).json({ ok: false, veateade: 'Vigane kirje' });
+  const on = await juba('reis_kulud', b.kid, m.reis_id);
+  if (on === 'olemas') return res.json({ ok: true, juba: true });
+  if (on) return res.status(400).json({ ok: false, veateade: 'Vigane kirje' });
+  const v = await kuluVorm(b, m);
+  if (v.viga) return res.status(400).json({ ok: false, veateade: v.viga });
+  // Pilt ei tohi kulu salvestamist nurjata: kui pilditeenus ei vasta, jääb kulu ikka alles.
+  let pilt = null, piltViga = false;
+  if (req.file) { try { pilt = await laePilv(req.file); } catch (e) { piltViga = true; console.error('Reis: pilt:', (e && e.message) || e); } }
+  const g = koord(b.lat, b.lng);
+  const r = await pool.query(`INSERT INTO reis_kulud
+      (kid, reis_id, inimene_id, kuupaev, aeg, summa, valuuta, summa_eur, eur_kasitsi, kategooria, kirjeldus, ettemaks, lat, lng, foto_url, foto_public_id)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) ON CONFLICT (kid) DO NOTHING RETURNING id`,
+    [b.kid, m.reis_id, m.id, v.kuupaev, ajaks(b.aeg), v.summa, v.valuuta, v.eur, v.kasitsi, v.kategooria, v.kirjeldus, v.ettemaks,
+      g && g.lat, g && g.lng, pilt && pilt.secure_url, pilt && pilt.public_id]);
+  if (r.rows[0] && g) taidaKoht('reis_kulud', r.rows[0].id, g.lat, g.lng);
+  res.json({ ok: true, piltViga });
+});
+router.put('/kulud/:kid', async (req, res) => {
+  const v = await kuluVorm(req.body, req.mina);
+  if (v.viga) return res.status(400).json({ ok: false, veateade: v.viga });
+  const r = await pool.query(`UPDATE reis_kulud SET summa=$1, valuuta=$2, summa_eur=$3, eur_kasitsi=$4, kategooria=$5, kirjeldus=$6, ettemaks=$7, kuupaev=$8, koht=$9
+    WHERE kid=$10 AND reis_id=$11 AND NOT kustutatud`,
+    [v.summa, v.valuuta, v.eur, v.kasitsi, v.kategooria, v.kirjeldus, v.ettemaks, v.kuupaev, tekst(req.body.koht, 200), req.params.kid, req.mina.reis_id]);
+  if (!r.rowCount) return res.status(404).json({ ok: false, veateade: 'Kulu ei leitud' });
+  res.json({ ok: true });
+});
+router.delete('/kulud/:kid', async (req, res) => {
+  await pool.query('UPDATE reis_kulud SET kustutatud=true WHERE kid=$1 AND reis_id=$2', [req.params.kid, req.mina.reis_id]);
+  res.json({ ok: true });
+});
+
+router.post('/kohad', upload.single('foto'), async (req, res) => {
+  const b = req.body, m = req.mina, g = koord(b.lat, b.lng), kuupaev = puhasKuupaev(b.kuupaev);
+  if (!onKid(b.kid) || !g || !kuupaev) return res.status(400).json({ ok: false, veateade: 'Asukoht puudub' });
+  const on = await juba('reis_kohad', b.kid, m.reis_id);
+  if (on === 'olemas') return res.json({ ok: true, juba: true });
+  if (on) return res.status(400).json({ ok: false, veateade: 'Vigane kirje' });
+  let pilt = null, piltViga = false;
+  if (req.file) { try { pilt = await laePilv(req.file); } catch (e) { piltViga = true; console.error('Reis: pilt:', (e && e.message) || e); } }
+  const r = await pool.query(`INSERT INTO reis_kohad (kid, reis_id, inimene_id, kuupaev, aeg, lat, lng, kommentaar, foto_url, foto_public_id)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (kid) DO NOTHING RETURNING id`,
+    [b.kid, m.reis_id, m.id, kuupaev, ajaks(b.aeg), g.lat, g.lng, tekst(b.kommentaar, 500), pilt && pilt.secure_url, pilt && pilt.public_id]);
+  if (r.rows[0]) taidaKoht('reis_kohad', r.rows[0].id, g.lat, g.lng);
+  res.json({ ok: true, piltViga });
+});
+router.delete('/kohad/:kid', async (req, res) => {
+  await pool.query('UPDATE reis_kohad SET kustutatud=true WHERE kid=$1 AND reis_id=$2', [req.params.kid, req.mina.reis_id]);
+  res.json({ ok: true });
+});
+
+// ── AI loeb tšeki või pileti ──
+const JUHIS = (m) => `Sa vaatad reisil tehtud kulu tõendit: poe- või restoranitšekk, arve, hotelli broneering või lennupilet. See võib olla tai, malai, inglise või muus keeles. Reis: ${m.reis_nimi}, ${m.algus} kuni ${m.lopp}.
+Vasta AINULT JSON-objektiga, ilma muu tekstita:
+{"summa": <tegelikult makstud LÕPPSUMMA, number>, "valuuta": "<3-täheline kood, nt THB, MYR, EUR>", "kuupaev": "YYYY-MM-DD", "kirjeldus": "<lühike eesti keeles: mis ja kus, kuni 60 märki, nt 'Lõuna, Kata Seafood'>", "kategooria": "<üks: sook, pood, transport, majutus, elamused, ostud, lennud, muu>"}
+Reeglid:
+- summa on see, mis päriselt maksti (koos maksude ja teenustasuga). Antud sularaha ja tagasiraha EI OLE summa.
+- Loe numbrid märk-märgilt. Ära arvuta ümber teise valuutasse.
+- Tai numbrid ๐๑๒๓๔๕๖๗๘๙ kirjuta tavaliste numbritena.
+- Tai tšekil on aasta sageli budistlik (nt 2570 või 70). Lahuta sellest 543, nii et 2570 = 2027.
+- sook = restoran, kohvik, tänavatoit; pood = supermarket, 7-Eleven; transport = takso, Grab, buss, praam, rendiauto, kütus; elamused = piletid, ekskursioonid, massaaž; lennud = lennupiletid.
+- lennupileti või broneeringu puhul on kuupaev MAKSMISE päev, kui see on kirjas, muidu tühi.
+- Kui midagi ei leia: tekst tühjaks, summa 0.`;
+
+router.post('/loe', aiFailid(upload), async (req, res) => {
+  const m = req.mina;
+  const n = await pool.query(`SELECT COUNT(*)::int AS n FROM reis_ai_logi WHERE reis_id=$1 AND aeg > NOW() - INTERVAL '24 hours'`, [m.reis_id]);
+  if (n.rows[0].n >= AI_PIIR_PAEVAS) return res.json({ ok: false, veateade: 'Tänane tšekkide lugemise piir on täis — sisesta summa käsitsi.' });
+  await pool.query('INSERT INTO reis_ai_logi (reis_id) VALUES ($1)', [m.reis_id]);
+  const v = await loeDokument(req, JUHIS(m), { maxTokens: 500 });
+  if (!v.ok) return res.json(v);
+  const x = v.valjad;
+  let kp = String(x.kuupaev || '');
+  const aasta = parseInt(kp.slice(0, 4), 10);
+  if (aasta > 2400) kp = (aasta - 543) + kp.slice(4);
+  kp = puhasKuupaev(kp);
+  // Valesti loetud kuupäev (üle 2 aasta vana või tulevikus) jäetakse tühjaks — siis jääb vormi tänane päev.
+  if (kp && Math.abs(new Date(kp) - Date.now()) > 730 * 864e5) kp = '';
+  if (kp && new Date(kp) - Date.now() > 2 * 864e5) kp = '';
+  const summa = r2(arv(x.summa));
+  if (!(summa > 0)) return res.json({ ok: false, veateade: 'Summat ei õnnestunud lugeda — sisesta käsitsi.' });
+  const val = String(x.valuuta || '').toUpperCase();
+  res.json({
+    ok: true, summa, valuuta: /^[A-Z]{3}$/.test(val) ? val : '', kuupaev: kp,
+    kirjeldus: tekst(x.kirjeldus, 100), kategooria: KATEGOORIAD[x.kategooria] ? x.kategooria : ''
+  });
+});
+
+// ── Excel ──
+router.get('/excel', async (req, res) => {
+  const ExcelJS = require('exceljs');
+  const m = req.mina, a = await laeAndmed(m.reis_id);
+  const kp = s => new Date(s + 'T00:00:00Z');
+  const t = s => s || '';
+  const wb = new ExcelJS.Workbook();
+  const pais = (ws) => {
+    const r = ws.getRow(1);
+    r.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    r.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B4F55' } };
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+  };
+  const k = wb.addWorksheet('Kulud');
+  k.columns = [
+    { header: 'Kuupäev', key: 'kuupaev', width: 12, style: { numFmt: 'dd.mm.yyyy' } }, { header: 'Kategooria', key: 'kat', width: 16 },
+    { header: 'Kirjeldus', key: 'kirj', width: 34 }, { header: 'Koht', key: 'koht', width: 28 }, { header: 'Kes', key: 'kes', width: 10 },
+    { header: 'Summa', key: 'summa', width: 12, style: { numFmt: '#,##0.00' } }, { header: 'Valuuta', key: 'val', width: 9 },
+    { header: 'EUR', key: 'eur', width: 12, style: { numFmt: '#,##0.00 "€"' } }, { header: 'Ettemaks', key: 'ette', width: 10 }, { header: 'Tšekk', key: 'foto', width: 12 }
+  ];
+  a.kulud.forEach(x => k.addRow({
+    kuupaev: kp(x.kuupaev), kat: KATEGOORIAD[x.kategooria] || x.kategooria, kirj: t(x.kirjeldus), koht: t(x.koht), kes: x.kes, summa: x.summa, val: x.valuuta,
+    eur: x.summa_eur, ette: x.ettemaks ? 'jah' : '', foto: x.foto_url ? { text: 'Ava', hyperlink: x.foto_url } : ''
+  }));
+  pais(k);
+  const viim = a.kulud.length + 1;
+  k.autoFilter = { from: 'A1', to: { row: viim, column: 10 } };
+  const kokkuEur = r2(a.kulud.reduce((s, x) => s + x.summa_eur, 0));
+  const rk = k.addRow({ kat: 'KOKKU', eur: a.kulud.length ? { formula: `SUBTOTAL(9,H2:H${viim})`, result: kokkuEur } : 0 });
+  rk.font = { bold: true };
+
+  const s = wb.addWorksheet('Kokkuvõte');
+  s.columns = [{ header: m.reis_nimi, key: 'n', width: 28 }, { header: 'EUR', key: 'e', width: 14, style: { numFmt: '#,##0.00 "€"' } }];
+  const grupp = f => { const o = {}; a.kulud.forEach(x => { const v = f(x); o[v] = r2((o[v] || 0) + x.summa_eur); }); return o; };
+  const plokk = (nimi, o) => { s.addRow({}); s.addRow({ n: nimi }).font = { bold: true }; Object.entries(o).forEach(([n, e]) => s.addRow({ n, e })); };
+  s.addRow({ n: 'KOKKU', e: kokkuEur }).font = { bold: true };
+  plokk('Kategooriad', Object.fromEntries(Object.entries(grupp(x => KATEGOORIAD[x.kategooria] || x.kategooria)).sort((x, y) => y[1] - x[1])));
+  plokk('Ettemaksud ja kohapeal', grupp(x => x.ettemaks ? 'Ettemaksud' : 'Kohapeal'));
+  plokk('Päevad (ilma ettemaksudeta)', (() => { const o = {}; a.kulud.filter(x => !x.ettemaks).forEach(x => { const d = x.kuupaev.split('-').reverse().join('.'); o[d] = r2((o[d] || 0) + x.summa_eur); }); return o; })());
+  plokk('Kes sisestas', grupp(x => x.kes));
+  pais(s);
+
+  const h = wb.addWorksheet('Kohad');
+  h.columns = [
+    { header: 'Kuupäev', key: 'kuupaev', width: 12, style: { numFmt: 'dd.mm.yyyy' } }, { header: 'Koht', key: 'koht', width: 34 }, { header: 'Kommentaar', key: 'kom', width: 40 },
+    { header: 'Kes', key: 'kes', width: 10 }, { header: 'Kaart', key: 'kaart', width: 10 }, { header: 'Pilt', key: 'foto', width: 10 }
+  ];
+  a.kohad.forEach(x => h.addRow({
+    kuupaev: kp(x.kuupaev), koht: t(x.koht), kom: t(x.kommentaar), kes: x.kes,
+    kaart: { text: 'Ava', hyperlink: `https://www.google.com/maps?q=${x.lat},${x.lng}` }, foto: x.foto_url ? { text: 'Ava', hyperlink: x.foto_url } : ''
+  }));
+  pais(h);
+  res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.set('Content-Disposition', 'attachment; filename="reis.xlsx"');
+  await wb.xlsx.write(res);
+  res.end();
+});
+
+// ── Õhtune meeldetuletus ──
+router.post('/push', async (req, res) => {
+  const s = req.body.subscription;
+  if (!s || !/^https:\/\//.test(s.endpoint || '')) return res.status(400).json({ ok: false, veateade: 'Teavitusi ei saanud lubada' });
+  await pool.query('UPDATE reis_inimesed SET push=$1 WHERE id=$2', [JSON.stringify(s), req.mina.id]);
+  res.json({ ok: true });
+});
+const puhas = v => (v || '').trim().replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function saadaPush(inimene, title, body) {
+  try {
+    webpush.setVapidDetails('mailto:info@royalco.ee', puhas(process.env.VAPID_PUBLIC_KEY), puhas(process.env.VAPID_PRIVATE_KEY));
+    await webpush.sendNotification(inimene.push, JSON.stringify({ title, body, url: '/reis/' + inimene.voti }));
+  } catch (e) {
+    console.error('Reis: teavitus:', e.message);
+    if (e.statusCode === 410 || e.statusCode === 404) await pool.query('UPDATE reis_inimesed SET push=NULL WHERE id=$1', [inimene.id]);
+  }
+}
+// Kord minutis: kellel on kohalik kell 21 ja reis käib, saab teate (üks kord päevas).
+async function kontrolli(saada) {
+  try {
+    await valmis();
+    const r = await pool.query(`SELECT i.*, to_char(r.algus,'YYYY-MM-DD') AS algus, to_char(r.lopp,'YYYY-MM-DD') AS lopp
+      FROM reis_inimesed i JOIN reis_reisid r ON r.id=i.reis_id WHERE i.aktiivne AND i.push IS NOT NULL
+        AND CURRENT_DATE BETWEEN r.algus - 1 AND r.lopp + 1`);
+    for (const i of r.rows) {
+      const k = kohalik(i.ajavoond);
+      if (k.tund !== MEELDETULETUS_KELL || k.kuupaev < i.algus || k.kuupaev > i.lopp) continue;
+      const b = await pool.query(`UPDATE reis_inimesed SET viimane_teade=$1 WHERE id=$2 AND (viimane_teade IS NULL OR viimane_teade < $1) RETURNING id`, [k.kuupaev, i.id]);
+      if (!b.rowCount) continue;
+      const s = (await pool.query(`SELECT COUNT(*)::int AS n, COALESCE(SUM(summa_eur),0)::float AS eur FROM reis_kulud
+        WHERE reis_id=$1 AND kuupaev=$2 AND NOT kustutatud AND NOT ettemaks`, [i.reis_id, k.kuupaev])).rows[0];
+      const eur = s.eur.toFixed(2).replace('.', ',');
+      await (saada || saadaPush)(i, '🌴 Kas tänased kulud on kirjas?',
+        s.n ? `Täna kirjas ${s.n} kulu, kokku ${eur} €. Kas midagi jäi puudu?` : 'Täna pole veel ühtegi kulu kirjas.');
+    }
+  } catch (e) { console.error('Reis: meeldetuletus:', e.message); }
+}
+function kaivita() { setInterval(() => kontrolli(), 60 * 1000); }
+
+// Avakuva ikooni kirjeldus — start_url sisaldab võtit, et ikoon avaks kohe õige inimese vaate.
+function manifest(req, res) {
+  if (!onVoti(req.params.voti)) return res.status(404).end();
+  res.type('application/manifest+json').json({
+    id: '/reis/', name: 'Reis', short_name: 'Reis', start_url: '/reis/' + req.params.voti, scope: '/reis/', display: 'standalone',
+    background_color: '#0B4F55', theme_color: '#0B4F55', orientation: 'portrait',
+    icons: [{ src: '/icons/reis-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icons/reis-512.png', sizes: '512x512', type: 'image/png' }]
+  });
+}
+
+module.exports = router;
+Object.assign(module.exports, { kaivita, kontrolli, manifest, valmis, onVoti });
