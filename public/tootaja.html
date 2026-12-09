@@ -511,6 +511,7 @@
   </div>
 
   <div class="leht">
+    <div id="kuupilt"></div>
     <div class="kuu-filter" id="kuuFilter"></div>
     <div class="sekts-pealkiri" id="kuuPealkiri">Juuni tööd</div>
     <div class="employer-grid" id="ettevotteKaardid"><div style="color:var(--text3);font-size:13px;padding:20px">Laadimine...</div></div>
@@ -565,6 +566,7 @@
   </div>
 
   <script src="/aipilt.js"></script>
+  <script src="/kuupilt.js"></script>
   <script>
     var KUUD = ['Jaanuar','Veebruar','Märts','Aprill','Mai','Juuni','Juuli','August','September','Oktoober','November','Detsember'];
     var KUUD_EN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -654,6 +656,9 @@
         LV = onLatvia && Array.isArray(ev0) && ev0.length === 0;
       } catch(e) { LV = false; }
       if (LV) seaInglisekeelneVaade();
+
+      // Kuu pilt lehe ülaosas (vt kuupilt.js) — kui see mingil põhjusel ebaõnnestub, töötab leht edasi
+      try { kuupilt({ nimi: s.nimi, en: LV }); } catch(e) {}
 
       ehitaKuuFilter(t);
 

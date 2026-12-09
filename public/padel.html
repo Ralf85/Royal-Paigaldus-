@@ -125,6 +125,7 @@
   @media (max-width: 420px) { .st-ruudud { grid-template-columns: repeat(2, 1fr); } .st-kaardid { grid-template-columns: 1fr; } }
 </style>
   <script src="/dialoog.js"></script>
+  <script src="/kuupilt.js"></script>
 </head>
 <body>
   <div class="topbar">
@@ -137,6 +138,7 @@
   <div id="lubamatuTeade" style="display:none" class="tyhi">Sul pole Padel mooduli ligipääsu. Palun küsi adminilt.</div>
 
   <div id="sisu" style="display:none">
+    <div id="kuupilt"></div>
     <div class="kaart ava-kaart" id="saldoKaart">
       <div class="ava-pais" onclick="lylitaKaart('saldoKaart')">
         <span class="pealkiri">💰 MINU SALDO</span>
@@ -236,6 +238,8 @@ async function init() {
   praeguneTootajaId = kontroll.worker_id;
   praeguneTootajaNimi = kontroll.worker_nimi || '';
   document.getElementById('sisu').style.display = 'block';
+  // Kuu pilt lehe ülaosas (vt kuupilt.js)
+  try { kuupilt({ nimi: praeguneTootajaNimi, padel: true }); } catch (e) {}
   await Promise.all([laadiSaldo(), laadiRyhmad()]);
 }
 
