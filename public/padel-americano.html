@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Royal Paigaldus — Padel Americano</title>
+<title>Royal Paigaldus — Padeli turniirid</title>
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">
@@ -112,6 +112,9 @@
   .valik { display: inline-flex; background: var(--bg3); border-radius: 8px; padding: 2px; gap: 2px; }
   .valik button { background: none; border: none; color: var(--text2); font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-family: inherit; }
   .valik button.on { background: var(--groen); color: #06240f; }
+  .valik.suur { display: flex; max-width: 360px; }
+  .valik.suur button { flex: 1; font-size: 14px; padding: 10px; }
+  .voor-chip.tulekul { opacity: .4; cursor: default; border-style: dashed; }
   .kell-nupud { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .play { background: var(--groen); color: #06240f; border: none; border-radius: 12px; padding: 14px 26px; font-size: 17px; font-weight: 900; letter-spacing: .5px; cursor: pointer; font-family: inherit; box-shadow: 0 0 0 4px rgba(74,222,128,.15); }
   .play:active { transform: scale(.97); }
@@ -195,7 +198,7 @@
 <body>
   <div class="topbar">
     <div>
-      <h1>🏆 <span>Padel</span> Americano <span class="admin-silt" id="adminSilt" style="display:none">ADMIN</span></h1>
+      <h1>🏆 <span>Padeli</span> turniirid <span class="admin-silt" id="adminSilt" style="display:none">ADMIN</span></h1>
       <a class="tagasi" id="tagasiLink" href="/padel">← Tagasi Padeli lehele</a>
     </div>
   </div>
@@ -204,7 +207,7 @@
 
   <!-- TURNIIRIDE NIMEKIRI -->
   <div id="vaadeNimekiri" style="display:none">
-    <button class="nupp lai" id="uusNupp" onclick="avaUus()" style="margin-bottom:16px;display:none">+ Valmista ette uus Americano</button>
+    <button class="nupp lai" id="uusNupp" onclick="avaUus()" style="margin-bottom:16px;display:none">+ Valmista ette uus turniir</button>
     <div class="kaart">
       <div class="kaart-hdr">Turniirid</div>
       <div id="turniiriLoend"><div class="laadimine">Laadimine...</div></div>
@@ -215,9 +218,20 @@
   <div id="vaadeUus" style="display:none">
     <button class="tagasi" onclick="avaNimekiri()" style="margin-bottom:12px">← Turniiride nimekiri</button>
     <div class="kaart">
-      <div class="kaart-hdr">Uus Americano turniir</div>
+      <div class="kaart-hdr">Uus turniir</div>
       <div class="samm">
         <div class="samm-nr">1</div>
+        <div class="samm-sisu">
+          <div class="samm-pealkiri">Formaat</div>
+          <div class="valik suur" id="uusFormaat">
+            <button type="button" class="on" onclick="valiFormaat('americano')">Americano</button>
+            <button type="button" onclick="valiFormaat('mexicano')">Mexicano</button>
+          </div>
+          <div class="vihje" id="formaadiVihje"></div>
+        </div>
+      </div>
+      <div class="samm">
+        <div class="samm-nr">2</div>
         <div class="samm-sisu">
           <div class="samm-pealkiri">Väljakute arv</div>
           <div class="stepper">
@@ -228,10 +242,27 @@
         </div>
       </div>
       <div class="samm">
-        <div class="samm-nr">2</div>
+        <div class="samm-nr">3</div>
         <div class="samm-sisu">
-          <div class="samm-pealkiri">Mänguaeg</div>
-          <div class="ajad">
+          <div class="samm-pealkiri">Üks mäng kestab</div>
+          <div class="valik suur" id="uusTyyp" style="margin-bottom:12px">
+            <button type="button" class="on" onclick="valiTyyp('aeg')">⏱ Aja peale</button>
+            <button type="button" onclick="valiTyyp('punktid')">🎯 Punktideni</button>
+          </div>
+          <div class="ajad" id="punktiBlokk" style="display:none">
+            <div>
+              <label>Punkte mängus</label>
+              <input type="number" id="punkte" inputmode="numeric" min="4" max="200" value="24" oninput="uuendaKokkuvotet()">
+              <div class="kiir"><button type="button" onclick="pane('punkte',16)">16</button><button type="button" onclick="pane('punkte',20)">20</button><button type="button" onclick="pane('punkte',24)">24</button><button type="button" onclick="pane('punkte',28)">28</button><button type="button" onclick="pane('punkte',32)">32</button></div>
+              <div class="vihje">Kahe paari punktid kokku, nt 24 → 14:10. Teise paari skoor täitub ise.</div>
+            </div>
+            <div>
+              <label>Voore</label>
+              <input type="number" id="vooreArv" inputmode="numeric" min="1" max="40" value="6" oninput="uuendaKokkuvotet()">
+              <div class="kiir"><button type="button" onclick="pane('vooreArv',5)">5</button><button type="button" onclick="pane('vooreArv',6)">6</button><button type="button" onclick="pane('vooreArv',7)">7</button><button type="button" onclick="pane('vooreArv',8)">8</button></div>
+            </div>
+          </div>
+          <div class="ajad" id="ajaBlokk">
             <div>
               <label>Kokku (min)</label>
               <input type="number" id="koguAeg" inputmode="numeric" min="5" value="90" oninput="uuendaKokkuvotet()">
@@ -246,7 +277,7 @@
         </div>
       </div>
       <div class="samm">
-        <div class="samm-nr">3</div>
+        <div class="samm-nr">4</div>
         <div class="samm-sisu">
           <div class="samm-pealkiri">Osalejad <span id="osalejaArv" style="color:var(--groen)"></span></div>
           <div class="chipid" id="kandidaadid"><div class="laadimine">Laadimine...</div></div>
@@ -257,8 +288,8 @@
           <div class="valitud-loend chipid" id="vabadNimed"></div>
         </div>
       </div>
-      <div class="samm">
-        <div class="samm-nr">4</div>
+      <div class="samm" id="autoSamm">
+        <div class="samm-nr">5</div>
         <div class="samm-sisu">
           <div class="samm-pealkiri">Järgmine voor algab</div>
           <div class="valik" id="uusAuto">
@@ -381,7 +412,7 @@ async function init() {
     var tl = document.getElementById('tagasiLink');
     tl.href = '/padel-admin'; tl.textContent = '← Tagasi Padeli administ';
     document.getElementById('uusNupp').style.display = '';
-    document.title = 'Royal Paigaldus — Americano haldus';
+    document.title = 'Royal Paigaldus — Padeli turniiride haldus';
   } else {
     var kontroll = await api('/api/padel/kontroll');
     if (!kontroll.lubatud) { naitaLubamatu('Sul pole Padel mooduli ligipääsu. Palun küsi adminilt.'); return; }
@@ -411,10 +442,10 @@ async function avaNimekiri(urlilt) {
     div.innerHTML = '<div class="tyhi">' + escH(r.veateade || 'Viga') + '</div>'; return;
   }
   if (ADMIN && !r.admin) { window.location.replace('/admin-login'); return; }
-  if (!r.turniirid.length) { div.innerHTML = '<div class="tyhi">' + (ADMIN ? 'Veel pole ühtegi turniiri. Alusta ülevalt nupust.' : 'Praegu pole ühtegi Americano turniiri.') + '</div>'; return; }
+  if (!r.turniirid.length) { div.innerHTML = '<div class="tyhi">' + (ADMIN ? 'Veel pole ühtegi turniiri. Alusta ülevalt nupust.' : 'Praegu pole ühtegi turniiri.') + '</div>'; return; }
   div.innerHTML = r.turniirid.map(function(t) {
     return '<div class="t-rida" onclick="avaTurniir(' + t.id + ')">'
-      + '<div class="nimi">' + escH(t.nimi) + '<small>' + fmtKpS(t.kuupaev) + ' · ' + t.mangijaid + ' mängijat · ' + t.valjakud + ' väljak' + (t.valjakud > 1 ? 'ut' : '') + ' · ' + t.voore + ' vooru · ' + t.mangitud + '/' + t.mangu_kokku + ' mängitud</small></div>'
+      + '<div class="nimi">' + escH(t.nimi) + '<small>' + fmtKpS(t.kuupaev) + ' · ' + t.mangijaid + ' mängijat · ' + t.valjakud + ' väljak' + (t.valjakud > 1 ? 'ut' : '') + ' · ' + (t.formaat === 'mexicano' ? 'Mexicano · ' + t.plaanitud_voore : t.voore) + ' vooru' + (t.mangu_tyyp === 'punktid' ? ' × ' + t.punkte + ' p' : '') + ' · ' + t.mangitud + (t.formaat === 'mexicano' ? ' mängu' : '/' + t.mangu_kokku) + ' mängitud</small></div>'
       + staatusSilt(t.staatus) + '</div>';
   }).join('');
 }
@@ -437,7 +468,7 @@ async function avaUus() {
   document.getElementById('tKuupaev').value = tanaVoti();
   document.getElementById('tNimi').value = '';
   teade('uusTeade', '');
-  uuendaKokkuvotet();
+  valiFormaat(uusFormaat);
   if (!await laadiKandidaadid()) { document.getElementById('kandidaadid').innerHTML = '<div class="tyhi">Mängijate laadimine ebaõnnestus</div>'; return; }
   renderKandidaadid();
 }
@@ -492,17 +523,40 @@ function valiUusPaus(s) {
   var v = [0, 30, 60, 120];
   document.querySelectorAll('#uusPaus button').forEach(function(b, i) { b.classList.toggle('on', v[i] === s); });
 }
+var uusFormaat = 'americano', uusTyyp = 'aeg';
+var FORMAADI_VIHJED = {
+  americano: 'Igas mängus uus paariline. Kogu ajakava on kohe ette teada.',
+  mexicano: 'Iga voor pannakse kokku pingerea järgi: kohad 1–4 väljakule 1, 5–8 väljakule 2 jne, väljakul 1.+4. vs 2.+3. Järgmine voor tekib, kui kõik skoorid on sees. Puhkaja saab vooru keskmised punktid.'
+};
+function valiFormaat(v) {
+  uusFormaat = v;
+  var n = document.querySelectorAll('#uusFormaat button');
+  n[0].classList.toggle('on', v === 'americano'); n[1].classList.toggle('on', v === 'mexicano');
+  document.getElementById('formaadiVihje').textContent = FORMAADI_VIHJED[v];
+  document.getElementById('tNimi').placeholder = v === 'mexicano' ? 'Mexicano' : 'Americano';
+  uuendaKokkuvotet();
+}
+function valiTyyp(v) {
+  uusTyyp = v;
+  var n = document.querySelectorAll('#uusTyyp button');
+  n[0].classList.toggle('on', v === 'aeg'); n[1].classList.toggle('on', v === 'punktid');
+  document.getElementById('ajaBlokk').style.display = v === 'aeg' ? '' : 'none';
+  document.getElementById('punktiBlokk').style.display = v === 'punktid' ? '' : 'none';
+  document.getElementById('autoSamm').style.display = v === 'aeg' ? '' : 'none';
+  uuendaKokkuvotet();
+}
 function muudaValjakud(d) { valjakud = Math.max(1, Math.min(10, valjakud + d)); document.getElementById('valjakudArv').textContent = valjakud; uuendaKokkuvotet(); }
 function pane(id, v) { document.getElementById(id).value = v; uuendaKokkuvotet(); }
 function uuendaKokkuvotet() {
   var n = koikOsalejad().length;
   var kogu = parseInt(document.getElementById('koguAeg').value, 10) || 0;
   var mang = parseInt(document.getElementById('manguAeg').value, 10) || 0;
-  var voore = mang > 0 ? Math.floor(kogu / mang) : 0;
+  var punktid = uusTyyp === 'punktid', punkte = parseInt(document.getElementById('punkte').value, 10) || 0;
+  var voore = punktid ? (parseInt(document.getElementById('vooreArv').value, 10) || 0) : (mang > 0 ? Math.floor(kogu / mang) : 0);
   document.getElementById('osalejaArv').textContent = n ? '(' + n + ')' : '';
   var mangib = Math.min(valjakud * 4, Math.floor(n / 4) * 4);
   var puhkab = n - mangib;
-  var tekst = voore + ' vooru × ' + mang + ' min';
+  var tekst = (uusFormaat === 'mexicano' ? 'Mexicano · ' : 'Americano · ') + voore + ' vooru × ' + (punktid ? punkte + ' punkti' : mang + ' min');
   if (n >= 4) {
     tekst += ' · voorus mängib ' + mangib + (puhkab ? ', puhkab ' + puhkab : '');
     if (mangib < valjakud * 4) tekst += ' (kasutusel ' + (mangib / 4) + ' väljak' + (mangib / 4 > 1 ? 'ut' : '') + ')';
@@ -510,7 +564,7 @@ function uuendaKokkuvotet() {
   document.getElementById('kokkuvote').textContent = tekst;
   var hoiatus = '';
   if (n > 0 && n < 4) hoiatus = 'Vaja vähemalt 4 osalejat.';
-  else if (n >= 4) {
+  else if (n >= 4 && uusFormaat === 'americano') {
     var maxV = Math.floor((n - 1) * n / mangib);
     if (voore > maxV) hoiatus = '⚠️ ' + n + ' mängijaga saab ilma paarilist kordamata mängida kuni ' + maxV + ' vooru — üle selle mõni paar kordub.';
   }
@@ -522,9 +576,13 @@ async function looTurniir() {
   var nupp = document.getElementById('looNupp');
   nupp.disabled = true; nupp.textContent = 'Genereerin...';
   var r = await api('/api/padel-americano', { method: 'POST', body: JSON.stringify({
-    nimi: document.getElementById('tNimi').value.trim() || ('Americano ' + fmtKpS(document.getElementById('tKuupaev').value)),
+    nimi: document.getElementById('tNimi').value.trim() || ((uusFormaat === 'mexicano' ? 'Mexicano ' : 'Americano ') + fmtKpS(document.getElementById('tKuupaev').value)),
     kuupaev: document.getElementById('tKuupaev').value,
     valjakud: valjakud,
+    formaat: uusFormaat,
+    mangu_tyyp: uusTyyp,
+    punkte: document.getElementById('punkte').value,
+    voore: document.getElementById('vooreArv').value,
     kogu_aeg: document.getElementById('koguAeg').value,
     auto_voor: uusAuto,
     vahepaus: uusPaus,
@@ -544,6 +602,11 @@ var ajaNihe = 0;         // serveri kell - telefoni kell (ms)
 var uuendusTaimer = null, kellaTaimer = null;
 var kellLopetatudTeavitatud = {};
 var eelmineAktiivne = null;
+var eelmineViimane = null;  // viimane olemasolev voor (Mexicanos tekib neid juurde)
+function onMex() { return T.turniir.formaat === 'mexicano'; }
+function onPunktid() { return T.turniir.mangu_tyyp === 'punktid'; }
+function viimaneVoor() { return T.voorNrid[T.voorNrid.length - 1] || 0; }
+function vooreKokku() { return onMex() ? Math.max(T.turniir.voore || 0, T.voorNrid.length) : T.voorNrid.length; }
 
 function peataUuendus() { ootelLopp = null; clearInterval(uuendusTaimer); clearInterval(kellaTaimer); uuendusTaimer = kellaTaimer = null; }
 
@@ -551,7 +614,7 @@ async function avaTurniir(id, urlilt) {
   peataUuendus();
   if (!urlilt) seaUrl(id);
   naita('vaadeTurniir');
-  T = null; valitudVoor = null; eelmineAktiivne = null;
+  T = null; valitudVoor = null; eelmineAktiivne = null; eelmineViimane = null;
   document.getElementById('pingerida').innerHTML = '<div class="laadimine">Laadimine...</div>';
   ['voorud', 'voorSisu', 'liveRiba', 'tPealkiri', 'tStaatus', 'tAlam'].forEach(function(x) { document.getElementById(x).innerHTML = ''; });
   await laadiTurniir(id);
@@ -576,6 +639,9 @@ async function laadiTurniir(id, vaikne) {
   // Kui kell liikus (nt automaatselt) järgmisele voorule ja vaatasid käimasolevat vooru, liigu kaasa
   if (eelmineAktiivne && T.turniir.aktiivne_voor && T.turniir.aktiivne_voor !== eelmineAktiivne && valitudVoor === eelmineAktiivne) valitudVoor = T.turniir.aktiivne_voor;
   eelmineAktiivne = T.turniir.aktiivne_voor;
+  // Mexicano punktimäng (kella pole): kui tekkis uus voor ja vaatasid senist viimast, liigu kaasa
+  if (onMex() && onPunktid() && eelmineViimane && viimaneVoor() > eelmineViimane && valitudVoor === eelmineViimane) valitudVoor = viimaneVoor();
+  eelmineViimane = viimaneVoor();
   if (!valitudVoor || !T.voorud[valitudVoor]) valitudVoor = vaikimisiVoor();
   renderTurniir();
 }
@@ -592,7 +658,7 @@ function renderTurniir() {
   document.getElementById('tPealkiri').textContent = t.nimi;
   document.getElementById('tStaatus').innerHTML = staatusSilt(t.staatus);
   var aktiivseid = T.mangijad.filter(function(m) { return m.aktiivne; }).length;
-  document.getElementById('tAlam').textContent = fmtKpS(t.kuupaev) + ' · ' + aktiivseid + ' mängijat · ' + t.valjakud + ' väljak' + (t.valjakud > 1 ? 'ut' : '') + ' · ' + t.mangu_aeg + ' min mäng · ' + T.voorNrid.length + ' vooru';
+  document.getElementById('tAlam').textContent = (onMex() ? 'Mexicano' : 'Americano') + ' · ' + fmtKpS(t.kuupaev) + ' · ' + aktiivseid + ' mängijat · ' + t.valjakud + ' väljak' + (t.valjakud > 1 ? 'ut' : '') + ' · ' + (onPunktid() ? t.punkte + ' punkti mäng' : t.mangu_aeg + ' min mäng') + ' · ' + vooreKokku() + ' vooru';
   renderLiveRiba();
   renderPingerida();
   renderVoorud();
@@ -641,6 +707,8 @@ function arvutaPingerida() {
       });
     });
   });
+  // Mexicano: puhkaja saab vooru keskmised punktid (vahet see ei muuda)
+  (T.puhkused || []).forEach(function(x) { var r = tab[x.mangija_id]; if (r && x.punktid != null) { r.p += x.punktid; r.vastu += x.punktid; } });
   // Lahkunud mängija, kes ei jõudnud ühtegi mängu mängida, ei ole pingereas
   return Object.keys(tab).map(function(k) { return tab[k]; }).filter(function(r) { return r.m.aktiivne || r.mange > 0; }).sort(function(a, b) {
     return (b.p - a.p) || ((b.p - b.vastu) - (a.p - a.vastu)) || (b.v - a.v) || a.m.nimi.localeCompare(b.m.nimi, 'et');
@@ -649,7 +717,7 @@ function arvutaPingerida() {
 function renderPingerida() {
   var read = arvutaPingerida();
   var mangitud = T.mangud.filter(function(g) { return g.skoor_a != null && g.skoor_b != null; }).length;
-  document.getElementById('pingeAlam').textContent = mangitud + '/' + T.mangud.length + ' mängu';
+  document.getElementById('pingeAlam').textContent = onMex() ? mangitud + ' mängu' : mangitud + '/' + T.mangud.length + ' mängu';
   var medalid = ['🥇', '🥈', '🥉'];
   var eelmine = null, koht = 0;
   var html = '<table class="pingerida"><thead><tr><th></th><th>Mängija</th><th>M</th><th class="peida">V-V-K</th><th>+/−</th><th>P</th></tr></thead><tbody>';
@@ -679,7 +747,7 @@ function renderVoorud() {
     if (voorValmis(nr)) kl += ' valmis';
     if (t.voor_algus && t.aktiivne_voor === nr) kl += ' kaib';
     return '<span class="' + kl + '" onclick="valiVoor(' + nr + ')">Voor ' + nr + '</span>';
-  }).join('');
+  }).join('') + (onMex() ? Array.from({ length: vooreKokku() - viimaneVoor() }, function(_, i) { return '<span class="voor-chip tulekul">Voor ' + (viimaneVoor() + 1 + i) + '</span>'; }).join('') : '');
   var akt = document.querySelector('.voor-chip.aktiivne');
   if (akt && akt.parentNode) { var p = akt.parentNode; p.scrollLeft = akt.offsetLeft - p.clientWidth / 2 + akt.clientWidth / 2; }
 }
@@ -698,9 +766,9 @@ function renderVoor() {
     var aVoit = g.skoor_a != null && g.skoor_b != null && g.skoor_a > g.skoor_b;
     var bVoit = g.skoor_a != null && g.skoor_b != null && g.skoor_b > g.skoor_a;
     var skoor = muuda
-      ? '<input type="number" inputmode="numeric" min="0" id="sa-' + g.id + '" value="' + (g.skoor_a == null ? '' : g.skoor_a) + '" onchange="salvestaSkoor(' + g.id + ')">'
+      ? '<input type="number" inputmode="numeric" min="0" id="sa-' + g.id + '" value="' + (g.skoor_a == null ? '' : g.skoor_a) + '" onchange="salvestaSkoor(' + g.id + ', \'a\')">'
         + '<span class="kriips">:</span>'
-        + '<input type="number" inputmode="numeric" min="0" id="sb-' + g.id + '" value="' + (g.skoor_b == null ? '' : g.skoor_b) + '" onchange="salvestaSkoor(' + g.id + ')">'
+        + '<input type="number" inputmode="numeric" min="0" id="sb-' + g.id + '" value="' + (g.skoor_b == null ? '' : g.skoor_b) + '" onchange="salvestaSkoor(' + g.id + ', \'b\')">'
       : '<span class="vaade">' + (g.skoor_a == null ? '–' : g.skoor_a) + '</span><span class="kriips">:</span><span class="vaade">' + (g.skoor_b == null ? '–' : g.skoor_b) + '</span>';
     return '<div class="valjak">'
       + '<div class="valjak-nr">Väljak ' + g.valjak + '</div>'
@@ -728,6 +796,13 @@ function renderJargmine() {
   var nr = valitudVoor + 1;
   var mangud = T.voorud[nr];
   var kaart = document.getElementById('jargmineKaart');
+  if (!mangud && onMex() && T.turniir.staatus !== 'lopetatud' && valitudVoor === viimaneVoor() && nr <= vooreKokku()) {
+    var puudu = (T.voorud[valitudVoor] || []).filter(function(g) { return g.skoor_a == null || g.skoor_b == null; }).length;
+    kaart.style.display = '';
+    document.getElementById('jargmineAlam').textContent = 'Voor ' + nr;
+    document.getElementById('jargmineSisu').innerHTML = '<div class="tyhi">⏳ Paarid selguvad pingerea järgi, kui kõik vooru ' + valitudVoor + ' skoorid on sees (puudu ' + puudu + ').</div>';
+    return;
+  }
   if (!mangud) { kaart.style.display = 'none'; return; }
   kaart.style.display = '';
   document.getElementById('jargmineAlam').textContent = 'Voor ' + nr;
@@ -744,7 +819,18 @@ function renderJargmine() {
   document.getElementById('jargmineSisu').innerHTML = html;
 }
 
-async function salvestaSkoor(id) {
+async function salvestaSkoor(id, kumb) {
+  // Punktimäng: teise paari skoor täitub ise (kokku alati T.turniir.punkte)
+  if (onPunktid() && kumb) {
+    var see = document.getElementById('s' + kumb + '-' + id), teine = document.getElementById('s' + (kumb === 'a' ? 'b' : 'a') + '-' + id);
+    var v = parseInt(see.value, 10);
+    if (see.value !== '' && (!(v >= 0) || v > T.turniir.punkte)) {
+      var viga = document.getElementById('ss-' + id);
+      viga.style.color = 'var(--punane)'; viga.textContent = 'Skoor peab olema 0–' + T.turniir.punkte;
+      return;
+    }
+    teine.value = see.value === '' ? '' : T.turniir.punkte - v;
+  }
   var a = document.getElementById('sa-' + id).value;
   var b = document.getElementById('sb-' + id).value;
   var ss = document.getElementById('ss-' + id);
@@ -753,10 +839,13 @@ async function salvestaSkoor(id) {
   ss.style.color = 'var(--text3)'; ss.textContent = 'Salvestan...';
   var r = await api('/api/padel-americano/mangud/' + id, { method: 'PUT', body: JSON.stringify({ skoor_a: a === '' ? null : a, skoor_b: b === '' ? null : b }) });
   if (!r.ok) { ss.style.color = 'var(--punane)'; ss.textContent = r.veateade || 'Viga'; return; }
+  if (r.voorudMuutusid) { if (document.activeElement) document.activeElement.blur(); await laadiTurniir(T.turniir.id, true); return; }
   var g = T.mangud.filter(function(x) { return x.id === id; })[0];
   if (g) { g.skoor_a = a === '' ? null : parseInt(a, 10); g.skoor_b = b === '' ? null : parseInt(b, 10); }
   renderPingerida();
   renderVoorud();
+  renderJargmine();
+  renderTegevused();
   var uus = document.getElementById('ss-' + id);
   if (uus) { uus.style.color = 'var(--groen)'; uus.textContent = '✓ Salvestatud'; }
   var el = document.getElementById('sa-' + id);
@@ -792,6 +881,11 @@ function uuendaKell() {
   var t = T.turniir;
   if (t.staatus === 'lopetatud') { div.style.display = 'none'; return; }
   div.style.display = '';
+  if (onPunktid()) {
+    var ph = '<span style="font-size:15px;font-weight:800;color:var(--groen)">🎯 Mäng käib ' + t.punkte + ' punkti peale kokku</span>';
+    if (div.getAttribute('data-html') !== ph) { div.innerHTML = ph; div.setAttribute('data-html', ph); }
+    return;
+  }
   var juhib = saabKella();
   var kaibSee = t.voor_algus && t.aktiivne_voor === valitudVoor;
   var kaibMuu = t.voor_algus && t.aktiivne_voor !== valitudVoor;
@@ -807,7 +901,7 @@ function uuendaKell() {
       alguseToit(t.id + '-' + valitudVoor + '-' + t.voor_algus, p);
     } else if (jaanud <= 0) {
       var jargmine = T.voorud[valitudVoor + 1] ? valitudVoor + 1 : null;
-      var autoTekst = t.auto_voor && jargmine ? '<span style="font-size:13px;color:var(--text3)">⏭ Voor ' + jargmine + ' algab ise…</span>' : '';
+      var autoTekst = onMex() && !jargmine && valitudVoor < vooreKokku() ? '<span style="font-size:13px;color:var(--kuld)">Sisesta kõik skoorid — siis tekib voor ' + (valitudVoor + 1) + '</span>' : t.auto_voor && jargmine ? '<span style="font-size:13px;color:var(--text3)">⏭ Voor ' + jargmine + ' algab ise…</span>' : '';
       html = '<span class="aeg labi">AEG LÄBI</span>'
         + '<div class="kell-nupud">' + autoTekst + heliNuppHtml() + (juhib && jargmine && !t.auto_voor ? '<button class="play" onclick="kell(' + jargmine + ')">▶ ALUSTA VOORU ' + jargmine + '</button>' : '') + '</div>';
     } else {
@@ -835,7 +929,7 @@ function renderAutoRida() {
   var div = document.getElementById('autoRida');
   if (!div || !T) return;
   var t = T.turniir;
-  if (t.staatus === 'lopetatud') { div.style.display = 'none'; return; }
+  if (t.staatus === 'lopetatud' || onPunktid()) { div.style.display = 'none'; return; }
   div.style.display = '';
   if (!ADMIN) {
     div.innerHTML = t.auto_voor ? '⏭ Järgmine voor algab automaatselt' + (t.vahepaus ? ' (' + pausTekst(t.vahepaus) + ' vahetuspausiga)' : ' kohe pärast pasunat') : '';
@@ -903,8 +997,9 @@ function renderTegevused() {
     html += '<button class="nupp hall pisike" onclick="lisaVoor()">+ Lisa voor</button>';
     var viimane = T.voorNrid[T.voorNrid.length - 1];
     var viimaneTyhi = (T.voorud[viimane] || []).every(function(g) { return g.skoor_a == null && g.skoor_b == null; });
-    if (T.voorNrid.length > 1 && viimaneTyhi) html += '<button class="nupp hall pisike" onclick="eemaldaViimane()">− Eemalda viimane voor</button>';
-    if (!skooreOn) html += '<button class="nupp hall pisike" onclick="segaUuesti()">🔀 Sega uuesti</button>';
+    if (onMex() ? vooreKokku() > viimane || (viimane > 1 && viimaneTyhi) : T.voorNrid.length > 1 && viimaneTyhi) html += '<button class="nupp hall pisike" onclick="eemaldaViimane()">− Eemalda viimane voor</button>';
+    if (onMex() ? viimaneTyhi : !skooreOn) html += '<button class="nupp hall pisike" onclick="segaUuesti()">🔀 ' + (onMex() ? 'Vooru ' + viimane + ' paarid uuesti' : 'Sega uuesti') + '</button>';
+    if (onMex() && !voorValmis(viimane) && !viimaneTyhi) html += '<button class="nupp hall pisike" onclick="jargmineKohe()">⏭ Tee järgmine voor kohe</button>';
     html += '<button class="nupp pisike" onclick="muudaStaatus(\'lopetatud\')">🏁 Lõpeta turniir</button>';
   } else {
     html += '<button class="nupp hall pisike" onclick="muudaStaatus(\'kaimas\')">↩ Ava uuesti (LIVE)</button>';
@@ -916,7 +1011,7 @@ async function lisaVoor() {
   var r = await api('/api/padel-americano/' + T.turniir.id + '/lisa-voor', { method: 'POST' });
   if (!r.ok) { rpTeata(r.veateade || 'Viga'); return; }
   if (r.korduvaidPaarilisi) rpTeata('Uues voorus kordub ' + r.korduvaidPaarilisi + ' paarilist — kõik paarid on juba koos mänginud.');
-  valitudVoor = r.voor;
+  if (r.voor) valitudVoor = r.voor;
   await laadiTurniir(T.turniir.id, true);
 }
 async function eemaldaViimane() {
@@ -927,11 +1022,19 @@ async function eemaldaViimane() {
   await laadiTurniir(T.turniir.id, true);
 }
 async function segaUuesti() {
-  if (!await rpKysi('Genereerida kõik voorud uuesti?')) return;
+  if (!await rpKysi(onMex() ? 'Teha vooru ' + viimaneVoor() + ' paarid uuesti' + (viimaneVoor() > 1 ? ' praeguse pingerea järgi?' : '?') : 'Genereerida kõik voorud uuesti?')) return;
   var r = await api('/api/padel-americano/' + T.turniir.id + '/sega', { method: 'POST' });
   if (!r.ok) { rpTeata(r.veateade || 'Viga'); return; }
   valitudVoor = null;
   await laadiTurniir(T.turniir.id, true);
+}
+async function jargmineKohe() {
+  if (!await rpKysi('Mõni skoor on veel puudu. Teha järgmine voor siiski kohe?\n\nKasuta, kui mäng jäi pooleli (nt vigastus). Puuduvad skoorid pingerida ei mõjuta.')) return;
+  var r = await api('/api/padel-americano/' + T.turniir.id + '/jargmine-voor', { method: 'POST' });
+  if (!r.ok) { rpTeata(r.veateade || 'Viga'); return; }
+  valitudVoor = null;
+  await laadiTurniir(T.turniir.id, true);
+  valiVoor(viimaneVoor());
 }
 async function muudaStaatus(s) {
   if (s === 'lopetatud' && !await rpKysi('Lõpetada turniir? Skoore enam muuta ei saa (saab hiljem uuesti avada).')) return;
@@ -989,6 +1092,7 @@ function renderMangijad() {
 function generTeade(r) {
   var t = '';
   if (r.uuesti) t += 'Voorud ' + r.alates + (r.uuesti > 1 ? '–' + (r.alates + r.uuesti - 1) : '') + ' tehti uuesti.';
+  else if (r.mexicano) t += 'Muudatus kehtib alates järgmisest voorust.';
   else t += 'Alustamata voore polnud — uued mängud tulevad "+ Lisa voor" nupuga.';
   if (r.korduvaidPaarilisi) t += ' NB! ' + r.korduvaidPaarilisi + ' paarilist kordub (kõik paarid on juba koos mänginud).';
   if (r.poolelijaanud) t += ' Pooleli voorus on ta veel ' + r.poolelijaanud + ' mängus kirjas — need jäävad mängimata (või kasuta "Asenda").';

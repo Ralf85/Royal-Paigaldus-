@@ -196,7 +196,7 @@
 <div id="ekraan">
   <div id="pais">
     <div class="logo">🎾</div>
-    <div class="tiitel"><div class="yl">PADEL AMERICANO</div><h1 id="nimi">—</h1></div>
+    <div class="tiitel"><div class="yl" id="formaat">PADEL AMERICANO</div><h1 id="nimi">—</h1></div>
     <div class="pais-info">
       <span class="voor-silt num" id="voorSilt"></span>
       <span class="live" id="liveSilt"><i></i><span>LIVE</span></span>
@@ -271,6 +271,8 @@ function pingerida() {
       [p[0], p[1]].forEach(function(id) { var r = tab[id]; if (!r) return; r.p += p[2]; r.vastu += p[3]; r.mange++; if (p[2] > p[3]) r.v++; });
     });
   });
+  // Mexicano: puhkaja saab vooru keskmised punktid
+  (D.puhkused || []).forEach(function(x) { var r = tab[x.mangija_id]; if (r && x.punktid != null) { r.p += x.punktid; r.vastu += x.punktid; } });
   var read = Object.keys(tab).map(function(k) { return tab[k]; }).filter(function(r) { return r.m.aktiivne || r.mange > 0; });
   read.sort(function(a, b) { return (b.p - a.p) || ((b.p - b.vastu) - (a.p - a.vastu)) || (b.v - a.v) || a.m.nimi.localeCompare(b.m.nimi, 'et'); });
   var eel = null, koht = 0;
@@ -281,18 +283,20 @@ function pingerida() {
 function render() {
   var t = D.turniir;
   document.getElementById('nimi').textContent = t.nimi;
+  var mex = t.formaat === 'mexicano', kokku = mex ? Math.max(t.voore || 0, D.nrid.length) : D.nrid.length;
+  document.getElementById('formaat').textContent = mex ? 'PADEL MEXICANO' : 'PADEL AMERICANO';
   document.title = t.nimi + ' — LIVE';
   var ls = document.getElementById('liveSilt');
   ls.className = 'live' + (t.staatus === 'ootel' ? ' ootel' : t.staatus === 'lopetatud' ? ' lopp' : '');
   ls.querySelector('span').textContent = t.staatus === 'ootel' ? 'ALGAB PEAGI' : t.staatus === 'lopetatud' ? 'LÕPPENUD' : 'LIVE';
 
   var nr = praeguneVoor();
-  document.getElementById('voorSilt').innerHTML = t.staatus === 'lopetatud' ? '' : 'VOOR <b class="num">' + nr + '</b> / ' + D.nrid.length;
+  document.getElementById('voorSilt').innerHTML = t.staatus === 'lopetatud' ? '' : 'VOOR <b class="num">' + nr + '</b> / ' + kokku;
 
   // ── Pingerida
   var read = pingerida();
   var mangitud = D.mangud.filter(function(g) { return g.skoor_a != null && g.skoor_b != null; }).length;
-  document.getElementById('pingeAlam').textContent = mangitud + '/' + D.mangud.length + ' MÄNGU';
+  document.getElementById('pingeAlam').textContent = (mex ? mangitud : mangitud + '/' + D.mangud.length) + ' MÄNGU';
   var fs = Math.max(1.5, Math.min(2.6, 46 / Math.max(read.length, 1)));
   var pl = document.getElementById('pinge-list');
   pl.style.setProperty('--fs', fs + 'vh');
@@ -358,6 +362,13 @@ function renderKava(nr) {
     if (puhkajaid) r += '<div class="puhk' + (p.length ? '' : ' tyhi') + '"><div class="nimed">' + p.map(function(m) { return escH(palju ? lyhike(m.id) : m.nimi); }).join(', ') + '</div></div>';
     return r + '</div>';
   }).join('');
+  // Mexicano: järgmise vooru paarid selguvad alles pärast skoore
+  var t = D.turniir, viimane = D.nrid[D.nrid.length - 1];
+  if (t.formaat === 'mexicano' && nr === viimane && nr < (t.voore || 0)) {
+    var puudu = (D.voorud[nr] || []).filter(function(g) { return g.skoor_a == null || g.skoor_b == null; }).length;
+    html += '<div class="kr jarg esimene" style="grid-template-columns:minmax(0,' + (palju ? 10 : 14) + '%) minmax(0,1fr)"><div class="silt-lahter"><span class="olek">JÄRGMINE</span><span class="v">VOOR ' + (nr + 1) + '</span></div>'
+      + '<div class="lahter"><div class="tiimid"><div class="t" style="color:var(--kuld)">⏳ Ootab tulemusi — puudu ' + puudu + (puudu === 1 ? ' skoor' : ' skoori') + '</div><div class="t" style="color:var(--hall)">Paarid selguvad pingerea järgi</div></div></div></div>';
+  }
   document.getElementById('kava-read').innerHTML = html;
 }
 
@@ -424,6 +435,12 @@ function kell() {
   var kogu = t.mangu_aeg * 60;
   function sea(el, prop, v) { if (el[prop] !== v) el[prop] = v; }
   var riba = document.getElementById('aktKell');
+  if (t.mangu_tyyp === 'punktid') {
+    sea(silt, 'textContent', t.staatus === 'ootel' ? 'ALGAB PEAGI' : '● MÄNG KÄIB');
+    sea(aeg, 'className', 'num'); sea(aeg, 'textContent', '🎯 ' + t.punkte + ' P');
+    ribaEl.parentNode.style.visibility = 'hidden';
+    return;
+  }
   function olek(k) { if (riba) sea(riba, 'className', 'akt-kell' + (k ? ' ' + k : '')); }
   if (!kaib) {
     olek(''); sea(silt, 'textContent', t.staatus === 'ootel' ? 'ALGAB PEAGI' : 'OOTAB ALGUST');
@@ -446,7 +463,7 @@ function kell() {
   }
   var jaanud = Math.round((kogu * 1000 - kulunud) / 1000);
   if (jaanud <= 0) {
-    olek('labi'); sea(silt, 'textContent', t.auto_voor && D.voorud[nr + 1] ? 'VOOR ' + (nr + 1) + ' ALGAB…' : 'AEG LÄBI');
+    olek('labi'); sea(silt, 'textContent', t.auto_voor && D.voorud[nr + 1] ? 'VOOR ' + (nr + 1) + ' ALGAB…' : (t.formaat === 'mexicano' && !D.voorud[nr + 1] && nr < (t.voore || 0) ? 'SISESTA SKOORID' : 'AEG LÄBI'));
     sea(aeg, 'className', 'num labi');
     sea(aeg, 'textContent', 'AEG LÄBI');
     ribaEl.style.width = '100%';
@@ -461,7 +478,7 @@ function kell() {
 // Brauser lubab heli alles pärast klikki — seni on üleval punane nupp "PASUN SISSE".
 function uuendaHeliNupud() {
   var vaikne = pasun.vaigistatud();
-  document.getElementById('heliKate').style.display = (!vaikne && !pasun.lubatud()) ? '' : 'none';
+  document.getElementById('heliKate').style.display = (!vaikne && !pasun.lubatud() && !(D && D.turniir.mangu_tyyp === 'punktid')) ? '' : 'none';
   var n = document.getElementById('heliNupp');
   n.textContent = vaikne ? '🔇 Pasun väljas' : '🔊 Pasun sees';
   n.className = vaikne ? 'vaikne' : '';

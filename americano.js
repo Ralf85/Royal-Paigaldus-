@@ -157,4 +157,33 @@ function maxVooreIlmaKorduseta(n, valjakud) {
   return Math.floor((n - 1) * n / mangib);
 }
 
-module.exports = { genereeriVoor, genereeriAjakava, ajaluguMangudest, maxVooreIlmaKorduseta, voti };
+// ── MEXICANO ─────────────────────────────────────────────────────────────
+// Iga mängija punktid: oma paari punktid + puhatud voorude keskmised (puhkused: [{mangija_id, punktid}]).
+// Tagastab id-d pingerea järjekorras (punktid → vahe → võidud → algne järjekord).
+function pingereaJarjestus(ids, mangud, puhkused) {
+  const tab = new Map(ids.map((id, i) => [id, { p: 0, vahe: 0, v: 0, i }]));
+  mangud.forEach(g => {
+    if (g.skoor_a == null || g.skoor_b == null) return;
+    [[g.a1, g.a2, g.skoor_a - g.skoor_b, g.skoor_a], [g.b1, g.b2, g.skoor_b - g.skoor_a, g.skoor_b]].forEach(([x, y, vahe, p]) =>
+      [x, y].forEach(id => { const r = tab.get(id); if (r) { r.p += p; r.vahe += vahe; if (vahe > 0) r.v++; } }));
+  });
+  (puhkused || []).forEach(x => { const r = tab.get(x.mangija_id); if (r && x.punktid != null) r.p += x.punktid; });
+  return ids.slice().sort((a, b) => {
+    const x = tab.get(a), y = tab.get(b);
+    return (y.p - x.p) || (y.vahe - x.vahe) || (y.v - x.v) || (x.i - y.i);
+  });
+}
+// Mexicano voor: pingerea 1.–4. koht väljakule 1, 5.–8. väljakule 2 jne; väljakul 1+4 vs 2+3.
+// Puhkajad valitakse nagu Americanos (kõige vähem puhanud, mitte kaks vooru järjest).
+function mexicanoVoor(jarjestus, valjakud, h) {
+  const mangib = Math.min(valjakud * 4, Math.floor(jarjestus.length / 4) * 4);
+  const puhkavad = new Set(sega(jarjestus.slice()).sort((a, b) =>
+    ((h.puhkas.get(a) || 0) - (h.puhkas.get(b) || 0)) ||
+    ((h.viimatiPuhkas.has(a) ? 1 : 0) - (h.viimatiPuhkas.has(b) ? 1 : 0))).slice(0, jarjestus.length - mangib));
+  const r = jarjestus.filter(id => !puhkavad.has(id));
+  const mangud = [];
+  for (let i = 0; i < r.length; i += 4) mangud.push({ valjak: i / 4 + 1, a1: r[i], a2: r[i + 3], b1: r[i + 1], b2: r[i + 2] });
+  return { mangud, puhkavad: [...puhkavad] };
+}
+
+module.exports = { pingereaJarjestus, mexicanoVoor, genereeriVoor, genereeriAjakava, ajaluguMangudest, maxVooreIlmaKorduseta, voti };
