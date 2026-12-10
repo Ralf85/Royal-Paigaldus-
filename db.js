@@ -44,6 +44,45 @@ async function eemaldaRaivoTelje10KmRaha(client) {
   if (lukk.rowCount) console.log('Suletud kuud: ' + lukk.rows.map(x => x.kuu + '.' + x.aasta).join(', '));
 }
 
+// Ühekordne parandus (10.12.2026, Ralfi soovil): Raivo Rogovi TELJE 10 töö 26.11.2026 13:30–17:00 oli kirjas kaks
+// korda. Eemaldab kommentaari ja km-ita kirje, kui leidub täpselt üks selline ja täpselt üks päris kirje.
+// Kogu eemaldatud kirje jääb audit_log-i (väli "kirje"), et saaks taastada.
+async function eemaldaRaivoTopeltKirje(client) {
+  const tehtud = await client.query(
+    `SELECT 1 FROM audit_log WHERE tegevus='ADMIN_KUSTUTAS_TOOKIRJE' AND details LIKE '%"pohjus":"raivo_topelt_2611"%' LIMIT 1`);
+  if (tehtud.rowCount) return;
+  await client.query('BEGIN');
+  const r = await client.query(
+    `SELECT t.*, to_char(t.kuupaev,'YYYY-MM-DD') AS kp FROM tookirjed t JOIN workers w ON w.id = t.worker_id JOIN ettevotted e ON e.id = t.ettevote_id
+     WHERE LOWER(TRIM(w.nimi)) = 'raivo rogov' AND UPPER(TRIM(e.nimi)) = 'TELJE 10'
+       AND t.kuupaev = '2026-11-26' AND t.algus = '13:30' AND t.lopp = '17:00' FOR UPDATE OF t`);
+  const tyhi = (x) => !String(x.kommentaar || '').trim() && !(parseFloat(x.kilomeetrid) > 0) && !(parseFloat(x.lisakulu_summa) > 0);
+  const ara = r.rows.filter(tyhi), jaab = r.rows.filter(x => !tyhi(x));
+  if (ara.length !== 1 || jaab.length !== 1 || ara[0].worker_id !== jaab[0].worker_id) {
+    await client.query('ROLLBACK');
+    console.log(`Raivo topeltkirje: ei muutnud midagi (leitud ${r.rowCount} kirjet, neist ${ara.length} tühja)`);
+    return;
+  }
+  const x = ara[0], j = jaab[0];
+  // Pildid ja kaaslaste seosed tõstame allesjäävale kirjele
+  const pildid = await client.query('UPDATE tookirje_pildid SET tookirje_id=$1 WHERE tookirje_id=$2', [j.id, x.id]);
+  if (x.koos_kirje_id !== undefined) await client.query('UPDATE tookirjed SET koos_kirje_id=$1 WHERE koos_kirje_id=$2 AND id<>$1', [j.id, x.id]);
+  // Ralfi ja Kerttu jaotus: kui see oli märgitud ainult eemaldataval kirjel, läheb see allesjäävale üle
+  let jaotus = null;
+  if ((await client.query(`SELECT to_regclass('remont_too_jaotus') AS t`)).rows[0].t) {
+    await client.query(
+      `INSERT INTO remont_too_jaotus (tookirje_id, naabri_protsent) SELECT $1, naabri_protsent FROM remont_too_jaotus WHERE tookirje_id=$2
+       ON CONFLICT (tookirje_id) DO NOTHING`, [j.id, x.id]);
+    jaotus = (await client.query('SELECT naabri_protsent FROM remont_too_jaotus WHERE tookirje_id=$1', [j.id])).rows[0] || null;
+  }
+  if (!j.objekt_id && x.objekt_id) await client.query('UPDATE tookirjed SET objekt_id=$1 WHERE id=$2', [x.objekt_id, j.id]);
+  await client.query('DELETE FROM tookirjed WHERE id=$1', [x.id]);
+  await client.query(`INSERT INTO audit_log (worker_id, tegevus, details) VALUES ($1, 'ADMIN_KUSTUTAS_TOOKIRJE', $2)`,
+    [x.worker_id, JSON.stringify({ kirje_id: x.id, kuupaev: x.kp, algus: x.algus, lopp: x.lopp, tunnid: x.tunnid, pohjus: 'raivo_topelt_2611', kirje: x })]);
+  await client.query('COMMIT');
+  console.log(`Raivo topeltkirje: eemaldatud kirje ${x.id} (${x.kp}, ${x.tunnid} h), alles kirje ${j.id}; pilte üle toodud ${pildid.rowCount}, Kerttu jaotus: ${jaotus ? jaotus.naabri_protsent + '%' : 'määramata/tööosa järgi'}`);
+}
+
 async function initDB() {
   const client = await pool.connect();
   try {
@@ -1052,6 +1091,9 @@ async function initDB() {
 
     try { await eemaldaRaivoTelje10KmRaha(client); }
     catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('TELJE 10 km-raha parandus:', e.message); }
+
+    try { await eemaldaRaivoTopeltKirje(client); }
+    catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('Raivo topeltkirje:', e.message); }
 
     console.log('✅ Andmebaas valmis');
   } finally {
