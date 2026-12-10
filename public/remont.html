@@ -831,7 +831,7 @@ function joonistaYlevaade() {
     + '<div class="stat too"><div class="stat-ikoon">' + IKOON_TOO + '</div><div><div class="stat-silt">Töö</div><div class="stat-arv">' + raha(k.naabri_too) + '</div>'
     + '<div class="stat-all">' + esc(s.naabri_nimi) + ' osa ' + arv(k.naabri_tunnid) + ' h / kokku ' + arv(k.tunnid) + ' h</div></div></div>'
     + '<div class="stat materjal"><div class="stat-ikoon">' + IKOON_MATERJAL + '</div><div><div class="stat-silt">Materjalid</div><div class="stat-arv">' + raha(k.naabri_materjal) + '</div>'
-    + '<div class="stat-all">' + esc(s.naabri_nimi) + ' osa / kokku ' + raha(k.materjal) + '</div></div></div>'
+    + '<div class="stat-all">' + esc(s.naabri_nimi) + ' osa / kokku ' + raha(eelvaade && k.materjal_naabrile != null ? k.materjal_naabrile : k.materjal) + '</div></div></div>'
     + '<div class="stat tasutud"><div class="stat-ikoon">' + IKOON_TASUTUD + '</div><div><div class="stat-silt">Tasutud</div><div class="stat-arv">' + raha(k.makstud_naabrilt) + '</div>'
     + '<div class="stat-all">' + esc(s.naabri_nimi) + ' → ' + esc(s.minu_nimi) + '</div></div></div>'
     + '</div>';
@@ -1025,19 +1025,21 @@ function joonistaKulud() {
   var s = A.seaded;
   var admin = saabMuuta();
   var html = '';
+  // Kerttu vaates pole tšekke, mida ta ei näe (server ei saada neid talle)
+  var kulud = eelvaade ? A.kulud.filter(function (k) { return !k.peidus; }) : A.kulud;
   var kokku = 0, kM = 0, kN = 0, kKm = 0, arvetes = 0;
-  A.kulud.forEach(function (k) {
+  kulud.forEach(function (k) {
     kokku += Number(k.summa) || 0; kN += Number(k.naabri_summa) || 0; kM += Number(k.minu_summa) || 0;
     kKm += Number(k.kaibemaks) || 0; if (k.arvetes) arvetes++;
   });
-  var kinnitamataArv = A.kulud.filter(function (k) { return k.kinnitamata; }).length;
+  var kinnitamataArv = kulud.filter(function (k) { return k.kinnitamata; }).length;
   if (!kinnitamataArv) kuluAinultKinnitamata = false;
-  html += '<div class="mt-pea"><div>' + A.kulud.length + ' tšekki · kokku <b>' + raha(kokku) + '</b>'
-    + (admin && A.kulud.length ? ' · Royali arvetes <b>' + arvetes + ' / ' + A.kulud.length + '</b>' : '')
+  html += '<div class="mt-pea"><div>' + kulud.length + ' tšekki · kokku <b>' + raha(kokku) + '</b>'
+    + (admin && kulud.length ? ' · Royali arvetes <b>' + arvetes + ' / ' + kulud.length + '</b>' : '')
     + (admin && kinnitamataArv ? ' · <span class="kinnitamata-silt" style="cursor:pointer" onclick="kuluKinnitamataLylita()" title="Vajuta, et näha ainult neid">⚠ ' + kinnitamataArv + ' kinnitamata' + (kuluAinultKinnitamata ? ' — näita kõiki' : '') + '</span>' : '')
     + '</div>'
     + (admin ? '<button class="btn kuld" onclick="uusKulu()">+ Lisa tšekk</button>' : '') + '</div>';
-  if (!A.kulud.length) {
+  if (!kulud.length) {
     html += '<div class="kaart"><div class="tyhi">Materjale pole veel lisatud.</div></div>';
     document.getElementById('paneel-kulud').innerHTML = html;
     return;
@@ -1048,7 +1050,7 @@ function joonistaKulud() {
     + '<th class="p m">' + esc(s.minu_nimi) + '</th><th class="p n">' + esc(s.naabri_nimi) + '</th>'
     + (admin ? '<th class="p">KM</th><th class="k">Royali arvetes</th>' : '')
     + '</tr></thead><tbody>';
-  A.kulud.forEach(function (k) {
+  kulud.forEach(function (k) {
     if (kuluAinultKinnitamata && !k.kinnitamata) return;
     var avatud = kuluAvatud === k.id;
     var puudub = !k.foto_url;
@@ -1063,6 +1065,7 @@ function joonistaKulud() {
             ? ' <span class="kinnitamata-silt" title="' + (k.arvetest ? 'Lisatud Arvete lehelt — vaikimisi kõik ' + esc(s.minu_nimi) + ' kanda' : 'Töötaja lisatud') + '. Ava ja vajuta „Muuda jaotust“ või „✓ Kinnita“.">⚠ kinnitamata' + (k.arvetest ? ' · Arvetest' : uusTootajalt ? ' · töötajalt' : '') + '</span>'
             : ' <span class="kinnitamata-silt" title="' + esc(s.minu_nimi) + ' pole selle tšeki jaotust veel üle vaadanud">jaotamisel</span>')
           : '')
+      + (admin && k.peidus ? ' <span class="mark" title="' + esc(s.naabri_nimi) + ' seda tšekki ei näe — see on 100% sinu kulu">🔒 ainult sulle</span>' : '')
       + (k.maksja === 'naaber' ? '<div class="alam">maksis ' + esc(s.naabri_nimi) + '</div>' : '')
       + '</td>'
       + '<td class="p">' + raha(k.summa) + '</td>'
@@ -1082,7 +1085,7 @@ function joonistaKulud() {
   });
   html += '</tbody><tfoot><tr><td colspan="2">KOKKU</td><td class="p">' + raha(kokku) + '</td>'
     + '<td class="p m">' + raha(kM) + '</td><td class="p n">' + raha(kN) + '</td>'
-    + (admin ? '<td class="p">' + raha(kKm) + '</td><td class="k h">' + arvetes + ' / ' + A.kulud.length + '</td>' : '')
+    + (admin ? '<td class="p">' + raha(kKm) + '</td><td class="k h">' + arvetes + ' / ' + kulud.length + '</td>' : '')
     + '</tr></tfoot></table></div>';
   if (admin) html += '<div class="vihje" style="margin-top:8px"><span class="tapp punane">●</span> tšeki pilt puudub &nbsp; <span class="kinnitamata-silt">⚠ kinnitamata</span> sa pole seda tšekki ise jaotanud (tuli Arvete lehelt või töötajalt) — ava, kontrolli jaotus ja vajuta „✓ Kinnita“ või „Muuda jaotust“ &nbsp;·&nbsp; Linnuke „Royali arvetes" lisab tšeki Royal Paigalduse arvetesse (küsib käibemaksu) või võtab sealt välja. „hüvitis ✓" = töötaja maksis oma kaardiga.</div>';
   document.getElementById('paneel-kulud').innerHTML = html;
@@ -1682,7 +1685,7 @@ async function kustutaMakse(id) {
 
 // ── Excel ────────────────────────────────────────────────────────
 function laeExcel() {
-  window.rpLaeFail('/api/remont/excel', token, 'telje10.xlsx');
+  window.rpLaeFail('/api/remont/excel' + (eelvaade ? '?eelvaade=1' : ''), token, 'telje10.xlsx');
 }
 function laeMaterjalidExcel() {
   window.rpLaeFail('/api/remont/materjalid-excel', token, 'telje10_materjalid.xlsx');

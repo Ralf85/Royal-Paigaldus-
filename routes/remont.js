@@ -241,6 +241,23 @@ function kpEt(kp) {
   return o.length === 3 ? `${o[2]}.${o[1]}.${o[0]}` : String(kp || '');
 }
 
+// ── KERTTU EEST PEIDETUD TŠEKID ───────────────────────────────────────────
+// Alates 10.12.2026 lisatud tšekke, mis on 100% Ralfi kulu, Kerttu ei näe (materjalid, logi, Excel, kogusumma).
+// Kui tšekil on kasvõi üks rida Kerttu osaga või maksis Kerttu, on see tervikuna nähtav. Loeb lisamise aeg,
+// mitte tšeki kuupäev; varem lisatud tšekid jäävad nähtavaks. Arvelduse saldot peitmine ei muuda.
+const PEIDA_ALATES = '2026-12-10';
+const PEIDUS_SQL = `(k.maksja <> 'naaber' AND COALESCE(k.naabri_summa, 0) = 0
+  AND (k.loodud AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Europe/Tallinn' >= TIMESTAMP '${PEIDA_ALATES} 00:00:00'
+  AND NOT EXISTS (SELECT 1 FROM remont_kulu_read pr WHERE pr.kulu_id = k.id AND pr.naabri_summa <> 0))`;
+async function onPeidus(id) {
+  const r = await pool.query(`SELECT ${PEIDUS_SQL} AS peidus FROM remont_kulud k WHERE k.id=$1`, [id]);
+  return !!(r.rows[0] && r.rows[0].peidus);
+}
+// Peidetud tšeki kustutamisel jäävad ka selle varasemad logiread ainult adminile.
+async function peidaLogi(id) {
+  await pool.query(`UPDATE remont_logi SET ainult_admin=true WHERE tyyp='kulu' AND obj_id=$1`, [id]);
+}
+
 // ── TEGEVUSTE LOGI ────────────────────────────────────────────────────────
 // Iga muudatus TELJE 10 moodulis kirjutatakse remont_logi tabelisse. Kerttu näeb logi lehel "Logi".
 // tyyp: 'kulu' | 'too' | 'makse' | 'jaotus' | 'seaded'; tegevus: 'lisas' | 'muutis' | 'kustutas' | 'kinnitas'
@@ -289,7 +306,8 @@ function kuluMuutused(v, u, n) {
 
 // Kõik andmed ühe korraga — projekt on väike (üks remont), seega pole lehekülgedeks jagamist vaja.
 // Siit EI väljastata töötajate tunnitasu ega muud palgainfot.
-async function koguAndmed() {
+// naabrile=true — Kerttu pilguga: peidetud tšekid (vt PEIDUS_SQL) jäävad kõigist summadest ja nimekirjadest välja.
+async function koguAndmed(naabrile) {
   const sRes = await pool.query(`SELECT * FROM remont_seaded WHERE id=1`);
   const seaded = sRes.rows[0];
   const hind = parseFloat(seaded.tunnihind) || 0;
@@ -356,7 +374,7 @@ async function koguAndmed() {
             k.naabri_protsent, k.naabri_summa, k.objekt_id, k.foto_url, o.nimi AS osa_nimi,
             k.kaibemaks, k.foto_tyyp, k.foto_arvest, k.arve_sisse_id,
             k.tootaja_maksis, k.tsekk_kokku, k.oma_ostud, k.ule_vaadatud, k.lisakulu_id,
-            w.nimi AS tootaja_nimi, a.staatus AS arve_staatus, k.arvetest_tulnud
+            w.nimi AS tootaja_nimi, a.staatus AS arve_staatus, k.arvetest_tulnud, ${PEIDUS_SQL} AS peidus
      FROM remont_kulud k
      LEFT JOIN objektid o ON o.id = k.objekt_id
      LEFT JOIN workers w ON w.id = k.tootaja_id
@@ -373,11 +391,12 @@ async function koguAndmed() {
       naabri_protsent: parseFloat(x.naabri_protsent) || 0, naabri_summa: parseFloat(x.naabri_summa) || 0
     });
   });
-  let materjalKokku = 0, naabriMaterjal = 0, minuMaksisNaabriOsa = 0, naaberMaksisMinuOsa = 0;
-  const kulud = kuludRes.rows.map(k => {
+  let materjalKokku = 0, naabriMaterjal = 0, minuMaksisNaabriOsa = 0, naaberMaksisMinuOsa = 0, peidusMaterjal = 0;
+  const kulud = kuludRes.rows.filter(k => !naabrile || !k.peidus).map(k => {
     const summa = parseFloat(k.summa) || 0;
     const nSumma = parseFloat(k.naabri_summa) || 0;
     materjalKokku += summa; naabriMaterjal += nSumma;
+    if (k.peidus) peidusMaterjal += summa;
     if (k.maksja === 'naaber') naaberMaksisMinuOsa += summa - nSumma;
     else minuMaksisNaabriOsa += nSumma;
     return {
@@ -390,6 +409,7 @@ async function koguAndmed() {
       foto_pdf: k.foto_tyyp === 'raw',
       kaibemaks: parseFloat(k.kaibemaks) || 0, arvetes: !!k.arve_sisse_id,
       arvetest: !!k.arvetest_tulnud,
+      peidus: !!k.peidus, // Kerttu seda tšekki ei näe (ainult adminile, vt /andmed)
       // Kinnitamata = Ralf pole seda tšekki ise jaotanud/kinnitanud: tuli Arvete lehelt või töötaja lisas
       kinnitamata: !!k.arvetest_tulnud || (!!k.tootaja_maksis && !k.ule_vaadatud),
       read: kuluRead[k.id] || [],
@@ -431,7 +451,7 @@ async function koguAndmed() {
     kokku: {
       tunnid: r2(tunnidKokku), naabri_tunnid: r2(naabriTunnid), naabri_too: r2(naabriToo),
       maaramata_toid: maaramata,
-      materjal: r2(materjalKokku), naabri_materjal: r2(naabriMaterjal), minu_materjal: r2(materjalKokku - naabriMaterjal),
+      materjal: r2(materjalKokku), materjal_naabrile: r2(materjalKokku - peidusMaterjal), naabri_materjal: r2(naabriMaterjal), minu_materjal: r2(materjalKokku - naabriMaterjal),
       minu_ostudest_naabri_osa: r2(minuMaksisNaabriOsa), naabri_ostudest_minu_osa: r2(naaberMaksisMinuOsa),
       makstud_naabrilt: r2(makstudNaabrilt), makstud_naabrile: r2(makstudNaabrile),
       saldo
@@ -508,10 +528,14 @@ async function syncArvetest() {
   const ettevoteId = s.rows[0] && s.rows[0].ettevote_id;
   if (!ettevoteId) return;
   // 1) Muutmata koopiad, mille arve ei kuulu enam TELJE 10 alla (või kustutati) -> eemalda
-  await pool.query(
-    `DELETE FROM remont_kulud k WHERE k.arvetest_tulnud = true
+  const ara = await pool.query(
+    `SELECT k.id, ${PEIDUS_SQL} AS peidus FROM remont_kulud k WHERE k.arvetest_tulnud = true
        AND (k.arve_sisse_id IS NULL OR NOT EXISTS (SELECT 1 FROM arve_sisse a WHERE a.id = k.arve_sisse_id AND a.ettevote_id = $1))`,
     [ettevoteId]);
+  for (const x of ara.rows) {
+    if (x.peidus) await peidaLogi(x.id);
+    await pool.query(`DELETE FROM remont_kulud WHERE id=$1 AND arvetest_tulnud = true`, [x.id]);
+  }
   // 2) Muutmata koopiad järgivad arvet
   await pool.query(
     `UPDATE remont_kulud k SET kuupaev = a.kuupaev, kirjeldus = COALESCE(NULLIF(a.kirjeldus, ''), 'Tšekk'), summa = a.summa,
@@ -549,8 +573,8 @@ async function syncArvetest() {
 // ── VAATAMINE (admin + naaber) ────────────────────────────────────────────
 router.get('/andmed', noudaVaatajat, async (req, res) => {
   try { await syncArvetest(); } catch (e) { console.error('TELJE 10 arvete sünkroonimine:', e.message); }
-  const d = await koguAndmed();
   const onAdmin = req.remontRoll === 'admin';
+  const d = await koguAndmed(!onAdmin);
   if (onAdmin) {
     // Tööjõu tegelik kulu (töötajate tunnitasu järgi) — AINULT adminile, naabrile seda ei saadeta.
     try { d.tooKulu = await arvutaTooKulu(d); } catch (e) { d.tooKulu = null; }
@@ -563,7 +587,8 @@ router.get('/andmed', noudaVaatajat, async (req, res) => {
     d.tood.forEach(t => { delete t.lisakulu_summa; delete t.lisakulu_selgitus; });
     // Käibemaks ja seos Royal Paigalduse arvetega on raamatupidamise info.
     // Kes töötajatest tšeki lisas, kuidas maksis ja tema enda ostud on Royal Paigalduse sisemine info.
-    d.kulud.forEach(x => { delete x.kaibemaks; delete x.arvetes; delete x.tootaja; delete x.arvetest; });
+    d.kulud.forEach(x => { delete x.kaibemaks; delete x.arvetes; delete x.tootaja; delete x.arvetest; delete x.peidus; });
+    delete d.kokku.materjal_naabrile;
   }
   res.json({ ok: true, roll: req.remontRoll, ...d });
 });
@@ -1066,8 +1091,10 @@ router.delete('/kulud/:id', noudaAdmin, async (req, res) => {
   const v = await pool.query(`SELECT * FROM remont_kulud WHERE id=$1`, [req.params.id]);
   if (!v.rowCount) return res.json({ ok: false, veateade: 'Kirjet ei leitud' });
   const ks = await kuluSeis(req.params.id), nn = await minuNimi();
+  const peidus = await onPeidus(req.params.id);
+  if (peidus) await peidaLogi(req.params.id);
   await kustutaKuluKirje(v.rows[0]);
-  if (ks) await logi({ tyyp: 'kulu', tegevus: 'kustutas', kes: nn.minu_nimi, pealkiri: `Tšekk: ${ks.pood}, ${kpEt(ks.kuupaev)}`,
+  if (ks) await logi({ tyyp: 'kulu', tegevus: 'kustutas', ainult_admin: peidus, kes: nn.minu_nimi, pealkiri: `Tšekk: ${ks.pood}, ${kpEt(ks.kuupaev)}`,
     summa: ks.summa, obj_id: parseInt(req.params.id, 10), detailid: [`${nn.naabri_nimi} osa oli ${eur(ks.naabri)}`, ks.ridu ? `${ks.ridu} tooterida` : null] });
   res.json({ ok: true });
 });
@@ -1186,10 +1213,12 @@ router.delete('/tootaja/tsekk/:id', noudaTsekiTootajat, async (req, res) => {
   if (!varske || !!k.ule_vaadatud === true || k.arve_staatus === 'makstud') {
     return res.json({ ok: false, veateade: 'Seda tšekki ei saa enam kustutada — palun ütle Ralfile.' });
   }
+  const peidus = await onPeidus(k.id);
+  if (peidus) await peidaLogi(k.id);
   await kustutaKuluKirje(k);
   {
     const w = await pool.query(`SELECT nimi FROM workers WHERE id=$1`, [req.session.workerId]);
-    await logi({ tyyp: 'kulu', tegevus: 'kustutas', kes: w.rows.length ? w.rows[0].nimi : 'töötaja', kes_naabrile: 'Royal Paigaldus',
+    await logi({ tyyp: 'kulu', tegevus: 'kustutas', ainult_admin: peidus, kes: w.rows.length ? w.rows[0].nimi : 'töötaja', kes_naabrile: 'Royal Paigaldus',
       pealkiri: `Tšekk: ${k.kirjeldus}, ${kpEt(new Date(k.kuupaev).toLocaleDateString('sv-SE', { timeZone: 'Europe/Tallinn' }))}`,
       summa: parseFloat(k.summa) || 0, obj_id: k.id, detailid: ['Lisaja kustutas oma tšeki 24 h jooksul'] });
   }
@@ -1282,6 +1311,10 @@ router.get('/logi', noudaVaatajat, async (req, res) => {
   const syndmused = [];
   const lisa = (e) => syndmused.push(Object.assign({ detailid: [], summa: null, markus: '', taastatud: false, jrk: syndmused.length }, e));
 
+  // Tšekid, mida Kerttu ei näe — tema logis pole neist ka ühtegi rida
+  const pR = await pool.query(`SELECT k.id FROM remont_kulud k WHERE ${PEIDUS_SQL}`);
+  const peidus = new Set(pR.rows.map(x => x.id));
+
   // 1) Mooduli enda logi
   const lR = await pool.query(
     `SELECT id, ${TLN('loodud')} AS aeg, tyyp, tegevus, kes, kes_naabrile, pealkiri, detailid, summa, obj_id, ainult_admin, admin_markus
@@ -1290,12 +1323,14 @@ router.get('/logi', noudaVaatajat, async (req, res) => {
   lR.rows.forEach(x => {
     if (x.tegevus === 'lisas' && x.tyyp === 'kulu' && x.obj_id) logitudKulud.add(x.obj_id);
     if (x.tegevus === 'lisas' && x.tyyp === 'makse' && x.obj_id) logitudMaksed.add(x.obj_id);
+    const peidetud = x.tyyp === 'kulu' && peidus.has(x.obj_id);
+    if (peidetud && !onAdmin) return;
     lisa({
       aeg: x.aeg, tyyp: x.tyyp, tegevus: x.tegevus,
       kes: onAdmin ? (x.kes || '') : (x.kes_naabrile || x.kes || ''),
       pealkiri: x.pealkiri, detailid: Array.isArray(x.detailid) ? x.detailid : [],
       summa: x.summa === null ? null : parseFloat(x.summa),
-      markus: onAdmin ? (x.admin_markus || '') + (x.ainult_admin ? (x.admin_markus ? ' · ' : '') + 'nähtav ainult sulle' : '') : ''
+      markus: onAdmin ? (x.admin_markus || '') + (x.ainult_admin || peidetud ? (x.admin_markus ? ' · ' : '') + 'nähtav ainult sulle' : '') : ''
     });
   });
 
@@ -1307,6 +1342,7 @@ router.get('/logi', noudaVaatajat, async (req, res) => {
      FROM remont_kulud k LEFT JOIN arve_sisse a ON a.id = k.arve_sisse_id LEFT JOIN workers w ON w.id = k.tootaja_id`);
   kR.rows.forEach(k => {
     if (logitudKulud.has(k.id)) return;
+    if (peidus.has(k.id) && !onAdmin) return;
     const kinnitamata = k.arvetest_tulnud || (k.tootaja_maksis && !k.ule_vaadatud);
     lisa({
       aeg: k.aeg, tyyp: 'kulu', tegevus: 'lisas', taastatud: true,
@@ -1315,7 +1351,7 @@ router.get('/logi', noudaVaatajat, async (req, res) => {
       detailid: [parseInt(k.ridu, 10) ? `${parseInt(k.ridu, 10)} tooterida` : null,
         kinnitamata ? 'Jaotus veel kinnitamata' : `${N} osa praegu ${eur(k.naabri_summa)}`,
         k.maksja === 'naaber' ? `Maksis ${N}` : null, k.arvetest_tulnud ? 'Lisatud Arvete lehel' : null].filter(Boolean),
-      markus: onAdmin && k.tootaja_maksis ? `${k.tootaja || 'töötaja'} maksis ${k.tootaja_maksis === 'isiklik' ? 'isikliku kaardiga' : 'oma ettevõtte kaardiga'}` : ''
+      markus: onAdmin && k.tootaja_maksis ? `${k.tootaja || 'töötaja'} maksis ${k.tootaja_maksis === 'isiklik' ? 'isikliku kaardiga' : 'oma ettevõtte kaardiga'}` : (onAdmin && peidus.has(k.id) ? 'nähtav ainult sulle' : '')
     });
   });
 
@@ -1423,7 +1459,8 @@ router.get('/logi', noudaVaatajat, async (req, res) => {
 // Sama kujundus mis admini raportil: tumesinine pealkiri, punane päis, vahelduvad read, sinine KOKKU-rida.
 router.get('/excel', noudaVaatajat, async (req, res) => {
   const ExcelJS = require('exceljs');
-  const d = await koguAndmed();
+  // Kerttu (ja admini "Kerttu vaade", ?eelvaade=1) saab faili ilma peidetud tšekkideta
+  const d = await koguAndmed(req.remontRoll !== 'admin' || req.query.eelvaade === '1');
   const s = d.seaded, k = d.kokku;
   const wb = new ExcelJS.Workbook();
   const RAHA = '#,##0.00 "€"';
