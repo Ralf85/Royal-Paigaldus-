@@ -83,6 +83,19 @@ async function eemaldaRaivoTopeltKirje(client) {
   console.log(`Raivo topeltkirje: eemaldatud kirje ${x.id} (${x.kp}, ${x.tunnid} h), alles kirje ${j.id}; pilte üle toodud ${pildid.rowCount}, Kerttu jaotus: ${jaotus ? jaotus.naabri_protsent + '%' : 'määramata/tööosa järgi'}`);
 }
 
+// Ühekordne märge töötajale ("Sinu teated" tema avalehel) eemaldatud topeltkirje kohta.
+async function lisaTopeltKirjeMarge(client) {
+  const pealkiri = 'Topeltkirje eemaldatud (26.11.2026)';
+  const r = await client.query(
+    `INSERT INTO worker_teated (worker_id, pealkiri, sonum)
+     SELECT a.worker_id, $1, $2 FROM audit_log a
+     WHERE a.tegevus = 'ADMIN_KUSTUTAS_TOOKIRJE' AND a.details::text LIKE '%raivo_topelt_2611%' AND a.worker_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM worker_teated x WHERE x.worker_id = a.worker_id AND x.pealkiri = $1)
+     LIMIT 1 RETURNING worker_id`,
+    [pealkiri, 'Sinu TELJE 10 töö 26.11.2026 kell 13:30–17:00 oli kirjas kaks korda. Üks kirje (3,5 h, 56 €) on maha võetud, teine jäi alles. Kui see polnud topelt, anna Ralfile teada.']);
+  if (r.rowCount) console.log('Topeltkirje märge lisatud töötajale ' + r.rows[0].worker_id);
+}
+
 async function initDB() {
   const client = await pool.connect();
   try {
@@ -1094,6 +1107,9 @@ async function initDB() {
 
     try { await eemaldaRaivoTopeltKirje(client); }
     catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('Raivo topeltkirje:', e.message); }
+
+    try { await lisaTopeltKirjeMarge(client); }
+    catch (e) { console.error('Topeltkirje märge:', e.message); }
 
     console.log('✅ Andmebaas valmis');
   } finally {
