@@ -21,6 +21,9 @@ const KATEGOORIAD = {
   sook: 'Söök väljas', pood: 'Toidupood', transport: 'Transport', majutus: 'Majutus',
   elamused: 'Elamused', ostud: 'Ostud', lennud: 'Lennud', muu: 'Muu'
 };
+// Lehe versioon: telefonis lahti olev leht laeb end ise uuesti, kui see muutub.
+const VERSIOON = crypto.createHash('md5').update(require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'reis.html'))).digest('hex').slice(0, 10);
+const PILTE_KIRJES = 10;           // reisipilte ühe kulu, koha või mälestuse kohta (tšekk on eraldi)
 const AI_PIIR_PAEVAS = 100;       // tšekke ühe reisi kohta 24 h jooksul (kaitse, kui link lekib)
 const MEELDETULETUS_KELL = 21;    // õhtune teade, reisija enda kohaliku aja järgi
 const KURSI_URL = process.env.KURSI_URL || 'https://open.er-api.com/v6/latest/EUR';
@@ -114,6 +117,21 @@ async function looTabelid() {
       loodud TIMESTAMPTZ DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS reis_kohad_reis_idx ON reis_kohad(reis_id);
+    ALTER TABLE reis_kohad ALTER COLUMN lat DROP NOT NULL;
+    ALTER TABLE reis_kohad ALTER COLUMN lng DROP NOT NULL;
+    CREATE TABLE IF NOT EXISTS reis_pildid (
+      id SERIAL PRIMARY KEY,
+      kid VARCHAR(40) NOT NULL UNIQUE,
+      reis_id INTEGER NOT NULL REFERENCES reis_reisid(id) ON DELETE CASCADE,
+      inimene_id INTEGER NOT NULL REFERENCES reis_inimesed(id) ON DELETE CASCADE,
+      kirje_kid VARCHAR(40) NOT NULL,
+      url TEXT NOT NULL, public_id TEXT, laius INTEGER, korgus INTEGER,
+      tehtud VARCHAR(16) NOT NULL DEFAULT '',
+      tarn BOOLEAN NOT NULL DEFAULT false,
+      kustutatud BOOLEAN NOT NULL DEFAULT false,
+      loodud TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS reis_pildid_kirje_idx ON reis_pildid(kirje_kid);
     CREATE TABLE IF NOT EXISTS reis_kursid (kuupaev DATE PRIMARY KEY, kursid JSONB NOT NULL);
     CREATE TABLE IF NOT EXISTS reis_ai_logi (id SERIAL PRIMARY KEY, reis_id INTEGER NOT NULL, aeg TIMESTAMPTZ DEFAULT NOW());
   `);
@@ -270,13 +288,16 @@ const KULU_VALJAD = `k.kid, to_char(k.kuupaev,'YYYY-MM-DD') AS kuupaev, k.aeg, k
   k.eur_kasitsi, k.kategooria, k.kirjeldus, k.ettemaks, k.lat, k.lng, k.koht, k.foto_url, i.nimi AS kes`;
 const KOHA_VALJAD = `k.kid, to_char(k.kuupaev,'YYYY-MM-DD') AS kuupaev, k.aeg, k.lat, k.lng, k.koht, k.kommentaar, k.foto_url, i.nimi AS kes`;
 async function laeAndmed(reisId) {
-  const [kulud, kohad] = await Promise.all([
+  const [kulud, kohad, pildid] = await Promise.all([
     pool.query(`SELECT ${KULU_VALJAD} FROM reis_kulud k JOIN reis_inimesed i ON i.id=k.inimene_id
       WHERE k.reis_id=$1 AND NOT k.kustutatud ORDER BY k.kuupaev, k.aeg`, [reisId]),
     pool.query(`SELECT ${KOHA_VALJAD} FROM reis_kohad k JOIN reis_inimesed i ON i.id=k.inimene_id
-      WHERE k.reis_id=$1 AND NOT k.kustutatud ORDER BY k.kuupaev, k.aeg`, [reisId])
+      WHERE k.reis_id=$1 AND NOT k.kustutatud ORDER BY k.kuupaev, k.aeg`, [reisId]),
+    pool.query(`SELECT p.kid, p.kirje_kid, p.url, p.laius, p.korgus, p.tehtud, p.tarn, i.nimi AS kes FROM reis_pildid p JOIN reis_inimesed i ON i.id=p.inimene_id
+      WHERE p.reis_id=$1 AND NOT p.kustutatud ORDER BY p.id`, [reisId])
   ]);
-  return { kulud: kulud.rows, kohad: kohad.rows };
+  const olemas = new Set(kulud.rows.concat(kohad.rows).map(x => x.kid)); // kustutatud kirje pilte ei näidata
+  return { kulud: kulud.rows, kohad: kohad.rows, pildid: pildid.rows.filter(x => olemas.has(x.kirje_kid)) };
 }
 
 router.get('/andmed', async (req, res) => {
@@ -285,7 +306,7 @@ router.get('/andmed', async (req, res) => {
   const a = await laeAndmed(m.reis_id);
   const tana = kohalik(onAjavoond(tz) ? tz : m.ajavoond).kuupaev;
   res.set('Cache-Control', 'no-store').json({
-    ok: true, mina: m.nimi, teavitused: m.teavitused,
+    ok: true, versioon: VERSIOON, mina: m.nimi, teavitused: m.teavitused,
     reis: { nimi: m.reis_nimi, algus: m.algus, lopp: m.lopp, valuutad: m.valuutad.split(',') },
     kursid: await kursid(tana), ...a
   });
@@ -354,20 +375,60 @@ router.delete('/kulud/:kid', async (req, res) => {
 
 router.post('/kohad', upload.single('foto'), async (req, res) => {
   const b = req.body, m = req.mina, g = koord(b.lat, b.lng), kuupaev = puhasKuupaev(b.kuupaev);
-  if (!onKid(b.kid) || !g || !kuupaev) return res.status(400).json({ ok: false, veateade: 'Asukoht puudub' });
+  if (!onKid(b.kid) || !kuupaev) return res.status(400).json({ ok: false, veateade: 'Vigane kirje' });
+  // Mälestus (pildid ja lause) võib olla ilma asukohata, "Olen siin" mitte.
+  if (!g && !jah(b.malestus)) return res.status(400).json({ ok: false, veateade: 'Asukoht puudub' });
   const on = await juba('reis_kohad', b.kid, m.reis_id);
   if (on === 'olemas') return res.json({ ok: true, juba: true });
   if (on) return res.status(400).json({ ok: false, veateade: 'Vigane kirje' });
   let pilt = null, piltViga = false;
   if (req.file) { try { pilt = await laePilv(req.file); } catch (e) { piltViga = true; console.error('Reis: pilt:', (e && e.message) || e); } }
-  const r = await pool.query(`INSERT INTO reis_kohad (kid, reis_id, inimene_id, kuupaev, aeg, lat, lng, kommentaar, foto_url, foto_public_id)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (kid) DO NOTHING RETURNING id`,
-    [b.kid, m.reis_id, m.id, kuupaev, ajaks(b.aeg), g.lat, g.lng, tekst(b.kommentaar, 500), pilt && pilt.secure_url, pilt && pilt.public_id]);
-  if (r.rows[0]) taidaKoht('reis_kohad', r.rows[0].id, g.lat, g.lng);
+  const r = await pool.query(`INSERT INTO reis_kohad (kid, reis_id, inimene_id, kuupaev, aeg, lat, lng, kommentaar, foto_url, foto_public_id, koht)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (kid) DO NOTHING RETURNING id`,
+    [b.kid, m.reis_id, m.id, kuupaev, ajaks(b.aeg), g && g.lat, g && g.lng, tekst(b.kommentaar, 500), pilt && pilt.secure_url, pilt && pilt.public_id, tekst(b.koht, 200)]);
+  if (r.rows[0] && g) taidaKoht('reis_kohad', r.rows[0].id, g.lat, g.lng);
   res.json({ ok: true, piltViga });
+});
+router.put('/kohad/:kid', async (req, res) => {
+  const r = await pool.query('UPDATE reis_kohad SET kommentaar=$1 WHERE kid=$2 AND reis_id=$3 AND NOT kustutatud', [tekst(req.body.kommentaar, 500), req.params.kid, req.mina.reis_id]);
+  if (!r.rowCount) return res.status(404).json({ ok: false, veateade: 'Kohta ei leitud' });
+  res.json({ ok: true });
 });
 router.delete('/kohad/:kid', async (req, res) => {
   await pool.query('UPDATE reis_kohad SET kustutatud=true WHERE kid=$1 AND reis_id=$2', [req.params.kid, req.mina.reis_id]);
+  res.json({ ok: true });
+});
+
+// ── REISIPILDID: kuni 10 iga kulu, koha või mälestuse kohta. Tšekk on kulu enda küljes (foto_url). ──
+router.post('/pildid', upload.single('foto'), async (req, res) => {
+  const b = req.body, m = req.mina;
+  if (!onKid(b.kid) || !onKid(b.kirje_kid) || !req.file || !req.file.mimetype.startsWith('image/')) return res.status(400).json({ ok: false, veateade: 'Vigane pilt' });
+  const on = await juba('reis_pildid', b.kid, m.reis_id);
+  if (on === 'olemas') return res.json({ ok: true, juba: true });
+  if (on) return res.status(400).json({ ok: false, veateade: 'Vigane pilt' });
+  const k = await pool.query(`SELECT kustutatud FROM reis_kulud WHERE kid=$1 AND reis_id=$2
+    UNION ALL SELECT kustutatud FROM reis_kohad WHERE kid=$1 AND reis_id=$2`, [b.kirje_kid, m.reis_id]);
+  if (!k.rows.length || k.rows[0].kustutatud) return res.status(404).json({ ok: false, kadunud: true, veateade: 'Pildi kirjet ei leitud' });
+  const n = await pool.query('SELECT COUNT(*)::int AS n FROM reis_pildid WHERE kirje_kid=$1 AND NOT kustutatud', [b.kirje_kid]);
+  if (n.rows[0].n >= PILTE_KIRJES) return res.status(400).json({ ok: false, veateade: `Ühel sisestusel saab olla kuni ${PILTE_KIRJES} pilti.` });
+  let pilt;
+  try { pilt = await laePilv(req.file); } catch (e) {
+    console.error('Reis: pilt:', (e && e.message) || e);
+    return res.status(502).json({ ok: false, veateade: 'Pilti ei saanud praegu salvestada' });
+  }
+  const tehtud = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(b.tehtud || '') ? b.tehtud : '';
+  await pool.query(`INSERT INTO reis_pildid (kid, reis_id, inimene_id, kirje_kid, url, public_id, laius, korgus, tehtud)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (kid) DO NOTHING`,
+    [b.kid, m.reis_id, m.id, b.kirje_kid, pilt.secure_url, pilt.public_id, pilt.width || null, pilt.height || null, tehtud]);
+  res.json({ ok: true });
+});
+// Tärn = parimad pildid (nendest saab hiljem miniklipi)
+router.put('/pildid/:kid', async (req, res) => {
+  await pool.query('UPDATE reis_pildid SET tarn=$1 WHERE kid=$2 AND reis_id=$3', [jah(req.body.tarn), req.params.kid, req.mina.reis_id]);
+  res.json({ ok: true });
+});
+router.delete('/pildid/:kid', async (req, res) => {
+  await pool.query('UPDATE reis_pildid SET kustutatud=true WHERE kid=$1 AND reis_id=$2', [req.params.kid, req.mina.reis_id]);
   res.json({ ok: true });
 });
 
@@ -457,9 +518,22 @@ router.get('/excel', async (req, res) => {
   ];
   a.kohad.forEach(x => h.addRow({
     kuupaev: kp(x.kuupaev), koht: t(x.koht), kom: t(x.kommentaar), kes: x.kes,
-    kaart: { text: 'Ava', hyperlink: `https://www.google.com/maps?q=${x.lat},${x.lng}` }, foto: x.foto_url ? { text: 'Ava', hyperlink: x.foto_url } : ''
+    kaart: x.lat != null ? { text: 'Ava', hyperlink: `https://www.google.com/maps?q=${x.lat},${x.lng}` } : '', foto: x.foto_url ? { text: 'Ava', hyperlink: x.foto_url } : ''
   }));
   pais(h);
+
+  const pl = wb.addWorksheet('Pildid');
+  pl.columns = [
+    { header: 'Kuupäev', key: 'kuupaev', width: 12, style: { numFmt: 'dd.mm.yyyy' } }, { header: 'Mis', key: 'mis', width: 34 }, { header: 'Koht', key: 'koht', width: 30 },
+    { header: 'Kes', key: 'kes', width: 10 }, { header: 'Parim', key: 'tarn', width: 8 }, { header: 'Pilt', key: 'pilt', width: 8 }
+  ];
+  const kirjed = {};
+  a.kulud.concat(a.kohad).forEach(x => { kirjed[x.kid] = x; });
+  a.pildid.forEach(x => {
+    const y = kirjed[x.kirje_kid];
+    pl.addRow({ kuupaev: kp(y.kuupaev), mis: y.kommentaar || y.kirjeldus || KATEGOORIAD[y.kategooria] || '', koht: y.koht, kes: x.kes, tarn: x.tarn ? '★' : '', pilt: { text: 'Ava', hyperlink: x.url } });
+  });
+  pais(pl);
   res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.set('Content-Disposition', 'attachment; filename="reis.xlsx"');
   await wb.xlsx.write(res);
@@ -510,7 +584,7 @@ function manifest(req, res) {
   if (!onVoti(req.params.voti)) return res.status(404).end();
   res.type('application/manifest+json').json({
     id: '/reis/', name: 'Reis', short_name: 'Reis', start_url: '/reis/' + req.params.voti, scope: '/reis/', display: 'standalone',
-    background_color: '#0B4F55', theme_color: '#0B4F55', orientation: 'portrait',
+    background_color: '#0B3A42', theme_color: '#0B3A42', orientation: 'portrait',
     icons: [{ src: '/icons/reis-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icons/reis-512.png', sizes: '512x512', type: 'image/png' }]
   });
 }
