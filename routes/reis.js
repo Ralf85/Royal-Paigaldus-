@@ -41,6 +41,16 @@ const upload = multer({
     else cb(new Error('Ainult pildid või PDF!'));
   }
 });
+// Hetke pildid ja lühivideod (kuni ~60 s). Cloudinary tasuta paketis on ühe video piir 100 MB.
+const VIDEO_MB = 95;
+const uploadMeedia = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: VIDEO_MB * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith('image/') || file.mimetype.startsWith('video/')) cb(null, true);
+    else cb(new Error('Ainult pildid või videod!'));
+  }
+});
 function getCloudinary() {
   cloudinary.config({
     cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -50,11 +60,15 @@ function getCloudinary() {
   return cloudinary;
 }
 // PDF läheb 'raw' tüübina, sest muidu avaneb Cloudinary PDF tühja lehena (sama mis routes/arved.js).
+// Video: telefoni .mov (HEVC) ei mängi igas brauseris — Cloudinary teeb sellest taustal H.264 mp4 koopia
+// (leht küsib videot kujul /video/upload/vc_h264,q_auto/<id>.mp4).
 function laePilv(fail) {
-  const pdf = fail.mimetype === 'application/pdf';
+  const pdf = fail.mimetype === 'application/pdf', video = fail.mimetype.startsWith('video/');
   const opts = pdf
     ? { folder: 'royal-paigaldus/reis', resource_type: 'raw', public_id: crypto.randomBytes(10).toString('hex') + '.pdf' }
-    : { folder: 'royal-paigaldus/reis', resource_type: 'image', quality: 'auto' };
+    : video
+      ? { folder: 'royal-paigaldus/reis', resource_type: 'video', eager: [{ video_codec: 'h264', quality: 'auto', format: 'mp4' }], eager_async: true }
+      : { folder: 'royal-paigaldus/reis', resource_type: 'image', quality: 'auto' };
   return new Promise((resolve, reject) => {
     const s = getCloudinary().uploader.upload_stream(opts, (err, r) => err ? reject(err) : resolve(r));
     s.end(fail.buffer);
@@ -123,6 +137,8 @@ async function looTabelid() {
     ALTER TABLE reis_inimesed ADD COLUMN IF NOT EXISTS viimane_fakt DATE;
     ALTER TABLE reis_kohad ALTER COLUMN lat DROP NOT NULL;
     ALTER TABLE reis_kohad ALTER COLUMN lng DROP NOT NULL;
+    ALTER TABLE reis_reisid ADD COLUMN IF NOT EXISTS kaas_url TEXT;
+    ALTER TABLE reis_reisid ADD COLUMN IF NOT EXISTS kaas_public_id TEXT;
     CREATE TABLE IF NOT EXISTS reis_pildid (
       id SERIAL PRIMARY KEY,
       kid VARCHAR(40) NOT NULL UNIQUE,
@@ -136,6 +152,8 @@ async function looTabelid() {
       loodud TIMESTAMPTZ DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS reis_pildid_kirje_idx ON reis_pildid(kirje_kid);
+    ALTER TABLE reis_pildid ADD COLUMN IF NOT EXISTS tyyp VARCHAR(10) NOT NULL DEFAULT 'pilt';
+    ALTER TABLE reis_pildid ADD COLUMN IF NOT EXISTS kestus REAL;
     CREATE TABLE IF NOT EXISTS reis_kursid (kuupaev DATE PRIMARY KEY, kursid JSONB NOT NULL);
     CREATE TABLE IF NOT EXISTS reis_ai_logi (id SERIAL PRIMARY KEY, reis_id INTEGER NOT NULL, aeg TIMESTAMPTZ DEFAULT NOW());
   `);
@@ -295,7 +313,7 @@ router.use(async (req, res, next) => {
   if (!onVoti(voti)) return keeld();
   try {
     const r = await pool.query(`SELECT i.id, i.nimi, i.ajavoond, i.push IS NOT NULL AS teavitused, i.faktid, r.id AS reis_id, r.nimi AS reis_nimi,
-        to_char(r.algus,'YYYY-MM-DD') AS algus, to_char(r.lopp,'YYYY-MM-DD') AS lopp, r.valuutad
+        to_char(r.algus,'YYYY-MM-DD') AS algus, to_char(r.lopp,'YYYY-MM-DD') AS lopp, r.valuutad, r.kaas_url
       FROM reis_inimesed i JOIN reis_reisid r ON r.id=i.reis_id WHERE i.voti=$1 AND i.aktiivne`, [voti]);
     if (!r.rows.length) return keeld();
     req.mina = r.rows[0];
@@ -312,7 +330,7 @@ async function laeAndmed(reisId) {
       WHERE k.reis_id=$1 AND NOT k.kustutatud ORDER BY k.kuupaev, k.aeg`, [reisId]),
     pool.query(`SELECT ${KOHA_VALJAD} FROM reis_kohad k JOIN reis_inimesed i ON i.id=k.inimene_id
       WHERE k.reis_id=$1 AND NOT k.kustutatud ORDER BY k.kuupaev, k.aeg`, [reisId]),
-    pool.query(`SELECT p.kid, p.kirje_kid, p.url, p.laius, p.korgus, p.tehtud, p.tarn, i.nimi AS kes FROM reis_pildid p JOIN reis_inimesed i ON i.id=p.inimene_id
+    pool.query(`SELECT p.kid, p.kirje_kid, p.url, p.laius, p.korgus, p.tehtud, p.tarn, p.tyyp, p.kestus, i.nimi AS kes FROM reis_pildid p JOIN reis_inimesed i ON i.id=p.inimene_id
       WHERE p.reis_id=$1 AND NOT p.kustutatud ORDER BY p.id`, [reisId])
   ]);
   const olemas = new Set(kulud.rows.concat(kohad.rows).map(x => x.kid)); // kustutatud kirje pilte ei näidata
@@ -324,10 +342,12 @@ router.get('/andmed', async (req, res) => {
   pool.query('UPDATE reis_inimesed SET viimati=NOW(), ajavoond=$1 WHERE id=$2', [onAjavoond(tz) ? tz : m.ajavoond, m.id]).catch(() => {});
   const a = await laeAndmed(m.reis_id);
   const tana = kohalik(onAjavoond(tz) ? tz : m.ajavoond).kuupaev;
+  const reisijad = (await pool.query('SELECT nimi FROM reis_inimesed WHERE reis_id=$1 AND aktiivne ORDER BY id', [m.reis_id])).rows.map(x => x.nimi);
   res.set('Cache-Control', 'no-store').json({
     ok: true, versioon: VERSIOON, mina: m.nimi, teavitused: m.teavitused,
     fakt: m.faktid ? faktPaevaks(m.algus, kohalik('Europe/Tallinn').kuupaev) : null,
-    reis: { nimi: m.reis_nimi, algus: m.algus, lopp: m.lopp, valuutad: m.valuutad.split(',') },
+    reis: { nimi: m.reis_nimi, algus: m.algus, lopp: m.lopp, valuutad: m.valuutad.split(','), kaas: m.kaas_url || '' },
+    reisijad,
     kursid: await kursid(tana), ...a
   });
 });
@@ -420,15 +440,23 @@ router.delete('/kohad/:kid', async (req, res) => {
 });
 
 // ── REISIPILDID: kuni 10 iga kulu, koha või mälestuse kohta. Tšekk on kulu enda küljes (foto_url). ──
-router.post('/pildid', upload.single('foto'), async (req, res) => {
+// Video tuleb ainult hetkele (reis_kohad). Tärn = "Lisa reisifilmi" — ka ainult hetke piltidele ja videotele,
+// nii ei satu kulu tšekk ega kulu juurde lisatud pilt kunagi reisifilmi.
+router.post('/pildid', (req, res, next) => uploadMeedia.single('foto')(req, res, e => {
+  if (!e) return next();
+  res.status(e.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({ ok: false, veateade: e.code === 'LIMIT_FILE_SIZE' ? `Fail on liiga suur (kuni ${VIDEO_MB} MB). Lõika video lühemaks.` : 'Ainult pildid või videod' });
+}), async (req, res) => {
   const b = req.body, m = req.mina;
-  if (!onKid(b.kid) || !onKid(b.kirje_kid) || !req.file || !req.file.mimetype.startsWith('image/')) return res.status(400).json({ ok: false, veateade: 'Vigane pilt' });
+  if (!onKid(b.kid) || !onKid(b.kirje_kid) || !req.file) return res.status(400).json({ ok: false, veateade: 'Vigane pilt' });
+  const video = req.file.mimetype.startsWith('video/');
   const on = await juba('reis_pildid', b.kid, m.reis_id);
   if (on === 'olemas') return res.json({ ok: true, juba: true });
   if (on) return res.status(400).json({ ok: false, veateade: 'Vigane pilt' });
-  const k = await pool.query(`SELECT kustutatud FROM reis_kulud WHERE kid=$1 AND reis_id=$2
-    UNION ALL SELECT kustutatud FROM reis_kohad WHERE kid=$1 AND reis_id=$2`, [b.kirje_kid, m.reis_id]);
+  const k = await pool.query(`SELECT kustutatud, 'kulu' AS t FROM reis_kulud WHERE kid=$1 AND reis_id=$2
+    UNION ALL SELECT kustutatud, 'hetk' FROM reis_kohad WHERE kid=$1 AND reis_id=$2`, [b.kirje_kid, m.reis_id]);
   if (!k.rows.length || k.rows[0].kustutatud) return res.status(404).json({ ok: false, kadunud: true, veateade: 'Pildi kirjet ei leitud' });
+  const hetk = k.rows[0].t === 'hetk';
+  if (video && !hetk) return res.status(400).json({ ok: false, veateade: 'Video saab lisada ainult hetkele' });
   const n = await pool.query('SELECT COUNT(*)::int AS n FROM reis_pildid WHERE kirje_kid=$1 AND NOT kustutatud', [b.kirje_kid]);
   if (n.rows[0].n >= PILTE_KIRJES) return res.status(400).json({ ok: false, veateade: `Ühel sisestusel saab olla kuni ${PILTE_KIRJES} pilti.` });
   let pilt;
@@ -437,15 +465,29 @@ router.post('/pildid', upload.single('foto'), async (req, res) => {
     return res.status(502).json({ ok: false, veateade: 'Pilti ei saanud praegu salvestada' });
   }
   const tehtud = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(b.tehtud || '') ? b.tehtud : '';
-  await pool.query(`INSERT INTO reis_pildid (kid, reis_id, inimene_id, kirje_kid, url, public_id, laius, korgus, tehtud)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (kid) DO NOTHING`,
-    [b.kid, m.reis_id, m.id, b.kirje_kid, pilt.secure_url, pilt.public_id, pilt.width || null, pilt.height || null, tehtud]);
+  await pool.query(`INSERT INTO reis_pildid (kid, reis_id, inimene_id, kirje_kid, url, public_id, laius, korgus, tehtud, tyyp, kestus, tarn)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (kid) DO NOTHING`,
+    [b.kid, m.reis_id, m.id, b.kirje_kid, pilt.secure_url, pilt.public_id, pilt.width || null, pilt.height || null, tehtud,
+      video ? 'video' : 'pilt', video && pilt.duration ? pilt.duration : null, hetk && jah(b.tarn)]);
   res.json({ ok: true });
 });
-// Tärn = parimad pildid (nendest saab hiljem miniklipi)
+// Tärn = "Lisa reisifilmi" (filmi teeb teine etapp). Ainult hetke pildil/videol, mitte kulu juures.
 router.put('/pildid/:kid', async (req, res) => {
-  await pool.query('UPDATE reis_pildid SET tarn=$1 WHERE kid=$2 AND reis_id=$3', [jah(req.body.tarn), req.params.kid, req.mina.reis_id]);
+  const r = await pool.query(`UPDATE reis_pildid p SET tarn=$1 WHERE p.kid=$2 AND p.reis_id=$3
+      AND EXISTS (SELECT 1 FROM reis_kohad k WHERE k.kid=p.kirje_kid AND k.reis_id=p.reis_id)`, [jah(req.body.tarn), req.params.kid, req.mina.reis_id]);
+  if (!r.rowCount) return res.status(400).json({ ok: false, veateade: 'Reisifilmi saab lisada ainult hetke pilte ja videoid' });
   res.json({ ok: true });
+});
+// Kaanepilt avalehel (iga reisija saab vahetada)
+router.post('/kaas', upload.single('foto'), async (req, res) => {
+  if (!req.file || !req.file.mimetype.startsWith('image/')) return res.status(400).json({ ok: false, veateade: 'Vali pilt' });
+  let pilt;
+  try { pilt = await laePilv(req.file); } catch (e) { return res.status(502).json({ ok: false, veateade: 'Pilti ei saanud praegu salvestada' }); }
+  const vana = await pool.query('SELECT kaas_public_id FROM reis_reisid WHERE id=$1', [req.mina.reis_id]);
+  await pool.query('UPDATE reis_reisid SET kaas_url=$1, kaas_public_id=$2 WHERE id=$3', [pilt.secure_url, pilt.public_id, req.mina.reis_id]);
+  const vid = vana.rows[0] && vana.rows[0].kaas_public_id;
+  if (vid) getCloudinary().uploader.destroy(vid).catch(() => {});
+  res.json({ ok: true, url: pilt.secure_url });
 });
 router.delete('/pildid/:kid', async (req, res) => {
   await pool.query('UPDATE reis_pildid SET kustutatud=true WHERE kid=$1 AND reis_id=$2', [req.params.kid, req.mina.reis_id]);

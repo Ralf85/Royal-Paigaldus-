@@ -1,8 +1,8 @@
 // reis-sw.js — Reisi lehe võrguta töö ja õhtune teavitus. Kehtib AINULT aadressidel /reis/...
 // (ülejäänud Royali rakendust see ei puuduta, seal on endiselt sw.js).
-const VARU = 'reis-v2';
+const VARU = 'reis-v3';
 const LEHT = '/reis/leht';
-const FAILID = ['/aipilt.js', '/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css', '/icons/reis-192.png', '/vendor/geist/geist-latin-wght-normal.woff2', '/vendor/geist/geist-latin-ext-wght-normal.woff2'];
+const FAILID = ['/aipilt.js', '/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css', '/icons/reis-192.png', '/vendor/geist/geist-latin-wght-normal.woff2', '/vendor/geist/geist-latin-ext-wght-normal.woff2', '/vendor/fraunces/fraunces-latin-opsz-normal.woff2', '/vendor/fraunces/fraunces-latin-opsz-italic.woff2', '/vendor/fraunces/fraunces-latin-ext-opsz-normal.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VARU).then(c => c.addAll(FAILID)).then(() => self.skipWaiting()));

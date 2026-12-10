@@ -19,7 +19,11 @@
 <style>
   @font-face { font-family:"Geist"; src:url(/vendor/geist/geist-latin-wght-normal.woff2) format("woff2"); font-weight:100 900; font-display:swap; unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212; }
   @font-face { font-family:"Geist"; src:url(/vendor/geist/geist-latin-ext-wght-normal.woff2) format("woff2"); font-weight:100 900; font-display:swap; unicode-range:U+0100-02BA,U+1E00-1E9F; }
-  :root { --lag:#0B3A42; --lag2:#15525C; --lagh:#9CC3C6; --ink:#0D1F23; --hall:#5E7377; --joon:#E4EBEB; --pind:#F1F5F5; --papaia:#FF7847; --papaiat:#2A0D02; --punane:#CF3048; --ok:#0B8560;
+  @font-face { font-family:"Fraunces"; src:url(/vendor/fraunces/fraunces-latin-opsz-normal.woff2) format("woff2"); font-weight:100 900; font-display:swap; unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212; }
+  @font-face { font-family:"Fraunces"; src:url(/vendor/fraunces/fraunces-latin-ext-opsz-normal.woff2) format("woff2"); font-weight:100 900; font-display:swap; unicode-range:U+0100-02BA,U+1E00-1E9F; }
+  @font-face { font-family:"Fraunces"; font-style:italic; src:url(/vendor/fraunces/fraunces-latin-opsz-italic.woff2) format("woff2"); font-weight:100 900; font-display:swap; unicode-range:U+0000-00FF,U+2000-206F,U+20AC; }
+  :root { --kreem:#F6F0E7; --kreem2:#FFFBF5; --serif:"Fraunces",Georgia,"Times New Roman",serif; --oran:#E2643F;
+    --lag:#0B3A42; --lag2:#15525C; --lagh:#9CC3C6; --ink:#0D1F23; --hall:#5E7377; --joon:#E4EBEB; --pind:#F1F5F5; --papaia:#FF7847; --papaiat:#2A0D02; --punane:#CF3048; --ok:#0B8560;
     --at:env(safe-area-inset-top,0px); --ab:env(safe-area-inset-bottom,0px); }
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
   html,body { height:100%; overflow:hidden; background:var(--lag); }
@@ -28,7 +32,7 @@
   button { border:0; background:none; cursor:pointer; }
   [hidden] { display:none !important; }
   .ic { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; flex:none; display:block; }
-  #app { height:100%; display:flex; flex-direction:column; max-width:520px; margin:0 auto; background:#fff; }
+  #app { height:100%; display:flex; flex-direction:column; max-width:520px; margin:0 auto; background:var(--kreem); }
   header { background:var(--lag); color:#fff; padding:calc(var(--at) + 10px) 8px 10px 20px; display:flex; align-items:center; gap:4px; flex:none; position:relative; }
   header h1 { font-size:16px; font-weight:600; letter-spacing:-.2px; }
   header p { font-size:13px; color:var(--lagh); }
@@ -44,9 +48,9 @@
   #fakt { display:flex; align-items:flex-start; gap:6px; background:#FFF0E9; color:#4A1D0A; font-size:14.5px; line-height:1.4; padding:11px 8px 11px 20px; flex:none; } #fakt p { flex:1; } #fakt b { display:block; font-weight:600; } #fakt button { width:40px; height:40px; margin:-8px 0; display:grid; place-items:center; flex:none; }
   main { flex:1; min-height:0; position:relative; background:#fff; }
   .vaade { position:absolute; inset:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
-  nav { flex:none; background:#fff; border-top:1px solid var(--joon); display:grid; grid-template-columns:repeat(4,1fr); padding-bottom:var(--ab); }
-  nav button { padding:8px 0 6px; font-size:11px; font-weight:500; color:#7F9296; display:flex; flex-direction:column; align-items:center; gap:3px; }
-  nav button.on { color:var(--lag); font-weight:600; } nav button.on .ic { stroke-width:2.2; }
+  #nav { flex:none; background:var(--lag); display:grid; grid-template-columns:repeat(4,1fr); padding:0 8px var(--ab); }
+  #nav button { padding:9px 0 7px; font-size:12px; font-weight:500; color:#A9C9CB; display:flex; flex-direction:column; align-items:center; gap:3px; box-shadow:inset 0 -3px transparent; }
+  #nav button.on { color:#FF8A5C; font-weight:600; box-shadow:inset 0 -3px var(--papaia); } #nav button.on .ic { stroke-width:2.2; }
 
   /* Lisa: iga sektor on omal pinnal */
   #v-lisa { display:flex; flex-direction:column; background:var(--pind); }
@@ -68,7 +72,7 @@
   #o-mark, #o-kat { background:#fff; margin:8px 10px 0; border-radius:18px; padding:10px 14px; box-shadow:0 1px 2px rgba(11,58,66,.06); border-left:4px solid #FFB494; transition:border-color .2s; }
   #o-mark.olemas, #o-kat.olemas { border-left-color:#7FD3B4; } #o-mark.puudu, #o-kat.puudu { border-left-color:var(--punane); }
   #l-mark { width:100%; border:0; border-bottom:1.5px solid var(--joon); border-radius:0; padding:2px 0 7px; font-size:18px; background:none; -webkit-appearance:none; appearance:none; outline:0; } #l-mark::placeholder { color:#A3B2B5; } #l-mark:focus { border-color:var(--lag); } .osa.puudu #l-mark { border-color:var(--punane); }
-  .tegu { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin:10px 0 0; }
+  .tegu { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:10px 0 0; }
   .tegu > * { position:relative; display:flex; align-items:center; justify-content:center; gap:5px; border-radius:10px; padding:8px 4px; font-size:13px; font-weight:500; color:var(--hall); white-space:nowrap; overflow:hidden; min-width:0; cursor:pointer; }
   .tegu .ic { width:17px; height:17px; }
   .tegu > * { background:var(--pind); }
@@ -143,35 +147,148 @@
   #teade { position:fixed; left:50%; transform:translateX(-50%); top:calc(var(--at) + 70px); background:#06191D; color:#fff; border-radius:16px; padding:13px 18px; font-weight:500; font-size:15px; z-index:60; display:flex; gap:16px; width:max-content; max-width:92%; align-items:center; box-shadow:0 8px 28px rgba(5,24,28,.35); } #teade button { color:#FFA98A; font-weight:600; white-space:nowrap; }
   #lukk { position:fixed; inset:0; z-index:70; background:var(--lag); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px; gap:18px; font-size:18px; } #lukk .ic { width:44px; height:44px; stroke-width:1.4; }
   button:focus-visible, label:focus-within:has(input:focus-visible):not(.v) { outline:2px solid var(--papaia); outline-offset:1px; }
+  /* ══ AVALEHT JA HETKED (dets 2026) ══ */
+  header { gap:10px; }
+  .logo { font-family:var(--serif); font-size:21px; color:#fff; white-space:nowrap; letter-spacing:-.01em; } .logo b { font-weight:700; } .logo span { opacity:.55; margin:0 6px; } .logo i { font-weight:400; }
+  .kes { margin-left:auto; display:flex; align-items:center; gap:7px; font-size:14px; color:#DCEBEA; min-width:0; } .kes span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .kes .ic { width:20px; height:20px; }
+  .ylanav { display:none; }
+  main { background:var(--kreem); }
+  #v-reis { background:var(--kreem); }
+  .hero { position:relative; isolation:isolate; display:flex; min-height:470px; background-color:#E9C4A4; background-size:cover; background-position:center; }
+  .hero.vaike { background-image:radial-gradient(circle at 74% 55%, #FFF6D6 0 1.6%, rgba(255,226,160,.9) 1.9%, rgba(255,196,130,0) 13%), linear-gradient(180deg, #F7DCC2 0%, #F4C6A2 32%, #EFAA84 55%, #78ADA9 55.4%, #3E8D8F 74%, #2A6A6E 100%); }
+  .hero::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg, rgba(250,244,236,.93) 0%, rgba(250,244,236,.72) 42%, rgba(250,244,236,.18) 68%, rgba(250,244,236,0) 100%); }
+  .hero-sisu { display:flex; flex-direction:column; width:100%; padding:26px 20px 22px; }
+  .eel { font-family:var(--serif); font-style:italic; font-size:21px; color:#22363A; }
+  .hero h1 { font-family:var(--serif); font-weight:700; font-size:clamp(44px,12vw,104px); line-height:.96; letter-spacing:-.025em; color:#0D1F23; margin:6px 0 14px; font-variation-settings:"opsz" 144; overflow-wrap:anywhere; }
+  .loendur { display:flex; align-items:center; gap:9px; font-size:17px; font-weight:500; color:#1A2E32; } .loendur .ic { width:20px; height:20px; }
+  .hnupud { display:flex; flex-direction:column; gap:10px; margin-top:auto; padding-top:26px; }
+  .hnupud button { display:flex; align-items:center; justify-content:center; gap:11px; border-radius:14px; padding:14px 22px; font-family:var(--serif); font-size:21px; font-weight:600; transition:transform .1s, filter .15s; } .hnupud button:active { transform:scale(.985); }
+  .hnupud .ic { width:24px; height:24px; }
+  .lisakulu { background:var(--oran); color:#fff; box-shadow:0 10px 24px -12px rgba(160,50,15,.8); } .lisakulu:hover { filter:brightness(1.05); }
+  .hetknupp { background:rgba(255,251,245,.95); color:#0D1F23; box-shadow:0 8px 22px -14px rgba(20,30,30,.6); border:1px solid rgba(13,31,35,.12); }
+  .kaasnupp { position:absolute; top:12px; right:12px; display:flex; align-items:center; gap:6px; padding:7px 12px; border-radius:99px; background:rgba(13,31,35,.5); color:#fff; font-size:13px; font-weight:500; cursor:pointer; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); } .kaasnupp .ic { width:16px; height:16px; } .kaasnupp input { position:absolute; width:1px; height:1px; opacity:0; }
+  .reis-all { padding:14px 14px 34px; }
+  .kulurida { width:100%; display:flex; align-items:center; gap:14px; background:var(--kreem2); border-radius:16px; padding:15px 18px; text-align:left; box-shadow:0 1px 2px rgba(60,40,10,.06), 0 10px 26px -18px rgba(60,40,10,.45); }
+  .kulurida > span { font-family:var(--serif); font-size:19px; font-weight:600; } .kulurida small { display:block; color:var(--hall); font-size:13px; font-family:"Geist",sans-serif; font-weight:400; } .kulurida small:empty { display:none; } .kulurida b { margin-left:auto; font-family:var(--serif); font-size:23px; font-weight:700; white-space:nowrap; } .kulurida .ic { width:24px; height:24px; color:#22363A; }
+  .serif { font-family:var(--serif); font-weight:700; letter-spacing:-.015em; }
+  .reis-all h2 { font-size:clamp(26px,3.4vw,40px); padding:26px 4px 12px; }
+  .hgrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .hkaart { position:relative; aspect-ratio:4/3; border-radius:16px; overflow:hidden; background:#E7DCCB; display:block; width:100%; }
+  .hkaart img, .hkaart video, .hmos img, .hmos video, .pgrid video { width:100%; height:100%; object-fit:cover; display:block; }
+  .hkaart .lause { position:absolute; left:0; right:0; bottom:0; padding:28px 12px 10px; color:#fff; font-size:14px; font-weight:500; text-align:left; background:linear-gradient(transparent, rgba(0,0,0,.62)); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .play { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:44px; height:44px; border-radius:50%; background:rgba(0,0,0,.45); color:#fff; display:grid; place-items:center; pointer-events:none; } .play .ic { width:20px; height:20px; fill:currentColor; margin-left:3px; }
+  .tyhjus { border:1.5px dashed #CDBFA9; background:rgba(255,251,245,.6); color:#7A6A52; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; font-size:14px; font-weight:500; }
+  .filmkaart { grid-column:1/-1; display:flex; align-items:center; justify-content:center; gap:12px; padding:14px; border-radius:16px; border:1.5px solid #E2D6C4; background:var(--kreem2); color:#22363A; }
+  .filmkaart span { font-family:var(--serif); font-size:20px; font-weight:700; } .filmkaart small { color:var(--hall); font-size:13px; } .filmkaart .ic { width:28px; height:28px; }
+  /* Hetked-vaade */
+  .hpealne { display:flex; align-items:center; gap:10px; padding:14px 14px 4px; flex-wrap:wrap; }
+  .seg { display:flex; background:#EAE1D3; border-radius:12px; padding:3px; }
+  .seg button { display:flex; align-items:center; gap:6px; padding:8px 14px; border-radius:9px; font-size:14px; font-weight:500; color:#4B5B5E; } .seg button .ic { width:16px; height:16px; } .seg .on { background:#fff; color:var(--ink); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .vaikenupp { margin-left:auto; display:flex; align-items:center; gap:7px; background:var(--oran); color:#fff; border-radius:12px; padding:9px 14px; font-size:14px; font-weight:600; } .vaikenupp .ic { width:17px; height:17px; }
+  .filmiinfo { margin:8px 14px 0; padding:11px 14px; border-radius:12px; background:#FFF1E8; color:#6A3115; font-size:14px; line-height:1.45; }
+  .hpaev { font-family:var(--serif); font-size:20px; font-weight:700; padding:20px 16px 8px; }
+  .hetk { margin:0 14px 12px; background:var(--kreem2); border-radius:16px; overflow:hidden; box-shadow:0 1px 2px rgba(60,40,10,.06); }
+  .hmos { display:grid; grid-template-columns:repeat(3,1fr); gap:3px; } .hmos.n1 { grid-template-columns:1fr; } .hmos.n2 { grid-template-columns:1fr 1fr; }
+  .hmos > button { position:relative; aspect-ratio:1; overflow:hidden; background:#E7DCCB; } .hmos.n1 > button { aspect-ratio:16/10; }
+  .hmos .fm { position:absolute; right:6px; top:6px; background:rgba(0,0,0,.45); color:#fff; border-radius:8px; padding:3px 5px; } .hmos .fm .ic { width:15px; height:15px; }
+  .hinfo { display:block; width:100%; text-align:left; padding:11px 14px 12px; } .hinfo b { display:block; font-weight:600; } .hinfo small { display:block; color:var(--hall); font-size:13px; margin-top:2px; }
+  /* Lisa kulu / hetk: päis tagasi-nupuga */
+  .vpea { display:flex; align-items:center; gap:6px; margin:0 0 6px -8px; } .vpea .tagasi { width:40px; height:40px; display:grid; place-items:center; border-radius:50%; }
+  .vpea b { font-family:var(--serif); font-size:20px; font-weight:700; }
+  #o-summa .vpea { color:#fff; padding-top:4px; } #o-summa .vpea .tagasi:active { background:rgba(255,255,255,.1); }
+  #o-mark .osanimi::after { content:"valikuline"; background:none; color:#8A9B9E; font-weight:500; padding:0; }
+  #o-mark { border-left-color:var(--joon); }
+  .lohvihje { display:none; font-size:12.5px; color:var(--hall); margin:7px 2px 0; }
+  #v-hetk { background:var(--kreem); }
+  .kitsas { padding:10px 16px 30px; }
+  .kitsas .vpea { margin-bottom:10px; }
+  .mvalik { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+  .mvalik label { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; min-height:132px; border-radius:18px; background:var(--kreem2); border:1.5px dashed #CDBFA9; color:#22363A; font-weight:600; text-align:center; padding:12px; cursor:pointer; } .mvalik label small { font-weight:400; color:var(--hall); font-size:13px; } .mvalik .ic { width:30px; height:30px; } .mvalik input { position:absolute; width:1px; height:1px; opacity:0; }
+  .mvalik label.ainus { grid-column:1/-1; }
+  #h-meedia .pgrid > span { position:relative; }
+  .filmvalik { display:flex; align-items:center; gap:12px; padding:13px 14px; border-radius:14px; background:var(--kreem2); border:1px solid #E7DCCB; margin:4px 0 16px; font-weight:600; cursor:pointer; } .filmvalik input { width:22px; height:22px; accent-color:var(--oran); flex:none; } .filmvalik small { display:block; font-weight:400; color:var(--hall); font-size:13px; }
+  #v-hetk .v input, #v-hetk .v select { background:#fff; }
+  #lohista { position:fixed; inset:12px; z-index:80; border:3px dashed var(--oran); border-radius:24px; background:rgba(255,250,244,.93); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; font-family:var(--serif); font-size:28px; font-weight:700; color:#22363A; pointer-events:none; } #lohista .ic { width:48px; height:48px; color:var(--oran); }
+  #vaatur video { max-width:100%; max-height:100%; background:#000; }
+  #vaatur .ic.film { fill:none; }
+  .kuluseg { margin:12px 14px 2px; display:inline-flex; }
+  @media (pointer:fine) { .lohvihje { display:block; } }
+  @media (min-width:860px) {
+    #app { max-width:none; }
+    header { padding:16px max(28px, calc(50% - 600px)); } .logo { font-size:27px; }
+    .ylanav { display:flex; gap:4px; margin-left:28px; }
+    .ylanav button { display:flex; align-items:center; gap:8px; padding:8px 14px; border-radius:10px; color:#BFD9DA; font-size:15px; font-weight:500; } .ylanav button .ic { width:18px; height:18px; }
+    .ylanav button.on { background:rgba(255,255,255,.13); color:#fff; } .ylanav button:hover { color:#fff; }
+    .kes { font-size:16px; } #nav { display:none; }
+    .hero { min-height:clamp(480px,64vh,640px); }
+    .hero::before { background:linear-gradient(90deg, rgba(250,244,236,.92) 0%, rgba(250,244,236,.72) 30%, rgba(250,244,236,.12) 58%, rgba(250,244,236,0) 72%); }
+    .hero-sisu { padding:58px 24px 56px max(6%, calc(50% - 560px)); max-width:calc(860px + max(0px, 50% - 620px)); }
+    .eel { font-size:clamp(26px,2.6vw,36px); } .loendur { font-size:21px; }
+    .hnupud { flex-direction:row; gap:16px; margin-top:34px; padding-top:0; } .hnupud button { min-width:230px; padding:18px 28px; font-size:25px; }
+    .kaasnupp { top:18px; right:20px; }
+    .reis-all { padding:20px 3% 50px; max-width:1240px; margin:0 auto; } .kulurida { padding:20px 26px; } .kulurida > span { font-size:22px; } .kulurida b { font-size:28px; }
+    .hgrid { grid-template-columns:1fr 1fr .42fr; gap:18px; } .hkaart { aspect-ratio:16/10; }
+    .filmkaart { grid-column:auto; flex-direction:column; gap:10px; } .filmkaart .ic { width:52px; height:52px; } .filmkaart span { font-size:26px; } .filmkaart small { text-align:center; }
+    #v-lisa, #v-hetk { left:calc(50% - 290px); right:calc(50% - 290px); }
+    #v-lisa { border-radius:0 0 22px 22px; }
+    .sisu, #v-hetked > div { max-width:760px; margin:0 auto; }
+    .hmos.n1 > button { aspect-ratio:16/9; }
+  }
   @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
-<svg style="display:none" aria-hidden="true"><symbol id="i-utensils" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /> <path d="M7 2v20" /> <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7" /></symbol><symbol id="i-shopping-basket" viewBox="0 0 24 24"><path d="m15 11-1 9" /> <path d="m19 11-4-7" /> <path d="M2 11h20" /> <path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4" /> <path d="M4.5 15.5h15" /> <path d="m5 11 4-7" /> <path d="m9 11 1 9" /></symbol><symbol id="i-car-taxi-front" viewBox="0 0 24 24"><path d="M10 2h4" /> <path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8" /> <path d="M7 14h.01" /> <path d="M17 14h.01" /> <rect width="18" height="8" x="3" y="10" rx="2" /> <path d="M5 18v2" /> <path d="M19 18v2" /></symbol><symbol id="i-bed-double" viewBox="0 0 24 24"><path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8" /> <path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4" /> <path d="M12 4v6" /> <path d="M2 18h20" /></symbol><symbol id="i-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" /> <path d="M13 5v2" /> <path d="M13 17v2" /> <path d="M13 11v2" /></symbol><symbol id="i-shopping-bag" viewBox="0 0 24 24"><path d="M16 10a4 4 0 0 1-8 0" /> <path d="M3.103 6.034h17.794" /> <path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z" /></symbol><symbol id="i-plane" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2" /></symbol><symbol id="i-package" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" /> <path d="M12 22V12" /> <polyline points="3.29 7 12 12 20.71 7" /> <path d="m7.5 4.27 9 5.15" /></symbol><symbol id="i-receipt-text" viewBox="0 0 24 24"><path d="M13 16H8" /> <path d="M14 8H8" /> <path d="M16 12H8" /> <path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z" /></symbol><symbol id="i-images" viewBox="0 0 24 24"><path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16" /> <path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2" /> <circle cx="13" cy="7" r="1" fill="currentColor" /> <rect x="8" y="2" width="14" height="14" rx="2" /></symbol><symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /></symbol><symbol id="i-credit-card" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2" /> <line x1="2" x2="22" y1="10" y2="10" /> <path d="M6 14h2" /></symbol><symbol id="i-map-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /> <circle cx="12" cy="10" r="3" /></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h.01" /> <path d="M3 12h.01" /> <path d="M3 19h.01" /> <path d="M8 5h13" /> <path d="M8 12h13" /> <path d="M8 19h13" /></symbol><symbol id="i-map" viewBox="0 0 24 24"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /></symbol><symbol id="i-chart-column" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16" /> <path d="M18 17V9" /> <path d="M13 17V5" /> <path d="M8 17v-3" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></symbol><symbol id="i-delete" viewBox="0 0 24 24"><path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z" /> <path d="m12 9 6 6" /> <path d="m18 9-6 6" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol><symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol><symbol id="i-cloud-upload" viewBox="0 0 24 24"><path d="M12 13v8" /> <path d="M5 16.75A7 7 0 1 1 15.71 9h1.79a4.5 4.5 0 0 1 1.5 8.742" /> <path d="m9 16 3-3 3 3" /></symbol></svg>
+<svg style="display:none" aria-hidden="true"><symbol id="i-utensils" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /> <path d="M7 2v20" /> <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7" /></symbol><symbol id="i-shopping-basket" viewBox="0 0 24 24"><path d="m15 11-1 9" /> <path d="m19 11-4-7" /> <path d="M2 11h20" /> <path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4" /> <path d="M4.5 15.5h15" /> <path d="m5 11 4-7" /> <path d="m9 11 1 9" /></symbol><symbol id="i-car-taxi-front" viewBox="0 0 24 24"><path d="M10 2h4" /> <path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8" /> <path d="M7 14h.01" /> <path d="M17 14h.01" /> <rect width="18" height="8" x="3" y="10" rx="2" /> <path d="M5 18v2" /> <path d="M19 18v2" /></symbol><symbol id="i-bed-double" viewBox="0 0 24 24"><path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8" /> <path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4" /> <path d="M12 4v6" /> <path d="M2 18h20" /></symbol><symbol id="i-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" /> <path d="M13 5v2" /> <path d="M13 17v2" /> <path d="M13 11v2" /></symbol><symbol id="i-shopping-bag" viewBox="0 0 24 24"><path d="M16 10a4 4 0 0 1-8 0" /> <path d="M3.103 6.034h17.794" /> <path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z" /></symbol><symbol id="i-plane" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2" /></symbol><symbol id="i-package" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" /> <path d="M12 22V12" /> <polyline points="3.29 7 12 12 20.71 7" /> <path d="m7.5 4.27 9 5.15" /></symbol><symbol id="i-receipt-text" viewBox="0 0 24 24"><path d="M13 16H8" /> <path d="M14 8H8" /> <path d="M16 12H8" /> <path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z" /></symbol><symbol id="i-images" viewBox="0 0 24 24"><path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16" /> <path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2" /> <circle cx="13" cy="7" r="1" fill="currentColor" /> <rect x="8" y="2" width="14" height="14" rx="2" /></symbol><symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /></symbol><symbol id="i-credit-card" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2" /> <line x1="2" x2="22" y1="10" y2="10" /> <path d="M6 14h2" /></symbol><symbol id="i-map-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /> <circle cx="12" cy="10" r="3" /></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h.01" /> <path d="M3 12h.01" /> <path d="M3 19h.01" /> <path d="M8 5h13" /> <path d="M8 12h13" /> <path d="M8 19h13" /></symbol><symbol id="i-map" viewBox="0 0 24 24"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /></symbol><symbol id="i-chart-column" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16" /> <path d="M18 17V9" /> <path d="M13 17V5" /> <path d="M8 17v-3" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></symbol><symbol id="i-delete" viewBox="0 0 24 24"><path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z" /> <path d="m12 9 6 6" /> <path d="m18 9-6 6" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol><symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol><symbol id="i-cloud-upload" viewBox="0 0 24 24"><path d="M12 13v8" /> <path d="M5 16.75A7 7 0 1 1 15.71 9h1.79a4.5 4.5 0 0 1 1.5 8.742" /> <path d="m9 16 3-3 3 3" /></symbol><symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></symbol><symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></symbol><symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" /><circle cx="12" cy="13" r="3" /></symbol><symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></symbol><symbol id="i-film" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M7 3v18" /><path d="M17 3v18" /><path d="M3 7.5h4" /><path d="M3 12h4" /><path d="M3 16.5h4" /><path d="M17 7.5h4" /><path d="M17 12h4" /><path d="M17 16.5h4" /><path d="m10.5 9.5 3.5 2.5-3.5 2.5z" /></symbol><symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4.5v15l13-7.5z" /></symbol></svg>
 <div id="app">
-  <header><div><h1 id="h-nimi">Reis</h1><p id="h-paev">&nbsp;</p></div><div class="tana"><span id="h-summa">0 €</span><small>täna</small></div><button id="uuenda" aria-label="Värskenda"><svg class="ic"><use href="#i-refresh-cw"/></svg></button></header>
-  <div id="kulg"><i><b id="kulg-b"></b></i></div>
+  <header><div class="logo"><b>Royalco</b><span>/</span><i>Reis</i></div><nav class="ylanav" id="nav2" aria-label="Vaated"></nav><div class="kes"><svg class="ic"><use href="#i-users"/></svg><span id="h-kes"></span></div><button id="uuenda" aria-label="Värskenda"><svg class="ic"><use href="#i-refresh-cw"/></svg></button></header>
   <button id="ootel" hidden></button>
   <div id="vihje" hidden></div>
   <div id="fakt" hidden></div>
   <main>
-    <section class="vaade" id="v-lisa">
-      <div class="osa" id="o-summa"><p class="osanimi">Summa ja valuuta</p>
+    <section class="vaade" id="v-reis">
+      <div class="hero vaike" id="hero">
+        <div class="hero-sisu">
+          <p class="eel">Meie reisipäevik</p>
+          <h1 id="r-nimi">Reis</h1>
+          <p class="loendur"><svg class="ic"><use href="#i-calendar"/></svg><span id="r-loendur"></span></p>
+          <div class="hnupud">
+            <button class="lisakulu" id="ava-kulu"><svg class="ic"><use href="#i-receipt-text"/></svg>Lisa kulu</button>
+            <button class="hetknupp" data-uus><svg class="ic"><use href="#i-camera"/></svg>Lisa hetk</button>
+          </div>
+        </div>
+        <label class="kaasnupp" title="Vaheta kaanepilt"><svg class="ic"><use href="#i-image"/></svg><span>Kaanepilt</span><input type="file" id="kaas-fail" accept="image/*"></label>
+      </div>
+      <div class="reis-all">
+        <button class="kulurida" id="r-kulud"><svg class="ic"><use href="#i-wallet"/></svg><span>Reisi kulud<small id="r-tana"></small></span><b id="r-kokku">0,00 €</b></button>
+        <h2 class="serif">Meie hetked</h2>
+        <div class="hgrid" id="r-hetked"></div>
+      </div>
+    </section>
+    <section class="vaade" id="v-lisa" hidden>
+      <div class="osa" id="o-summa"><div class="vpea"><button class="tagasi" data-tagasi aria-label="Tagasi"><svg class="ic"><use href="#i-arrow-left"/></svg></button><b>Lisa kulu</b></div><p class="osanimi">Summa ja valuuta</p>
         <div class="summa"><b id="l-summa" class="null">0</b><i id="l-sym"></i><span class="eur" id="l-eur"></span></div>
         <div class="val" id="l-val"></div></div>
       <div class="osa" id="o-mark"><label class="osanimi" for="l-mark">Märkus</label>
         <input id="l-mark" maxlength="300" enterkeyhint="done" autocomplete="off" placeholder="Mis see oli? nt lõuna rannas">
         <div class="tegu">
-        <label id="k-foto"><svg class="ic"><use href="#i-receipt-text"/></svg><span id="l-fototekst">Tšekk</span><input type="file" id="l-foto" accept="image/*,application/pdf"></label>
-        <button id="k-pildid"><svg class="ic"><use href="#i-images"/></svg><span id="l-pilditekst">Pildid</span></button>
+        <button id="k-foto"><svg class="ic"><use href="#i-receipt-text"/></svg><span id="l-fototekst">Tšekk</span></button>
         <label id="k-kp"><svg class="ic"><use href="#i-calendar"/></svg><span id="l-kptekst">Täna</span><input type="date" id="l-kp"></label>
         <button id="k-ette"><svg class="ic"><use href="#i-credit-card"/></svg><span id="l-ettetekst">Ettemaks</span></button>
-      </div></div>
+      </div><p class="lohvihje">Tšeki võid ka aknasse lohistada. Summa saad kirjutada klaviatuuriga.</p></div>
       <div class="osa" id="o-kat"><p class="osanimi">Mis laadi kulu</p><div class="kat" id="l-kat"></div></div>
-      <input type="file" id="l-pildid" accept="image/*" multiple hidden>
+      <input type="file" id="l-foto" accept="image/*,application/pdf" hidden>
       <div class="osa" id="o-num"><div class="num" id="l-num"></div></div>
       <button class="peanupp" id="l-ok">Salvesta</button>
     </section>
+    <section class="vaade" id="v-hetk" hidden><div class="kitsas">
+      <div class="vpea"><button class="tagasi" data-tagasi aria-label="Tagasi"><svg class="ic"><use href="#i-arrow-left"/></svg></button><b>Lisa hetk</b></div>
+      <div id="h-meedia"></div>
+      <label class="v"><span>Üks lause (valikuline)</span><input id="h-t" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="nt Lapsed nägid esimest korda elevanti"></label>
+      <div class="kaks"><label class="v"><span>Kuupäev</span><input type="date" id="h-d"></label><label class="v"><span>Koht (valikuline)</span><select id="h-k"></select></label></div>
+      <label class="filmvalik"><input type="checkbox" id="h-f"><svg class="ic"><use href="#i-film"/></svg><span>Lisa reisifilmi<small>Pildid ja videod lähevad reisifilmi valikusse</small></span></label>
+      <button class="peanupp" id="h-ok">Salvesta hetk</button>
+    </div></section>
+    <section class="vaade" id="v-hetked" hidden><div id="hetked"></div></section>
     <section class="vaade" id="v-kulud" hidden><div class="sisu" id="kulud"></div></section>
     <section class="vaade" id="v-kaart" hidden>
       <div class="paevad" id="paevad"></div><div id="kaart"></div>
@@ -186,6 +303,7 @@
 <div id="vaatur" hidden></div>
 <div id="teade" role="status" hidden></div>
 <div id="lukk" hidden></div>
+<div id="lohista" hidden></div>
 <script src="/vendor/leaflet/leaflet.js"></script>
 <script src="/aipilt.js"></script>
 <script>
@@ -216,7 +334,7 @@ var salv = function (k, v) { try { if (v === undefined) return localStorage.getI
 
 var A = null;      // serverist saadud andmed
 var J = [];        // järjekord: veel saatmata kirjed
-var tab = 'lisa';
+var tab = 'reis';
 try { A = JSON.parse(salv('andmed') || 'null'); } catch (e) {}
 var andmed = function () { return A || { mina:'', reis:{ nimi:'Reis', algus:'2000-01-01', lopp:'2000-01-01', valuutad:['EUR'] }, kursid:{ EUR:1 }, kulud:[], kohad:[] }; };
 
@@ -278,10 +396,11 @@ async function saadaJ() {
       if (x.tyyp === 'pilt' && J.some(function (y) { return y.kid === x.andmed.kirje_kid; })) continue;
       var fd = new FormData();
       Object.keys(x.andmed).forEach(function (k) { if (x.andmed[k] != null) fd.append(k, x.andmed[k]); });
-      if (x.foto) fd.append('foto', new Blob([x.foto], { type:x.fotoTyyp }), x.fotoTyyp === 'application/pdf' ? 'tsekk.pdf' : 'tsekk.jpg');
+      var vid = /^video\//.test(x.fotoTyyp || '');
+      if (x.foto) fd.append('foto', new Blob([x.foto], { type:x.fotoTyyp }), x.fotoTyyp === 'application/pdf' ? 'tsekk.pdf' : vid ? 'video.' + (/quicktime/.test(x.fotoTyyp) ? 'mov' : /webm/.test(x.fotoTyyp) ? 'webm' : 'mp4') : 'pilt.jpg');
       x.saadan = true;
       var d;
-      try { d = await api(TEE[x.tyyp], { method:'POST', body:fd }, 90000); } finally { x.saadan = false; }
+      try { d = await api(TEE[x.tyyp], { method:'POST', body:fd }, vid ? 600000 : 90000); } finally { x.saadan = false; }
       if (d.ok) {
         saadeti = true;
         if (x.tyhista) await api(TEE[x.tyyp] + '/' + x.kid, { method:'DELETE' });
@@ -353,9 +472,9 @@ function vaikeVal() {
 }
 function lKp() { return L.kp || tana(); }
 function lEtte() { return L.ette == null ? lKp() < andmed().reis.algus : L.ette; }
-// Kohustuslikud osad: summa (koos valuutaga), märkus ja kulu laad
+// Kohustuslikud osad: summa (koos valuutaga) ja kulu laad. Märkus ja tšekk on valikulised.
 function puudu() {
-  return [arv(L.s) > 0 ? null : ['summa', 'summa'], L.mark.trim() ? null : ['mark', 'märkus'], L.kat ? null : ['kat', 'kulu laad']].filter(Boolean);
+  return [arv(L.s) > 0 ? null : ['summa', 'summa'], L.kat ? null : ['kat', 'kulu laad']].filter(Boolean);
 }
 function joonistaLisa() {
   var vl = andmed().reis.valuutad.slice();
@@ -371,25 +490,33 @@ function joonistaLisa() {
     + '<label>…<select aria-label="Muu valuuta"><option></option>' + MUUD_VAL.map(function (v) { return '<option>' + v + '</option>'; }).join('') + '</select></label>';
   $('l-kat').innerHTML = KAT.map(function (k) { return '<button style="--k:' + k[3] + '" data-k="' + k[0] + '" aria-pressed="' + (k[0] === L.kat) + '" class="' + (k[0] === L.kat ? 'on' : '') + '"><span>' + ic(k[1]) + '</span>' + k[2] + '</button>'; }).join('');
   $('k-foto').classList.toggle('on', !!L.foto); $('l-fototekst').textContent = 'Tšekk';
-  $('k-pildid').classList.toggle('on', !!L.pildid.length); $('l-pilditekst').textContent = L.pildid.length ? 'Pildid ' + L.pildid.length : 'Pildid';
 if ($('l-mark').value !== L.mark && document.activeElement !== $('l-mark')) $('l-mark').value = L.mark;
   $('k-kp').classList.toggle('on', lKp() !== tana()); $('l-kptekst').textContent = lKp() === tana() ? 'Täna' : kpNimi(lKp()); $('l-kp').value = lKp();
   $('k-ette').classList.toggle('on', lEtte()); $('l-ettetekst').textContent = 'Ettemaks';
   var pu = puudu();
-  [['summa'],['mark'],['kat']].forEach(function (o) {
+  [['summa'],['kat']].forEach(function (o) {
     var el = $('o-' + o[0]), p = pu.some(function (x) { return x[0] === o[0]; });
     el.classList.toggle('olemas', !p); el.classList.toggle('puudu', p && !!L.proovis);
   });
   $('l-ok').disabled = !A || L.loen;
 }
 $('l-num').innerHTML = ['1','2','3','4','5','6','7','8','9',',','0','⌫'].map(function (x) { return '<button data-n="' + x + '"' + (x === '⌫' ? ' aria-label="Kustuta"' : '') + '>' + (x === '⌫' ? ic('delete') : x) + '</button>'; }).join('');
-$('l-num').onclick = function (e) {
-  var b = e.target.closest('button'); if (!b) return; var x = b.dataset.n;
+$('l-num').onclick = function (e) { var b = e.target.closest('button'); if (b) sisesta(b.dataset.n); };
+function sisesta(x) {
   if (x === '⌫') L.s = L.s.slice(0, -1);
   else if (x === ',') { if (L.s.indexOf(',') < 0) L.s = (L.s || '0') + ','; }
   else { var o = L.s.split(','); if (o.length > 1 ? o[1].length < 2 : o[0].length < 8) L.s = L.s === '0' ? x : L.s + x; }
   joonistaLisa();
-};
+}
+// Arvutis: summa klaviatuurilt, Enter salvestab, Esc viib avalehele
+document.addEventListener('keydown', function (e) {
+  if (tab !== 'lisa' || !$('kate').hidden || !$('vaatur').hidden || e.metaKey || e.ctrlKey || e.altKey) return;
+  var t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+  var k = e.key === '.' ? ',' : e.key === 'Backspace' ? '⌫' : e.key;
+  if (/^[0-9,⌫]$/.test(k)) { e.preventDefault(); sisesta(k); }
+  else if (e.key === 'Enter') { e.preventDefault(); $('l-ok').click(); }
+  else if (e.key === 'Escape') { tab = 'reis'; joonista(); }
+});
 $('l-kat').onclick = function (e) { var b = e.target.closest('button'); if (b) { L.kat = b.dataset.k; joonistaLisa(); } };
 function panVal(v) { valuuta = v; salv('valuuta', v + '|' + tana()); joonistaLisa(); }
 $('l-val').onclick = function (e) { var b = e.target.closest('button'); if (b) panVal(b.dataset.v); };
@@ -401,13 +528,6 @@ $('l-mark').onkeydown = function (e) { if (e.key === 'Enter') this.blur(); };
 $('l-mark').onblur = function () { window.scrollTo(0, 0); }; // iPhone jätab lehe pärast klaviatuuri nihkesse
 // ── PILDID ──
 var MAX_PILTE = 10;
-$('k-pildid').onclick = function () {
-  if (!L.pildid.length) return $('l-pildid').click();
-  aken('Pildid', '<div id="p-v"></div><button class="peanupp">Valmis</button>');
-  valija($('p-v'), L.pildid, joonistaLisa);
-  $('aken').querySelector('.peanupp').onclick = sulge;
-};
-$('l-pildid').onchange = function (e) { lisaFailid(L.pildid, e.target.files, MAX_PILTE); e.target.value = ''; joonistaLisa(); };
 function lisaFailid(list, failid, max) {
   var f = Array.from(failid).filter(function (x) { return x.type.indexOf('image/') === 0; }), ruumi = max - list.length;
   f.slice(0, ruumi).forEach(function (x) { list.push(x); });
@@ -447,12 +567,12 @@ async function pildiAeg(f) {
   return '';
 }
 // Paneb pildid telefoni järjekorda (saadetakse ükshaaval, ka hiljem, kui netti pole)
-async function panePildid(kirje, failid, nupp) {
+async function panePildid(kirje, failid, nupp, lisa) {
   var kid = kirje.kid || kirje;
   for (var i = 0; i < failid.length; i++) {
     if (kirje.tagasi) return;
-    if (nupp) nupp.textContent = 'Salvestan pilti ' + (i + 1) + ' / ' + failid.length;
-    var x = { kid:uusKid(), voti:VOTI, tyyp:'pilt', andmed:{ kirje_kid:kid, tehtud:await pildiAeg(failid[i]), aeg:new Date().toISOString() } }; x.andmed.kid = x.kid;
+    if (nupp) nupp.textContent = 'Salvestan ' + (i + 1) + ' / ' + failid.length;
+    var x = { kid:uusKid(), voti:VOTI, tyyp:'pilt', andmed:Object.assign({ kirje_kid:kid, tehtud:await pildiAeg(failid[i]), aeg:new Date().toISOString() }, lisa || {}) }; x.andmed.kid = x.kid;
     await pane(x, failid[i], 1920);
   }
 }
@@ -460,15 +580,26 @@ function pildidOf(kid) {
   var s = (andmed().pildid || []).filter(function (p) { return p.kirje_kid === kid; }), on = {}; s.forEach(function (p) { on[p.kid] = 1; });
   return s.concat(J.filter(function (x) { return x.tyyp === 'pilt' && x.andmed.kirje_kid === kid && !x.tyhista && !on[x.kid]; }).map(function (x) {
     if (!x.vaade) x.vaade = URL.createObjectURL(new Blob([x.foto], { type:x.fotoTyyp }));
-    return { kid:x.kid, url:x.vaade, ootel:x };
+    return { kid:x.kid, url:x.vaade, ootel:x, tyyp:/^video\//.test(x.fotoTyyp || '') ? 'video' : 'pilt', tarn:!!x.andmed.tarn };
   }));
 }
-var pisi = function (p, n) { return p.ootel ? p.url : p.url.replace('/upload/', '/upload/c_fill,w_' + n + ',h_' + n + ',q_auto,f_auto/'); };
+var onVideo = function (p) { return p.tyyp === 'video'; };
+var pisi = function (p, n) {
+  if (p.ootel) return p.url;
+  if (onVideo(p)) return p.url.replace('/video/upload/', '/video/upload/so_0,c_fill,w_' + n + ',h_' + n + ',q_auto/').replace(/\.[a-z0-9]+$/i, '.jpg');
+  return p.url.replace('/upload/', '/upload/c_fill,w_' + n + ',h_' + n + ',q_auto,f_auto/');
+};
+// Telefoni .mov ei mängi igal pool — näitame Cloudinary H.264 mp4 koopiat
+var videoUrl = function (p) { return p.ootel ? p.url : p.url.replace('/video/upload/', '/video/upload/vc_h264,q_auto/').replace(/\.[a-z0-9]+$/i, '.mp4'); };
+function meediaHtml(p, n) {
+  if (!onVideo(p)) return '<img src="' + esc(pisi(p, n)) + '" alt="" loading="lazy">';
+  return (p.ootel ? '<video src="' + esc(p.url) + '#t=0.1" muted playsinline preload="metadata"></video>' : '<img src="' + esc(pisi(p, n)) + '" alt="" loading="lazy">') + '<span class="play">' + ic('play') + '</span>';
+}
 // Olemasoleva kirje pildid: vaatamine + juurde lisamine
 function galerii(el, kid) {
   function j() {
     var l = pildidOf(kid);
-    el.innerHTML = '<p class="psilt">Pildid ' + l.length + ' / ' + MAX_PILTE + '</p><div class="pgrid">' + l.map(function (p, i) { return '<button data-i="' + i + '" aria-label="Vaata pilti"><img src="' + esc(pisi(p, 240)) + '" alt="" loading="lazy">' + (p.ootel ? '<span class="m">' + ic(p.ootel.viga ? 'x' : 'cloud-upload') + '</span>' : p.tarn ? '<span class="m t">' + ic('star') + '</span>' : '') + '</button>'; }).join('')
+    el.innerHTML = '<p class="psilt">Pildid ' + l.length + ' / ' + MAX_PILTE + '</p><div class="pgrid">' + l.map(function (p, i) { return '<button data-i="' + i + '" aria-label="Vaata pilti">' + meediaHtml(p, 240) + (p.ootel ? '<span class="m">' + ic(p.ootel.viga ? 'x' : 'cloud-upload') + '</span>' : p.tarn ? '<span class="m t">' + ic('star') + '</span>' : '') + '</button>'; }).join('')
       + (l.length < MAX_PILTE ? '<label class="lisa" aria-label="Lisa pilte">' + ic('plus') + '<input type="file" accept="image/*" multiple></label>' : '') + '</div>';
   }
   el.onclick = function (e) { var b = e.target.closest('[data-i]'); if (b) vaatur(kid, +b.dataset.i, j); };
@@ -483,19 +614,23 @@ function galerii(el, kid) {
 // Täisekraanil vaatamine: libista, märgi tärniga, kustuta
 function vaatur(kid, algus, muutus) {
   var l = pildidOf(kid), e = $('vaatur'); if (!l.length) return;
-  e.innerHTML = '<div class="riba"><span id="vt-nr"></span><button id="vt-x" aria-label="Sulge">' + ic('x') + '</button></div><div class="lint">' + l.map(function (p) { return '<div><img src="' + esc(p.ootel ? p.url : p.url.replace('/upload/', '/upload/w_1400,q_auto,f_auto/')) + '" alt="" loading="lazy"></div>'; }).join('') + '</div><div class="riba all"><button id="vt-t"></button><button id="vt-k">' + ic('trash-2') + 'Kustuta</button></div>';
+  var hetk = koik('koht').some(function (x) { return x.kid === kid; }); // reisifilm ainult hetkedel, mitte kulu juures
+  e.innerHTML = '<div class="riba"><span id="vt-nr"></span><button id="vt-x" aria-label="Sulge">' + ic('x') + '</button></div><div class="lint">' + l.map(function (p) {
+    return '<div>' + (onVideo(p) ? '<video src="' + esc(videoUrl(p)) + '" controls playsinline preload="metadata"' + (p.ootel ? '' : ' poster="' + esc(p.url.replace('/video/upload/', '/video/upload/so_0,w_1200,q_auto/').replace(/\.[a-z0-9]+$/i, '.jpg')) + '"') + '></video>'
+      : '<img src="' + esc(p.ootel ? p.url : p.url.replace('/upload/', '/upload/w_1400,q_auto,f_auto/')) + '" alt="" loading="lazy">') + '</div>'; }).join('') + '</div><div class="riba all"><button id="vt-t"></button><button id="vt-k">' + ic('trash-2') + 'Kustuta</button></div>';
   e.hidden = false;
   var lint = e.querySelector('.lint'), i = algus;
-  function silt() { $('vt-nr').textContent = (i + 1) + ' / ' + l.length; $('vt-t').hidden = !!l[i].ootel; $('vt-t').className = l[i].tarn ? 't' : ''; $('vt-t').innerHTML = ic('star') + (l[i].tarn ? 'Parim pilt' : 'Märgi parimaks'); }
+  var peata = function () { e.querySelectorAll('video').forEach(function (v) { v.pause(); }); };
+  function silt() { $('vt-nr').textContent = (i + 1) + ' / ' + l.length; $('vt-t').hidden = !!l[i].ootel || !hetk; $('vt-t').className = l[i].tarn ? 't' : ''; $('vt-t').innerHTML = ic('film') + (l[i].tarn ? 'Reisifilmis' : 'Lisa reisifilmi'); }
   lint.scrollLeft = lint.clientWidth * i; silt();
-  lint.onscroll = function () { var n = Math.max(0, Math.min(l.length - 1, Math.round(lint.scrollLeft / lint.clientWidth))); if (n !== i) { i = n; silt(); } };
-  var kinni = function () { e.hidden = true; e.innerHTML = ''; if (muutus) muutus(); };
+  lint.onscroll = function () { var n = Math.max(0, Math.min(l.length - 1, Math.round(lint.scrollLeft / lint.clientWidth))); if (n !== i) { i = n; peata(); silt(); } };
+  var kinni = function () { peata(); e.hidden = true; e.innerHTML = ''; if (muutus) muutus(); else joonista(); };
   $('vt-x').onclick = kinni;
   $('vt-t').onclick = async function () {
     var p = l[i], v = !p.tarn;
-    try { var d = await api('/pildid/' + p.kid, { method:'PUT', json:{ tarn:v } }); if (d.ok) { p.tarn = v; salv('andmed', JSON.stringify(A)); silt(); } else teade(d.veateade); } catch (x) { teade('Selleks on vaja netti'); }
+    try { var d = await api('/pildid/' + p.kid, { method:'PUT', json:{ tarn:v } }); if (d.ok) { p.tarn = v; salv('andmed', JSON.stringify(A)); silt(); teade(v ? 'Lisatud reisifilmi' : 'Reisifilmist välja võetud'); } else teade(d.veateade); } catch (x) { teade('Selleks on vaja netti'); }
   };
-  $('vt-k').onclick = async function () { if (!confirm('Kustutan selle pildi?')) return; var p = l[i]; kinni(); await kustuta('pilt', p.kid); if (muutus) muutus(); };
+  $('vt-k').onclick = async function () { if (!confirm(onVideo(l[i]) ? 'Kustutan selle video?' : 'Kustutan selle pildi?')) return; var p = l[i]; kinni(); await kustuta('pilt', p.kid); if (muutus) muutus(); };
 }
 // Pilt väiksemaks, et aeglase netiga üles jõuaks (tšekk 1600 px, reisipilt 1920 px filmi jaoks)
 async function pisenda(f, suurus) {
@@ -507,8 +642,20 @@ async function pisenda(f, suurus) {
     return await new Promise(function (ok) { c.toBlob(function (x) { ok(x || f); }, 'image/jpeg', 0.8); });
   } catch (e) { return f; }
 }
-$('l-foto').onchange = async function (e) {
-  var f = e.target.files[0]; if (!f) return;
+// Tšekk: arvutis failiaken (või lohista aknasse), telefonis kaamera või galerii
+var puude = matchMedia('(pointer:coarse)').matches;
+$('k-foto').onclick = function () {
+  if (!puude && !L.foto) return $('l-foto').click();
+  aken('Tšekk', (puude ? '<label class="peanupp">' + ic('camera') + 'Pildista tšekk<input type="file" accept="image/*" capture="environment" hidden></label>'
+    + '<label class="korvalnupp" style="margin-top:10px">' + ic('images') + 'Vali pilt või PDF<input type="file" accept="image/*,application/pdf" hidden></label>'
+    : '<button class="peanupp" id="t-uus">' + ic('receipt-text') + 'Vali teine fail</button>')
+    + (L.foto ? '<button class="korvalnupp punane" id="t-eemalda" style="margin-top:10px">Eemalda tšekk</button>' : ''));
+  $('aken').querySelectorAll('input[type=file]').forEach(function (i) { i.onchange = function () { var f = i.files[0]; if (f) { sulge(); loeTsekk(f); } }; });
+  if ($('t-uus')) $('t-uus').onclick = function () { sulge(); $('l-foto').click(); };
+  if ($('t-eemalda')) $('t-eemalda').onclick = function () { L.foto = null; L.loen = false; sulge(); joonistaLisa(); };
+};
+$('l-foto').onchange = function (e) { var f = e.target.files[0]; e.target.value = ''; if (f) loeTsekk(f); };
+async function loeTsekk(f) {
   var mina = L; L.foto = f; L.loen = true; joonistaLisa();
   var d = null;
   try { d = await api('/loe', { method:'POST', body:await window.rpAiVorm(f) }, 75000); } catch (x) {}
@@ -520,7 +667,7 @@ $('l-foto').onchange = async function (e) {
     teade('Loetud. Vaata üle ja salvesta.');
   } else teade(d ? d.veateade : 'Võrku pole. Pilt jääb alles, sisesta summa ise.');
   joonistaLisa();
-};
+}
 $('l-ok').onclick = async function () {
   var n = arv(L.s), pu = puudu();
   if (pu.length) {
@@ -533,7 +680,7 @@ $('l-ok').onclick = async function () {
   $('l-ok').disabled = true;
   try { await pane(x, l.foto); } catch (e) { joonistaLisa(); return teade('Telefoni mällu ei saanud salvestada. Proovi uuesti.'); }
   // Vorm kohe tühjaks, et saaks järgmist sisestada; pildid ja asukoht tehakse valmis taustal.
-  uusL(); valuuta = vaikeVal(); joonista();
+  uusL(); valuuta = vaikeVal(); tab = 'reis'; joonista();
   teade(katInfo(x.andmed.kategooria)[2] + ' ' + raha(n, v) + ' kirjas', 'Võta tagasi', function () { x.tagasi = true; kustuta('kulu', x.kid); });
   var pildidValmis = panePildid(x, l.pildid).catch(function () { teade('Kulu on kirjas, aga kõiki pilte ei saanud salvestada.'); });
   if (misKoht) {
@@ -563,10 +710,11 @@ function kuluRida(x) {
   if (x.ootel) all = x.ootel.viga || 'ootab netti';
   return '<button class="rida" data-kid="' + esc(x.kid) + '"><span class="e" style="--k:' + k[3] + '">' + ic(k[1]) + '</span><span class="k"><b><span>' + esc(x.kirjeldus || k[2]) + '</span>' + margid(x) + '</b><small>' + esc(all) + '</small></span><span class="r">' + eur(x.summa_eur) + (x.valuuta !== 'EUR' ? '<small>' + esc(raha(x.summa, x.valuuta)) + '</small>' : '') + '</span></button>';
 }
+var kuluSeg = function (v) { return '<div class="seg kuluseg"><button data-kv="kulud" class="' + (v === 'kulud' ? 'on' : '') + '">Nimekiri</button><button data-kv="kokku" class="' + (v === 'kokku' ? 'on' : '') + '">Kokkuvõte</button></div>'; };
 function joonistaKulud() {
   var l = koik('kulu');
-  $('kulud').innerHTML = l.length ? ryhmita(l).map(function (g) { return '<div class="paevapea"><span>' + kpNimi(g[0]) + '</span><span>' + eur(summa(g[1])) + '</span></div><div class="loend">' + g[1].slice().reverse().map(kuluRida).join('') + '</div>'; }).join('')
-    : '<div class="tyhi">Kulusid veel pole.<br>Alusta näiteks lennupiletitest.</div>';
+  $('kulud').innerHTML = kuluSeg('kulud') + (l.length ? ryhmita(l).map(function (g) { return '<div class="paevapea"><span>' + kpNimi(g[0]) + '</span><span>' + eur(summa(g[1])) + '</span></div><div class="loend">' + g[1].slice().reverse().map(kuluRida).join('') + '</div>'; }).join('')
+    : '<div class="tyhi">Kulusid veel pole.<br>Alusta näiteks lennupiletitest.</div>');
 }
 $('kulud').onclick = function (e) { var b = e.target.closest('.rida'); if (b) muudaKulu(b.dataset.kid); };
 function muudaKulu(kid) {
@@ -644,7 +792,10 @@ $('paevad').onclick = function (e) { var b = e.target.closest('button'); if (b) 
 $('kohad').onclick = function (e) {
   var b = e.target.closest('.rida'); if (!b) return;
   if (b.dataset.t === 'kulu') return muudaKulu(b.dataset.kid);
-  var x = koik('koht').find(function (y) { return y.kid === b.dataset.kid; }); if (!x) return;
+  muudaKoht(b.dataset.kid);
+};
+function muudaKoht(kid) {
+  var x = koik('koht').find(function (y) { return y.kid === kid; }); if (!x) return;
   aken(x.koht || (x.lat == null ? 'Mälestus' : 'Koht'), '<label class="v"><span>Kommentaar</span><input id="o-t" maxlength="500"></label>' + (httpsUrl(x.foto_url) ? '<img src="' + esc(x.foto_url) + '" alt="" style="width:100%;border-radius:14px;margin-bottom:12px">' : '') + '<div id="m-pildid"></div><button class="peanupp">Valmis</button><button class="korvalnupp punane">Kustuta</button>');
   $('o-t').value = x.kommentaar; $('o-t').disabled = !!x.ootel; galerii($('m-pildid'), x.kid);
   $('aken').querySelector('.peanupp').onclick = async function () {
@@ -652,7 +803,7 @@ $('kohad').onclick = function (e) {
     try { var d = await api('/kohad/' + x.kid, { method:'PUT', json:{ kommentaar:t } }); if (d.ok) { sulge(); varskenda(); } else teade(d.veateade); } catch (e) { teade('Muutmiseks on vaja netti'); }
   };
   $('aken').querySelector('.punane').onclick = function () { if (confirm('Kustutan selle koos piltidega?')) { sulge(); kustuta('koht', x.kid); } };
-};
+}
 $('siin').onclick = function () {
   aken('Olen siin', '<p id="s-o" class="lause">Otsin asukohta…</p><label class="v"><span>Kommentaar</span><input id="s-t" maxlength="500" placeholder="nt Kata rand, imeline päikeseloojang"></label>'
     + '<div id="s-p"></div><button class="peanupp" disabled>Salvesta</button>');
@@ -667,29 +818,162 @@ $('siin').onclick = function () {
     sulge(); joonista(); teade('Koht kirjas'); saadaJ();
   };
 };
-// Mälestus: pildid ja lause ilma rahasummata. Koht on vabatahtlik.
-$('malestus').onclick = function () {
-  var pildid = [], kpMuudetud = false, aeg = '', kohad = [], on = {};
-  punktid().filter(function (x) { return x.lat != null && x.koht; }).reverse().forEach(function (x) { if (!on[x.koht] && kohad.length < 15) { on[x.koht] = 1; kohad.push(x); } });
-  aken('Lisa mälestus', '<div id="s-p"></div><label class="v"><span>Mis toimus?</span><input id="s-t" maxlength="500" placeholder="nt Lapsed nägid esimest korda elevanti"></label>'
-    + '<div class="kaks"><label class="v"><span>Kuupäev</span><input type="date" id="s-d"></label><label class="v"><span>Koht</span><select id="s-k"><option value="">Ilma kohata</option><option value="siin">Olen praegu seal</option>' + kohad.map(function (x, i) { return '<option value="' + i + '">' + esc(x.koht) + '</option>'; }).join('') + '</select></label></div><button class="peanupp">Salvesta</button>');
-  var ok = $('aken').querySelector('.peanupp'); $('s-d').value = tana();
-  var kontroll = function () { ok.disabled = !pildid.length && !$('s-t').value.trim(); };
-  $('s-t').oninput = kontroll; $('s-d').onchange = function () { kpMuudetud = true; };
-  valija($('s-p'), pildid, function () {
-    kontroll();
-    if (pildid[0] && !kpMuudetud) pildiAeg(pildid[0]).then(function (t) { if (t && !kpMuudetud && $('s-d') && t.slice(0, 10) <= tana()) { aeg = t; $('s-d').value = t.slice(0, 10); } });
+// ── LISA HETK: pilt(id) või lühivideo, soovi korral koht ja üks lause. Salvestub hetkena (reis_kohad). ──
+var H, MAX_VIDEO_S = 60, MAX_VIDEO_MB = 95;
+function uusH() { H = { failid:[], aeg:'', kpMuudetud:false, kohad:[] }; $('h-t').value = ''; $('h-d').value = tana(); $('h-f').checked = false; }
+uusH();
+$('malestus').onclick = function () { avaHetk(); };
+function avaHetk() { if (tab !== 'hetk') { tab = 'hetk'; $('h-d').value = $('h-d').value || tana(); } joonista(); }
+function videoKestus(f) {
+  return new Promise(function (ok) {
+    var v = document.createElement('video'), u = URL.createObjectURL(f), t = setTimeout(function () { ok(0); }, 6000);
+    v.preload = 'metadata'; v.muted = true;
+    v.onloadedmetadata = function () { clearTimeout(t); URL.revokeObjectURL(u); ok(isFinite(v.duration) ? v.duration : 0); };
+    v.onerror = function () { clearTimeout(t); URL.revokeObjectURL(u); ok(0); };
+    v.src = u;
   });
-  ok.onclick = async function () {
-    var d = $('s-d').value || tana(), k = $('s-k').value, g = null; ok.disabled = true;
-    if (k === 'siin') { ok.textContent = 'Otsin asukohta…'; try { g = await asukoht(15000, 60000); } catch (e) { ok.disabled = false; ok.textContent = 'Salvesta'; return teade('Asukohta ei leitud. Vali „Ilma kohata“ või proovi uuesti.'); } }
-    else if (k) g = kohad[+k];
-    var hetk = d === tana() ? new Date() : new Date(d + 'T' + (aeg.slice(0, 10) === d ? aeg.slice(11) : '12:00'));
-    var x = { kid:uusKid(), voti:VOTI, tyyp:'koht', andmed:{ malestus:'1', lat:g ? g.lat : null, lng:g ? g.lng : null, koht:g && g.koht || '', kommentaar:$('s-t').value.trim(), kuupaev:d, aeg:hetk.toISOString() } }; x.andmed.kid = x.kid;
-    try { await pane(x); await panePildid(x.kid, pildid, ok); } catch (e) { if (J.indexOf(x) < 0) { ok.disabled = false; ok.textContent = 'Salvesta'; return teade('Ei saanud salvestada. Proovi uuesti.'); } }
-    sulge(); joonista(); teade('Mälestus kirjas'); saadaJ();
-  };
+}
+async function lisaMeedia(failid) {
+  var l = Array.from(failid).filter(function (f) { return /^(image|video)\//.test(f.type); });
+  if (!l.length) return teade('Lisa pilt või video');
+  for (var f of l) {
+    if (H.failid.length >= MAX_PILTE) { teade('Ühel hetkel saab olla kuni ' + MAX_PILTE + ' pilti või videot.'); break; }
+    if (f.type.indexOf('video/') === 0) {
+      if (f.size > MAX_VIDEO_MB * 1048576) { teade('Video on liiga suur (' + Math.round(f.size / 1048576) + ' MB). Lisa lühem video.'); continue; }
+      var k = await videoKestus(f);
+      if (k > MAX_VIDEO_S + 1) { teade('Video on ' + Math.round(k) + ' s. Lisa kuni ' + MAX_VIDEO_S + ' s video.'); continue; }
+    }
+    H.failid.push(f);
+  }
+  var pilt = H.failid.find(function (f) { return f.type.indexOf('image/') === 0; });
+  if (pilt && !H.kpMuudetud) { var t = await pildiAeg(pilt); if (t && t.slice(0, 10) <= tana() && !H.kpMuudetud) { H.aeg = t; $('h-d').value = t.slice(0, 10); } }
+  joonistaHetk();
+}
+var hUrlid = [];
+function joonistaHetk() {
+  hUrlid.forEach(function (u) { URL.revokeObjectURL(u); }); hUrlid = H.failid.map(function (f) { return URL.createObjectURL(f); });
+  var lisa = puude
+    ? '<label>' + ic('camera') + 'Pildista või filmi<small>kuni ' + MAX_VIDEO_S + ' s</small><input type="file" accept="image/*,video/*" capture="environment"></label><label>' + ic('images') + 'Vali galeriist<small>pildid ja videod</small><input type="file" accept="image/*,video/*" multiple></label>'
+    : '<label class="ainus">' + ic('images') + 'Vali pildid või video<small>või lohista need siia aknasse · video kuni ' + MAX_VIDEO_S + ' s</small><input type="file" accept="image/*,video/*" multiple></label>';
+  $('h-meedia').innerHTML = H.failid.length
+    ? '<p class="psilt">Pildid ja videod ' + H.failid.length + ' / ' + MAX_PILTE + '</p><div class="pgrid">' + H.failid.map(function (f, i) { return '<span>' + (f.type.indexOf('video/') === 0 ? '<video src="' + hUrlid[i] + '#t=0.1" muted playsinline preload="metadata"></video><span class="play">' + ic('play') + '</span>' : '<img src="' + hUrlid[i] + '" alt="">') + '<button class="x" data-i="' + i + '" aria-label="Eemalda">' + ic('x') + '</button></span>'; }).join('')
+      + (H.failid.length < MAX_PILTE ? '<label class="lisa" aria-label="Lisa veel">' + ic('plus') + '<input type="file" accept="image/*,video/*" multiple></label>' : '') + '</div>'
+    : '<div class="mvalik">' + lisa + '</div>';
+  // Koha valik: viimased kohad, kus olete olnud
+  var vana = $('h-k').value, on = {}; H.kohad = [];
+  punktid().filter(function (x) { return x.lat != null && x.koht; }).reverse().forEach(function (x) { if (!on[x.koht] && H.kohad.length < 15) { on[x.koht] = 1; H.kohad.push(x); } });
+  $('h-k').innerHTML = '<option value="">Ilma kohata</option><option value="siin">Olen praegu seal</option>' + H.kohad.map(function (x, i) { return '<option value="' + i + '">' + esc(x.koht) + '</option>'; }).join('');
+  $('h-k').value = vana && $('h-k').querySelector('option[value="' + vana + '"]') ? vana : '';
+}
+$('h-meedia').onclick = function (e) { var b = e.target.closest('.x'); if (b) { H.failid.splice(+b.dataset.i, 1); joonistaHetk(); } };
+$('h-meedia').onchange = function (e) { if (e.target.files) { lisaMeedia(e.target.files); e.target.value = ''; } };
+$('h-d').onchange = function () { H.kpMuudetud = true; };
+$('h-t').onkeydown = function (e) { if (e.key === 'Enter') this.blur(); };
+$('h-ok').onclick = async function () {
+  var ok = this, lause = $('h-t').value.trim();
+  if (!H.failid.length && !lause) return teade('Lisa pilt, video või üks lause');
+  var d = $('h-d').value || tana(), k = $('h-k').value, g = null; ok.disabled = true;
+  if (k === 'siin') { ok.textContent = 'Otsin asukohta…'; try { g = await asukoht(15000, 60000); } catch (e) { ok.disabled = false; ok.textContent = 'Salvesta hetk'; return teade('Asukohta ei leitud. Vali „Ilma kohata“ või proovi uuesti.'); } }
+  else if (k) g = H.kohad[+k];
+  var hetk = d === tana() ? new Date() : new Date(d + 'T' + (H.aeg.slice(0, 10) === d ? H.aeg.slice(11) : '12:00'));
+  var x = { kid:uusKid(), voti:VOTI, tyyp:'koht', andmed:{ malestus:'1', lat:g ? g.lat : null, lng:g ? g.lng : null, koht:g && g.koht || '', kommentaar:lause, kuupaev:d, aeg:hetk.toISOString() } }; x.andmed.kid = x.kid;
+  try { await pane(x); await panePildid(x.kid, H.failid, ok, $('h-f').checked ? { tarn:'1' } : null); }
+  catch (e) { if (J.indexOf(x) < 0) { ok.disabled = false; ok.textContent = 'Salvesta hetk'; return teade('Ei saanud salvestada. Proovi uuesti.'); } teade('Hetk on kirjas, aga kõiki faile ei saanud salvestada.'); }
+  ok.disabled = false; ok.textContent = 'Salvesta hetk';
+  uusH(); tab = 'reis'; joonista(); teade('Hetk kirjas'); saadaJ();
 };
+
+// ── AVALEHT ──
+// Hetked = mälestused ja "Olen siin" kohad, millel on pilt, video või lause (tšekid on kulu küljes, siia ei satu)
+function hetked() { return koik('koht').filter(function (x) { return x.kommentaar || pildidOf(x.kid).length; }).reverse(); }
+function hetkeMeedia() { var l = []; hetked().forEach(function (h) { pildidOf(h.kid).forEach(function (p, i) { l.push({ p:p, h:h, i:i }); }); }); return l; }
+function paevaTekst() {
+  var r = andmed().reis, t = tana();
+  if (t < r.algus) { var d = paevi(t, r.algus); return d === 1 ? 'Homme lendame!' : 'Reisini ' + d + ' päeva'; }
+  if (t > r.lopp) return 'Reis on läbi';
+  return 'Päev ' + (paevi(r.algus, t) + 1) + ' / ' + (paevi(r.algus, r.lopp) + 1);
+}
+function joonistaReis() {
+  var a = andmed(), r = a.reis, u = httpsUrl(r.kaas), lai = innerWidth >= 860;
+  $('r-nimi').textContent = r.nimi; $('r-loendur').textContent = paevaTekst();
+  $('hero').classList.toggle('vaike', !u);
+  $('hero').style.backgroundImage = u ? 'url("' + u.replace('/upload/', '/upload/c_fill,g_auto,w_' + (lai ? 2000 : 1000) + ',h_' + (lai ? 1100 : 1300) + ',q_auto,f_auto/') + '")' : '';
+  var l = koik('kulu'), st = summa(l.filter(function (x) { return x.kuupaev === tana(); }));
+  $('r-kokku').textContent = eur(summa(l)); $('r-tana').textContent = st ? 'täna ' + eur(st) : '';
+  var m = hetkeMeedia(), film = m.filter(function (x) { return x.p.tarn; }).length, viimased = m.slice(0, 2);
+  var h = viimased.map(function (x) { return '<button class="hkaart" data-hk="' + esc(x.h.kid) + '" data-i="' + x.i + '" aria-label="Vaata">' + meediaHtml(x.p, 800) + (x.h.kommentaar ? '<span class="lause">' + esc(x.h.kommentaar) + '</span>' : '') + '</button>'; }).join('');
+  for (var i = viimased.length; i < 2; i++) h += '<button class="hkaart tyhjus" data-uus>' + ic('camera') + '<span>' + (m.length ? 'Lisa hetk' : i ? 'Pilt või lühivideo' : 'Esimene hetk ootab') + '</span></button>';
+  h += '<button class="filmkaart" id="r-film">' + ic('film') + '<span>Reisifilm</span><small>' + (film ? film + (film === 1 ? ' pilt või video' : ' pilti ja videot') + ' filmis' : 'Märgi hetki „Lisa reisifilmi“') + '</small></button>';
+  $('r-hetked').innerHTML = h;
+}
+$('r-hetked').onclick = function (e) {
+  var b = e.target.closest('[data-hk]'); if (b) return vaatur(b.dataset.hk, +b.dataset.i);
+  if (e.target.closest('#r-film')) { hFilter = 'film'; tab = 'hetked'; joonista(); }
+};
+$('ava-kulu').onclick = function () { tab = 'lisa'; joonista(); };
+$('r-kulud').onclick = function () { tab = 'kokku'; joonista(); };
+document.addEventListener('click', function (e) {
+  if (e.target.closest('[data-uus]')) return avaHetk();
+  if (e.target.closest('[data-tagasi]')) { tab = 'reis'; joonista(); return; }
+  var kv = e.target.closest('[data-kv]'); if (kv) { tab = kv.dataset.kv; joonista(); }
+});
+$('kaas-fail').onchange = async function (e) {
+  var f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  teade('Laen kaanepilti…');
+  try {
+    var fd = new FormData(); fd.append('foto', await pisenda(f, 2400), 'kaas.jpg');
+    var d = await api('/kaas', { method:'POST', body:fd }, 120000);
+    if (d.ok) { A.reis.kaas = d.url; salv('andmed', JSON.stringify(A)); joonista(); teade('Kaanepilt vahetatud'); } else teade(d.veateade);
+  } catch (x) { teade('Kaanepildi vahetamiseks on vaja netti'); }
+};
+
+// ── HETKED (galerii) ──
+var hFilter = '';
+function joonistaHetked() {
+  var film = hFilter === 'film', fN = hetkeMeedia().filter(function (x) { return x.p.tarn; }).length;
+  var h = '<div class="hpealne"><div class="seg"><button data-hf="" class="' + (film ? '' : 'on') + '">Kõik</button><button data-hf="film" class="' + (film ? 'on' : '') + '">' + ic('film') + 'Reisifilmis ' + fN + '</button></div><button class="vaikenupp" data-uus>' + ic('camera') + 'Lisa hetk</button></div>';
+  if (film) h += '<p class="filmiinfo">Reisifilmi kokkupanek tuleb järgmises etapis. Siia kogunevad pildid ja videod, mille märkisid „Lisa reisifilmi“. Tšekid siia ei satu.</p>';
+  var l = hetked(), g = ryhmita(l), n = 0;
+  g.forEach(function (gr) {
+    var kaardid = gr[1].slice().reverse().map(function (x) {
+      var m = pildidOf(x.kid).map(function (p, i) { return { p:p, i:i }; }).filter(function (y) { return !film || y.p.tarn; });
+      if (film && !m.length) return '';
+      n++;
+      var info = [new Date(x.aeg).toLocaleTimeString('et-EE', { hour:'2-digit', minute:'2-digit' }), x.koht, x.kes, x.ootel ? (x.ootel.viga || 'ootab netti') : ''].filter(Boolean).join(' · ');
+      return '<article class="hetk">' + (m.length ? '<div class="hmos n' + Math.min(m.length, 3) + '">' + m.map(function (y) { return '<button data-hk="' + esc(x.kid) + '" data-i="' + y.i + '" aria-label="Vaata">' + meediaHtml(y.p, m.length === 1 ? 900 : 360) + (y.p.tarn ? '<span class="fm">' + ic('film') + '</span>' : '') + '</button>'; }).join('') + '</div>' : '')
+        + '<button class="hinfo" data-hm="' + esc(x.kid) + '"><b>' + esc(x.kommentaar || x.koht || 'Hetk') + '</b><small>' + esc(info) + '</small></button></article>';
+    }).join('');
+    if (kaardid) h += '<div class="hpaev">' + kpNimi(gr[0]) + '</div>' + kaardid;
+  });
+  if (!n) h += '<div class="tyhi">' + (film ? 'Reisifilmi pole veel midagi märgitud.<br>Lisa hetke juures „Lisa reisifilmi“ või ava pilt ja vajuta „Lisa reisifilmi“.' : 'Hetki veel pole.<br>Vajuta „Lisa hetk“ ja lisa esimene pilt või video.') + '</div>';
+  $('hetked').innerHTML = h;
+}
+$('hetked').onclick = function (e) {
+  var f = e.target.closest('[data-hf]'); if (f) { hFilter = f.dataset.hf; return joonistaHetked(); }
+  var b = e.target.closest('[data-hk]'); if (b) return vaatur(b.dataset.hk, +b.dataset.i);
+  var m = e.target.closest('[data-hm]'); if (m) muudaKoht(m.dataset.hm);
+};
+
+// ── Lohistamine (arvutis): kulu vaates tšekk, hetke vaates pildid ja videod ──
+var lohL = 0;
+var failidLohis = function (e) { return e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') >= 0; };
+var hetkele = function () { return tab === 'hetk' || tab === 'hetked'; };
+window.addEventListener('dragenter', function (e) {
+  if (!failidLohis(e)) return; e.preventDefault(); lohL++;
+  $('lohista').innerHTML = hetkele() ? ic('images') + 'Lase lahti — lisan hetke juurde' : ic('receipt-text') + 'Lase lahti — loen tšeki';
+  $('lohista').hidden = false;
+});
+window.addEventListener('dragover', function (e) { if (failidLohis(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+window.addEventListener('dragleave', function (e) { if (failidLohis(e) && --lohL <= 0) { lohL = 0; $('lohista').hidden = true; } });
+window.addEventListener('drop', function (e) {
+  if (!failidLohis(e)) return; e.preventDefault(); lohL = 0; $('lohista').hidden = true;
+  var f = Array.from(e.dataTransfer.files || []); if (!f.length) return;
+  if (hetkele()) { if (tab !== 'hetk') avaHetk(); return lisaMeedia(f); }
+  var t = f.find(function (x) { return /^image\//.test(x.type) || x.type === 'application/pdf'; });
+  if (!t) return teade('Lohista tšeki pilt või PDF');
+  if (tab !== 'lisa') { tab = 'lisa'; joonista(); }
+  loeTsekk(t);
+});
 
 // ── KOKKU ──
 function tulbad(l) {
@@ -714,7 +998,7 @@ function joonistaKokku() {
   var ette = l.filter(function (x) { return x.ettemaks; }), koha = l.filter(function (x) { return !x.ettemaks; });
   var n = t < r.algus ? 0 : paevi(r.algus, t < r.lopp ? t : r.lopp) + 1;
   var grupp = function (f, p) { var o = {}; l.forEach(function (x) { var k = f(x); o[k] = (o[k] || 0) + x.summa_eur; }); return Object.keys(o).map(function (k) { return [k, o[k], p]; }).sort(function (a, b) { return b[1] - a[1]; }); };
-  var h = '<div class="suur"><p>Kokku kulunud</p><b>' + eur(summa(l)) + '</b><div class="kolm"><div><p>Ettemaksud</p><b>' + eur(summa(ette)) + '</b></div><div><p>Kohapeal</p><b>' + eur(summa(koha)) + '</b></div><div><p>Päeva keskmine</p><b>' + (n ? eur(summa(koha) / n) : '–') + '</b></div></div></div>';
+  var h = kuluSeg('kokku') + '<div class="suur" style="margin-top:12px"><p>Kokku kulunud</p><b>' + eur(summa(l)) + '</b><div class="kolm"><div><p>Ettemaksud</p><b>' + eur(summa(ette)) + '</b></div><div><p>Kohapeal</p><b>' + eur(summa(koha)) + '</b></div><div><p>Päeva keskmine</p><b>' + (n ? eur(summa(koha) / n) : '–') + '</b></div></div></div>';
   if (l.length) {
     h += '<h2>Kuhu raha läks</h2>' + tulbad(grupp(function (x) { var k = katInfo(x.kategooria); return k[2]; }, true));
     if (koha.length) h += '<h2>Päevade kaupa</h2>' + paevaGraafik(koha, r);
@@ -741,20 +1025,23 @@ async function excel() {
 }
 
 // ── Üldine ──
-var TABID = [['lisa','plus','Lisa'],['kulud','list','Kulud'],['kaart','map','Kaart'],['kokku','chart-column','Kokku']];
-$('nav').onclick = function (e) { var b = e.target.closest('button'); if (b) { tab = b.dataset.t; joonista(); } };
+var TABID = [['reis','plane','Reis'],['kulud','wallet','Kulud'],['kaart','map-pin','Kaart'],['hetked','image','Hetked']];
+var VAATED = ['reis','lisa','hetk','kulud','kokku','kaart','hetked'];
+var NAV_TAB = { lisa:'reis', hetk:'reis', kokku:'kulud' };
+function navKlikk(e) { var b = e.target.closest('button'); if (b) { tab = b.dataset.t; if (tab === 'hetked') hFilter = ''; joonista(); } }
+$('nav').onclick = navKlikk; $('nav2').onclick = navKlikk;
+var eelmineTab = '';
 function joonista() {
-  var a = andmed(), r = a.reis, t = tana();
-  $('h-nimi').textContent = r.nimi;
-  $('h-paev').textContent = (a.mina ? a.mina + ' · ' : '') + (t < r.algus ? (paevi(t, r.algus) === 1 ? 'homme lendame!' : paevi(t, r.algus) + ' päeva reisini') : t > r.lopp ? 'reis on läbi' : 'päev ' + (paevi(r.algus, t) + 1) + ' / ' + (paevi(r.algus, r.lopp) + 1));
-  $('h-summa').textContent = eur(summa(koik('kulu').filter(function (x) { return x.kuupaev === t; })));
-  $('nav').innerHTML = TABID.map(function (x) { return '<button data-t="' + x[0] + '" class="' + (x[0] === tab ? 'on' : '') + '">' + ic(x[1]) + x[2] + '</button>'; }).join('');
-  TABID.forEach(function (x) { $('v-' + x[0]).hidden = x[0] !== tab; });
+  var a = andmed(), r = a.reis, t = tana(), aktiivne = NAV_TAB[tab] || tab;
+  $('h-kes').textContent = (a.reisijad && a.reisijad.length ? a.reisijad : [a.mina]).filter(Boolean).join(' ja ');
+  var nav = TABID.map(function (x) { return '<button data-t="' + x[0] + '" class="' + (x[0] === aktiivne ? 'on' : '') + '"' + (x[0] === aktiivne ? ' aria-current="page"' : '') + '>' + ic(x[1]) + x[2] + '</button>'; }).join('');
+  $('nav').innerHTML = nav; $('nav2').innerHTML = nav;
+  VAATED.forEach(function (x) { $('v-' + x).hidden = x !== tab; });
+  if (tab !== eelmineTab) { $('v-' + tab).scrollTop = 0; eelmineTab = tab; }
   var o = J.filter(function (x) { return !x.saadan && !x.tyhista; });
   $('ootel').hidden = !o.length; var np = o.filter(function (x) { return x.tyyp === 'pilt'; }).length, nk = o.length - np;
   $('ootel').innerHTML = ic('cloud-upload') + [nk ? nk + (nk === 1 ? ' kirje' : ' kirjet') : '', np ? np + (np === 1 ? ' pilt' : ' pilti') : ''].filter(Boolean).join(' ja ') + ' ootab saatmist. Vajuta proovimiseks.';
-  $('kulg-b').style.width = Math.max(0, Math.min(100, t < r.algus ? 0 : (paevi(r.algus, t) + 1) / (paevi(r.algus, r.lopp) + 1) * 100)) + '%';
-  ({ lisa:joonistaLisa, kulud:joonistaKulud, kaart:joonistaKaart, kokku:joonistaKokku })[tab]();
+  ({ reis:joonistaReis, lisa:joonistaLisa, hetk:joonistaHetk, hetked:joonistaHetked, kulud:joonistaKulud, kaart:joonistaKaart, kokku:joonistaKokku })[tab]();
   vihje(); fakt();
 }
 // Päeva fakt enne reisi (sama, mis hommikuses teates)
@@ -768,7 +1055,7 @@ $('ootel').onclick = function () { saadaJ(); };
 
 // Värskendamine: avakuva ikoonist avatud lehel brauseri nuppu pole, seega on oma nupp ↻.
 // Pooleli sisestus ei lähe kaduma — siis uuendatakse ainult andmed.
-var pooleli = function () { return !!(L.s || L.kat || L.mark || L.foto || L.pildid.length) || !$('kate').hidden || !$('vaatur').hidden || J.some(function (x) { return x.saadan; }); };
+var pooleli = function () { return !!(L.s || L.kat || L.mark || L.foto || L.pildid.length) || !!(H && (H.failid.length || $('h-t').value)) || !$('kate').hidden || !$('vaatur').hidden || J.some(function (x) { return x.saadan; }); };
 $('uuenda').onclick = async function () {
   $('uuenda').className = 'k';
   try { await saadaJ(); await varskenda(); } finally { $('uuenda').className = ''; }
@@ -809,7 +1096,7 @@ async function lubaPush() {
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/reis-sw.js', { scope:'/reis/' }).then(async function () {
   // Esimesel avamisel paneb lehe kohe telefoni, et see ka ilma netita avaneks (hiljem teeb seda reis-sw.js)
-  var c = await caches.open('reis-v2');
+  var c = await caches.open('reis-v3');
   if (!(await c.match('/reis/leht'))) { var r = await fetch(location.href); if (r.ok) await c.put('/reis/leht', r); }
 }).catch(function () {});
 function arka() { if (document.visibilityState !== 'visible') return; saadaJ().then(varskenda); if (reisil()) asukoht(15000).catch(function () {}); }
