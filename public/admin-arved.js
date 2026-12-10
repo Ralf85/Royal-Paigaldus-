@@ -19,7 +19,62 @@ function avFailUrl(url) {
 
 let avKliendidList = [];
 
+// ── AVALEHE "VAJAB TÄHELEPANU" FILTER ─────────────────────────────────────
+// Näitab nimekirjas täpselt neid kirjeid, mille avalehe plokk kokku luges (server annab id-d). Kehtib üle
+// kuu-, müüja- ja staatusevaliku; kaob, kui muudetakse mõnda tabeli filtrit või avatakse Arved menüüst.
+let avArvedLaetud = null, avTabelidLaetud = null, avArvetaLaetud = null;
+let avTp = null, avTpJargmine = null;
+const AV_TP_NIMED = {
+  muuk: 'Üle tähtaja müügiarved', ost: 'Ostuarved 7 päeva jooksul',
+  ost_yle: 'Üle tähtaja ostuarved', huvitamata: 'Hüvitamata kulud'
+};
+function avTpTabel() { return !avTp ? '' : (avTp.ryhm === 'muuk' ? 'arved' : 'sisse'); }
+async function avAvaTahelepanu(ryhm) {
+  if (!AV_TP_NIMED[ryhm]) return;
+  const tabel = ryhm === 'muuk' ? 'arved' : 'sisse';
+  const keha = tabel === 'arved' ? 'av-ajalugu-body' : 'av-sisseajalugu-body';
+  if (document.getElementById(keha).style.display === 'none') avToggleKaart(keha, tabel === 'arved' ? 'av-ajalugu-nool' : 'av-sisseajalugu-nool');
+  avTpJargmine = ryhm;
+  avatTab(12);
+  const kaart = document.getElementById(keha).closest('.kaart');
+  kaart.scrollIntoView({ block: 'start' });
+  try { await avArvedLaetud; await avTabelidLaetud; await avArvetaLaetud; } catch (e) {}
+  if (document.getElementById('tab12').classList.contains('nhtav')) kaart.scrollIntoView({ block: 'start' });
+}
+// Küsib serverist värske nimekirja (pärast staatuse muutmist peab tasutud arve siit kaduma)
+async function avTpVarskenda() {
+  const tp = avTp;
+  if (!tp) return;
+  const r = await api('/api/arved/tahelepanu');
+  if (avTp !== tp) return;
+  const x = r && r.ok && r.ryhmad && r.ryhmad[tp.ryhm];
+  if (!x) { avTp = null; teata('Filtrit ei saanud laadida, näitan kõiki kirjeid'); return; }
+  tp.ids = new Set(x.ids); tp.arv = x.arv; tp.summa = x.summa;
+}
+// Filtri eemaldamine, kui kasutaja muudab selle tabeli tavalist filtrit. Tagastab true, kui filter oli peal.
+function avTpEemalda(tabel) {
+  if (avTpTabel() !== tabel) return false;
+  avTp = null;
+  return true;
+}
+function avTpNaitaKoiki() {
+  if (avTpEemalda('arved')) avJoonistaArvedTabel();
+  else if (avTpEemalda('sisse')) laadiSisseTabel();
+}
+function avTpRiba(tabel) {
+  const riba = document.getElementById(tabel === 'arved' ? 'av-tp-riba' : 'as-tp-riba');
+  if (!riba) return;
+  // Ostuarvete nimekirja kohal pole hüvitamise kokkuvõtet vaja (telefonis lükkaks see nimekirja alla)
+  if (tabel === 'sisse') document.getElementById('as-huvitamine').style.display = avTpTabel() === 'sisse' && avTp.ryhm !== 'huvitamata' ? 'none' : '';
+  if (avTpTabel() !== tabel || !avTp.ids) { riba.style.display = 'none'; return; }
+  riba.style.display = '';
+  riba.innerHTML = `<span><b>${AV_TP_NIMED[avTp.ryhm]}</b> · ${avTp.arv} ${avTp.ryhm === 'huvitamata' ? 'kulu' : (avTp.arv === 1 ? 'arve' : 'arvet')} · ${fEur(avTp.summa)}</span>
+    <button type="button" class="nupp hall" onclick="avTpNaitaKoiki()">✕ Näita kõiki</button>`;
+}
+
 async function laadiArved() {
+  avTp = avTpJargmine ? { ryhm: avTpJargmine, ids: null } : null;
+  avTpJargmine = null;
   const kliendid = await api('/api/arved/kliendid');
   avKliendidList = Array.isArray(kliendid) ? kliendid : [];
   const sel = document.getElementById('av-klient');
@@ -60,8 +115,7 @@ async function laadiArved() {
   }
 
   await avmLaadiMuujad();
-  laadiArvedTabel();
-  laadiSisseTabel();
+  avTabelidLaetud = Promise.all([laadiArvedTabel(), laadiSisseTabel()]);
   avSisseDropzoneSeadista();
   avLaadiDropzoneSeadista();
   avSumupDropzoneSeadista();
@@ -306,6 +360,7 @@ document.getElementById('avUusArveModal')?.addEventListener('click', function(e)
 document.getElementById('avLisaKuluModal')?.addEventListener('click', function(e) { if (e.target === this) avSuljeLisaKuluModal(); });
 
 function avKuuMuutus() {
+  avTpEemalda('sisse');
   laadiArvedTabel();
   laadiSisseTabel();
 }
@@ -874,12 +929,13 @@ async function laadiArvetaKaardid() {
 }
 
 async function laadiArvedTabel() {
-  laadiArvetaKaardid();
+  avArvetaLaetud = laadiArvetaKaardid();
+  if (avTpTabel() === 'arved') await avTpVarskenda();
   const arved = await api('/api/arved');
   avArvedList = Array.isArray(arved) ? arved : [];
   avArvedValitud.clear();
   avUuendaMuujaFiltriValikud();
-  avFiltreeriStaatus(avStaatusFilter);
+  avFiltreeriStaatus(avStaatusFilter, true);
   avUuendaKmAnalyys();
 }
 
@@ -892,15 +948,18 @@ function avUuendaMuujaFiltriValikud() {
   if (nimed.includes(praegune)) sel.value = praegune; else { avMuujaFilter = 'koik'; sel.value = 'koik'; }
 }
 function avFiltreeriMuuja(v) {
+  avTpEemalda('arved');
   avMuujaFilter = v;
   avJoonistaArvedTabel();
 }
 function avFiltreeriKuupaevad() {
+  avTpEemalda('arved');
   avJoonistaArvedTabel();
 }
 // Ühtne filtreerimisloogika (staatus + müüja + vabalt valitav kuupäevavahemik ZIP-i jaoks) —
 // kasutab nii tabeli joonistamine kui "vali kõik" checkbox, et need kunagi lahku ei läheks.
 function avFiltreeritudArved() {
+  if (avTpTabel() === 'arved' && avTp.ids) return avArvedList.filter(a => avTp.ids.has(a.id));
   let arved = avStaatusFilter === 'koik' ? avArvedList : avArvedList.filter(a => a.staatus === avStaatusFilter);
   if (avMuujaFilter !== 'koik') arved = arved.filter(a => a.muuja_nimi === avMuujaFilter);
   const algus = document.getElementById('av-filt-algus')?.value;
@@ -1011,7 +1070,8 @@ async function avLaadiPerioodiZip() {
   await laadiFailServerist(url, `Arved ${algus} - ${lopp}.zip`, { teade: '⏳ Pakin perioodi arveid ZIP-i…' });
 }
 
-function avFiltreeriStaatus(s) {
+function avFiltreeriStaatus(s, hoiaTp) {
+  if (!hoiaTp) avTpEemalda('arved');
   avStaatusFilter = s;
   ['koik', 'maksmata', 'makstud'].forEach(k => {
     const btn = document.getElementById('av-filt-' + k);
@@ -1037,6 +1097,7 @@ function avKuuFiltreeri(list, kpVali) {
 }
 
 function avJoonistaArvedTabel() {
+  avTpRiba('arved');
   const div = document.getElementById('arvedTabel');
   const arved = avFiltreeritudArved();
   if (!arved.length) { div.innerHTML = '<div style="padding:24px;text-align:center;color:var(--hall)">Arveid ei leitud</div>'; avUuendaArvedZipNupp(); return; }
@@ -1412,7 +1473,10 @@ function avKaardiTeade(r) {
   if (r.kaart_last4) return ' · ⚠️ tundmatu kaart ****' + r.kaart_last4 + ' (vali käsitsi)';
   return ' · kaarti tšekilt ei leitud — vali käsitsi';
 }
-function avFiltreeriSisseKaart(v) { avSisseKaartFilter = v; avJoonistaSisseTabel(); }
+function avFiltreeriSisseKaart(v) {
+  avSisseKaartFilter = v;
+  if (avTpEemalda('sisse')) laadiSisseTabel(); else avJoonistaSisseTabel();
+}
 
 // Juba üleslaetud tšekid: AI loeb igalt (kaart märkimata + fail olemas) kaardi numbri ja märgib maksja.
 // Käib ükshaaval, et näha edenemist ja et üks aeglane tšekk ei katkestaks kõike. Lõpus topeltkandidaadid.
@@ -1503,7 +1567,7 @@ function avUuendaSisseMuujaFiltriValikud() {
 }
 function avFiltreeriSisseMuuja(v) {
   avSisseMuujaFilter = v;
-  avJoonistaSisseTabel();
+  if (avTpEemalda('sisse')) laadiSisseTabel(); else avJoonistaSisseTabel();
 }
 async function avMuudaSisseMuuja(id, muujaId) {
   await api(`/api/arved/sisse/${id}/muuja`, { method: 'PUT', body: JSON.stringify({ muuja_id: muujaId || null }) });
@@ -1515,12 +1579,16 @@ async function avMuudaSisseMuuja(id, muujaId) {
 async function laadiSisseTabel() {
   await avLaadiKaardid();
   avLaadiHuvitamine();
-  const { kuu, aasta } = avValitudKuuAasta();
+  if (avTpTabel() === 'sisse') await avTpVarskenda();
+  const tp = avTpTabel() === 'sisse' ? avTp : null;
+  const { kuu, aasta } = tp ? {} : avValitudKuuAasta();
   const params = [];
   if (kuu) params.push('kuu=' + kuu);
   if (aasta) params.push('aasta=' + aasta);
   const sisse = await api('/api/arved/sisse' + (params.length ? '?' + params.join('&') : ''));
   avSisseList = Array.isArray(sisse) ? sisse : [];
+  // Avalehe filtri puhul hoiame nimekirjas AINULT selle filtri kirjeid, et "vali kõik" ei märgiks midagi muud
+  if (tp && tp.ids) avSisseList = avSisseList.filter(s => tp.ids.has(s.id));
   const muujaKaardistus = await api('/api/arved/sisse-muujad');
   if (muujaKaardistus && muujaKaardistus.ok && Array.isArray(muujaKaardistus.kaardistus)) {
     const map = {};
@@ -1534,11 +1602,16 @@ async function laadiSisseTabel() {
 }
 
 function avJoonistaSisseTabel() {
+  avTpRiba('sisse');
   const div = document.getElementById('sisseTabel');
+  if (avTpTabel() === 'sisse') return avJoonistaSisseRead(div, avSisseList);
   let filtreeritudList = avSisseMuujaFilter === 'koik' ? avSisseList : avSisseList.filter(s => String(s.muuja_id) === String(avSisseMuujaFilter));
   if (avSisseKaartFilter === 'huvitamata') filtreeritudList = filtreeritudList.filter(s => s.kaart_tyyp === 'isiklik' && !s.huvitatud);
   else if (avSisseKaartFilter === 'puudub') filtreeritudList = filtreeritudList.filter(s => !s.kaart_id);
   else if (avSisseKaartFilter !== 'koik') filtreeritudList = filtreeritudList.filter(s => String(s.kaart_id) === String(avSisseKaartFilter));
+  avJoonistaSisseRead(div, filtreeritudList);
+}
+function avJoonistaSisseRead(div, filtreeritudList) {
   if (!filtreeritudList.length) { div.innerHTML = '<div style="padding:24px;text-align:center;color:var(--hall)">Selle valiku kohta tšekke/arveid pole</div>'; document.getElementById('as-zip-nupp').style.display = 'none'; return; }
   const kokkuSumma = filtreeritudList.reduce((s, x) => s + (parseFloat(x.summa) || 0), 0);
   const kmSumma = filtreeritudList.reduce((s, x) => s + (parseFloat(x.kaibemaks) || 0), 0);

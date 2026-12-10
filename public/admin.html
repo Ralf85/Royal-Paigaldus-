@@ -141,6 +141,23 @@
     </div>
     <div class="konteiner">
   <div class="sektsioon nhtav" id="tab0">
+    <section class="vt" id="vt-plokk" aria-labelledby="vt-pealkiri">
+      <div class="vt-hdr"><h2 id="vt-pealkiri">Vajab tähelepanu</h2><button type="button" class="vt-viga" id="vt-viga" style="display:none" onclick="vtLaadi()">Andmeid ei saanud laadida. Proovi uuesti</button></div>
+      <div class="vt-pooled">
+        <div class="vt-pool sisse">
+          <div class="vt-silt">Ootame kliendilt</div>
+          <button type="button" class="vt-nupp" id="vt-muuk" data-vt="muuk" disabled><span class="vt-nimi">Üle tähtaja müügiarved</span><span class="vt-arv">—</span><span class="vt-summa">—</span><svg class="vt-nool" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg></button>
+        </div>
+        <div class="vt-pool valja">
+          <div class="vt-silt">Meie peame maksma</div>
+          <div class="vt-kaks">
+            <div><button type="button" class="vt-nupp" id="vt-ost" data-vt="ost" disabled><span class="vt-nimi">Ostuarved 7 päeva jooksul</span><span class="vt-arv">—</span><span class="vt-summa">—</span><svg class="vt-nool" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg></button>
+            <button type="button" class="vt-lisa" id="vt-ost_yle" data-vt="ost_yle" style="display:none"></button></div>
+            <div><button type="button" class="vt-nupp" id="vt-huvitamata" data-vt="huvitamata" disabled><span class="vt-nimi">Hüvitamata kulud</span><span class="vt-arv">—</span><span class="vt-summa">—</span><svg class="vt-nool" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg></button></div>
+          </div>
+        </div>
+      </div>
+    </section>
     <section class="pk-hero" id="pk-hero">
       <div class="pk-kuma"></div>
       <div class="pk-sisu">
@@ -1241,6 +1258,7 @@
         </div>
         <div class="teade" id="su-teade"></div>
       </div>
+      <div class="vt-filter" id="av-tp-riba" style="display:none"></div>
       <div id="arvedTabel"><div style="padding:24px;text-align:center;color:var(--hall)">Laadimine...</div></div>
       </div><!-- /av-ajalugu-body -->
     </div>
@@ -1258,6 +1276,7 @@
         <span id="av-sisseajalugu-nool" onclick="avToggleKaart('av-sisseajalugu-body','av-sisseajalugu-nool')" style="cursor:pointer;color:var(--hall);font-size:12px;padding:2px 4px">▲</span>
       </div>
       <div id="av-sisseajalugu-body">
+      <div class="vt-filter" id="as-tp-riba" style="display:none"></div>
       <div id="as-huvitamine"></div>
       <div id="sisseTabel"><div style="padding:24px;text-align:center;color:var(--hall)">Laadimine...</div></div>
       </div>
@@ -1603,6 +1622,7 @@
 <script src="/admin-paike.js"></script>
 <script src="/admin-moodulid.js"></script>
 <script src="/admin-arved.js"></script>
+<script src="/admin-tahelepanu.js"></script>
 <script src="/admin-ettevotted.js"></script>
   <script src="/markmed.js"></script>
   <script src="/tsekk.js"></script>

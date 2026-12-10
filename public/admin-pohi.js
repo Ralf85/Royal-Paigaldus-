@@ -1034,7 +1034,7 @@ function avatTab(i, ettevoteFilter) {
     else if (i === 10) pealkiriEl.textContent = filter ? filter : 'Ettevõte';
     else pealkiriEl.textContent = TAB_PEALKIRJAD[i] || '';
   }
-  if(i===0) laadiKokkuvote();
+  if(i===0) { laadiKokkuvote(); if (typeof vtLaadi === 'function') vtLaadi(); }
   if(i===1) { laadiWorkerSelect(); laadiMaksed(); }
   if(i===2) laadiTootajad();
   if(i===3) laadiObjektid(filter);
@@ -1052,7 +1052,7 @@ function avatTab(i, ettevoteFilter) {
   if(i===9) pkLaadiTab();
   if(i===10) laadiEttevoteLeht(filter);
   if(i===11) xsLaadiTab();
-  if(i===12) laadiArved();
+  if(i===12) avArvedLaetud = laadiArved();
   if(i===13) laadiEttevotted();
 }
 

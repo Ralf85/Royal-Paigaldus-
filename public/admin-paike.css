@@ -121,3 +121,39 @@
   .pk-kuma, .pk-viz > i, .pk-viz.emta div b, .pk-joonistub, .pk-paike.tous { animation: none; }
   #tab0 .stat-kaart, #tab0 .top-tootaja-kaart, .pk-paike-koht { transition: none; }
 }
+
+/* ── VAJAB TÄHELEPANU (avalehe ülaosas) ── "ootame kliendilt" ja "meie peame maksma" on eraldi kastides */
+.vt { margin-bottom: 16px; }
+.vt-hdr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 10px; }
+.vt-hdr h2 { font-size: 17px; font-weight: 800; letter-spacing: -.02em; color: var(--tekst); }
+.vt-viga, .vt-lisa { border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: left; padding: 6px 12px; text-decoration: underline; text-underline-offset: 3px; }
+.vt-viga { color: var(--punane); padding: 4px 0; }
+.vt-pooled { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; }
+.vt-pool { --vt: var(--roheline); background: var(--bg2); border: 1px solid var(--piir); border-top: 4px solid var(--vt); border-radius: 16px; padding: 12px; min-width: 0; }
+.vt-pool.valja { --vt: var(--oranz); }
+.vt-silt { font-size: 14px; font-weight: 700; color: var(--tekst); padding: 0 12px 4px; }
+.vt-kaks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.vt-nupp { width: 100%; display: grid; grid-template: "nimi nimi nool" auto "summa arv nool" auto / auto 1fr 18px; align-items: baseline; gap: 4px 10px; padding: 8px 12px;
+  border: 0; border-radius: 10px; background: none; color: var(--tekst); font: inherit; text-align: left; cursor: pointer; }
+.vt-nimi { grid-area: nimi; font-size: 13px; color: var(--tekst3); }
+.vt-summa { grid-area: summa; font-size: 21px; font-weight: 800; letter-spacing: -.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vt-arv { grid-area: arv; font-size: 13px; font-weight: 600; color: var(--tekst2); white-space: nowrap; }
+.vt-nool { grid-area: nool; width: 18px; height: 18px; align-self: center; color: var(--hall); }
+.vt-nupp.tyhi .vt-summa, .vt-nupp.tyhi .vt-arv { color: var(--hall); font-weight: 600; }
+.vt-nupp:disabled { cursor: default; }
+.vt-nupp:not(:disabled):hover { background: var(--bg3); }
+.vt-nupp:focus-visible, .vt-lisa:focus-visible, .vt-viga:focus-visible { outline: 2px solid var(--pk-kollane); outline-offset: 1px; }
+.vt-lisa { color: var(--punane); }
+body.teema-tume .vt-lisa, body.teema-tume .vt-viga { color: #f87171; }
+/* Riba Arved-lehe tabeli kohal, kui nimekiri avati siit plokist */
+.vt-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 16px; background: rgba(254,202,0,.14); border-bottom: .5px solid var(--piir2); font-size: 13px; color: var(--tekst); }
+.vt-filter .nupp { font-size: 12px; padding: 7px 12px; }
+#tab12 .kaart { scroll-margin-top: 76px; }
+@media (max-width: 720px) {
+  .vt-pooled, .vt-kaks { grid-template-columns: minmax(0, 1fr); }
+  .vt-pooled { gap: 10px; }
+  .vt-pool { padding: 10px 4px 6px; }
+  .vt-nupp { grid-template: "nimi summa nool" auto "arv summa nool" auto / 1fr auto 18px; align-items: center; gap: 1px 10px; padding: 7px 12px; min-height: 48px; }
+  .vt-summa { font-size: 18px; }
+  .vt-lisa { min-height: 40px; }
+}

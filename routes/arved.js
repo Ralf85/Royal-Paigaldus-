@@ -785,6 +785,47 @@ router.get('/sisse/huvitamine', noudaAdmin, async (req, res) => {
   } catch (err) { res.json({ ok: false, veateade: err.message, kaardid: [] }); }
 });
 
+// AVALEHE "VAJAB TÄHELEPANU": kirjete arv, summa ja id-d rühmade kaupa (ainult loeb).
+//  muuk       — ootame kliendilt: maksmata müügiarved, mille maksetähtaeg on möödas (sama reegel mis avTahtajaSilt:
+//               kreeditarved ja krediteeritud arved välja)
+//  ost        — meie maksame: ootel ostuarved, mille tähtaeg on täna kuni 7 päeva pärast
+//  ost_yle    — ootel ostuarved, mille tähtaeg on juba möödas
+//  huvitamata — isikliku kaardiga makstud hüvitamata kulud + töötajate TELJE 10 tšekid, mis ootavad tagasimaksmist
+// Hüvitatav kulu pole ostuarve (müüja on raha juba saanud), seega ei loeta üht kirjet mõlemasse.
+router.get('/tahelepanu', noudaAdmin, async (req, res) => {
+  try {
+    const TANA = `(NOW() AT TIME ZONE 'Europe/Tallinn')::date`;
+    // remont_kulud tekib alles TELJE 10 mooduli esimesel avamisel
+    const onRemont = (await pool.query(`SELECT to_regclass('remont_kulud') AS t`)).rows[0].t;
+    const TOOTAJA_TSEKK = onRemont
+      ? `EXISTS (SELECT 1 FROM remont_kulud rk WHERE rk.arve_sisse_id = s.id AND rk.tootaja_maksis = 'isiklik')` : 'false';
+    const kokku = (rows) => ({
+      arv: rows.length,
+      summa: Math.round(rows.reduce((x, r) => x + (parseFloat(r.summa) || 0), 0) * 100) / 100,
+      ids: rows.map(r => r.id)
+    });
+    const muuk = await pool.query(
+      `SELECT a.id, a.kokku AS summa FROM arved a
+       WHERE a.staatus <> 'makstud' AND a.maksetahtaeg < ${TANA} AND a.kokku > 0 AND a.kreedit_algne_arve_id IS NULL
+         AND NOT EXISTS (SELECT 1 FROM arved kr WHERE kr.kreedit_algne_arve_id = a.id)`);
+    const sisse = await pool.query(
+      `SELECT x.id, x.summa, x.ryhm FROM (
+         SELECT s.id, s.summa, CASE
+             WHEN k.tyyp = 'isiklik' THEN CASE WHEN NOT s.huvitatud THEN 'huvitamata' END
+             WHEN ${TOOTAJA_TSEKK} THEN CASE WHEN s.staatus = 'ootel' THEN 'huvitamata' END
+             WHEN s.staatus = 'ootel' AND s.tahtaeg < ${TANA} THEN 'ost_yle'
+             WHEN s.staatus = 'ootel' AND s.tahtaeg <= ${TANA} + 7 THEN 'ost'
+           END AS ryhm
+         FROM arve_sisse s LEFT JOIN maksekaardid k ON k.id = s.kaart_id
+       ) x WHERE x.ryhm IS NOT NULL`);
+    const r = (n) => kokku(sisse.rows.filter(x => x.ryhm === n));
+    res.json({ ok: true, ryhmad: { muuk: kokku(muuk.rows), ost: r('ost'), ost_yle: r('ost_yle'), huvitamata: r('huvitamata') } });
+  } catch (err) {
+    console.error('tahelepanu:', err.message);
+    res.status(500).json({ ok: false, veateade: 'Andmeid ei saanud laadida' });
+  }
+});
+
 // Topeltkontroll enne salvestamist: sama summa ja kuupäev ±1 päev
 router.get('/sisse/topelt', noudaAdmin, async (req, res) => {
   const summa = parseFloat(req.query.summa);
