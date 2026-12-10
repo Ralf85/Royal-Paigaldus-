@@ -13,6 +13,37 @@ pool.on('error', (err) => {
   console.error('⚠️ Andmebaasi ühenduse viga (pool):', err.message);
 });
 
+// Ühekordne parandus (10.12.2026, Ralfi soovil): TELJE 10 töödel km-hüvitist ei maksta. Võtab Raivo Rogovi
+// TELJE 10 kirjetelt km-raha maha (km ise jääb alles). Vanad summad jäävad audit_log-i, et saaks taastada.
+// Saldo arvutatakse alati töökirjetest, seega parandub see ise. Tehakse üks kord (märge audit_log-is).
+async function eemaldaRaivoTelje10KmRaha(client) {
+  const tehtud = await client.query(`SELECT 1 FROM audit_log WHERE tegevus='TELJE10_KM_EEMALDATUD' LIMIT 1`);
+  if (tehtud.rowCount) return;
+  await client.query('BEGIN');
+  const r = await client.query(
+    `SELECT t.id, t.worker_id, to_char(t.kuupaev,'YYYY-MM-DD') AS kuupaev, t.kilomeetrid, t.km_raha
+     FROM tookirjed t JOIN workers w ON w.id = t.worker_id JOIN ettevotted e ON e.id = t.ettevote_id
+     WHERE LOWER(TRIM(w.nimi)) = 'raivo rogov' AND UPPER(TRIM(e.nimi)) = 'TELJE 10' AND COALESCE(t.km_raha, 0) <> 0
+     ORDER BY t.kuupaev, t.id FOR UPDATE OF t`);
+  const tootajad = [...new Set(r.rows.map(x => x.worker_id))];
+  for (const wid of tootajad) {
+    const read = r.rows.filter(x => x.worker_id === wid);
+    const summa = Math.round(read.reduce((s, x) => s + parseFloat(x.km_raha), 0) * 100) / 100;
+    await client.query(`UPDATE tookirjed SET km_raha = 0 WHERE id = ANY($1::int[])`, [read.map(x => x.id)]);
+    await client.query(`INSERT INTO audit_log (worker_id, tegevus, details) VALUES ($1, 'TELJE10_KM_EEMALDATUD', $2)`,
+      [wid, JSON.stringify({ summa: -summa, kommentaar: `${read.length} töökirje km-raha`, read: read.map(x => ({ kirje_id: x.id, kuupaev: x.kuupaev, km: x.kilomeetrid, vana_km_raha: x.km_raha })) })]);
+    console.log(`TELJE 10 km-raha parandus: töötaja ${wid}, ${read.length} kirjet, -${summa.toFixed(2)} € (${read.map(x => x.kuupaev + ' ' + x.km_raha).join(', ')})`);
+  }
+  await client.query('COMMIT');
+  if (!tootajad.length) console.log('TELJE 10 km-raha parandus: Raivol pole km-rahaga kirjeid');
+  const teised = await client.query(
+    `SELECT t.worker_id, COUNT(*)::int AS arv, SUM(t.km_raha) AS summa FROM tookirjed t JOIN ettevotted e ON e.id = t.ettevote_id
+     WHERE UPPER(TRIM(e.nimi)) = 'TELJE 10' AND COALESCE(t.km_raha, 0) <> 0 GROUP BY 1`);
+  console.log('TELJE 10 km-raha teistel töötajatel (muutmata): ' + (teised.rows.map(x => `töötaja ${x.worker_id}: ${x.arv} kirjet, ${x.summa} €`).join('; ') || 'pole'));
+  const lukk = await client.query(`SELECT aasta, kuu FROM kuu_lukud WHERE aasta = 2026 AND kuu >= 11`);
+  if (lukk.rowCount) console.log('Suletud kuud: ' + lukk.rows.map(x => x.kuu + '.' + x.aasta).join(', '));
+}
+
 async function initDB() {
   const client = await pool.connect();
   try {
@@ -1018,6 +1049,9 @@ async function initDB() {
     for (const sql of indeksid) {
       try { await client.query(sql); } catch (e) { console.warn('Indeksi loomine jäi vahele:', e.message); }
     }
+
+    try { await eemaldaRaivoTelje10KmRaha(client); }
+    catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('TELJE 10 km-raha parandus:', e.message); }
 
     console.log('✅ Andmebaas valmis');
   } finally {

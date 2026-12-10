@@ -252,6 +252,7 @@ const AUDIT_TEGEVUSED = {
   ADMIN_ARHIVEERIS_TOOTAJA: 'admin arhiveeris töötaja',
   ADMIN_TAASTAS_TOOTAJA: 'admin taastas töötaja',
   ADMIN_VAHETAS_ROLLI: 'admin vahetas rolli',
+  TELJE10_KM_EEMALDATUD: 'TELJE 10 km-raha maha võetud',
 };
 
 async function laadiAuditLogi() {

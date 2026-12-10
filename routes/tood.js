@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { pool } = require('../db');
 const { onKuuSuletud, SULETUD_TEADE } = require('../kuulukk');
-const { kogTeenitudSql, kogMakstudSql, tunnidKellaajast, cramoLounapaus } = require('../saldo');
+const { kogTeenitudSql, kogMakstudSql, tunnidKellaajast, cramoLounapaus, kmHuvitis } = require('../saldo');
 
 function noudaSisslogimist(req, res, next) {
   if (!req.session.workerId) return res.status(401).json({ ok: false, veateade: 'Palun logi sisse' });
@@ -264,7 +264,7 @@ async function lisaUksKirje(req, res) {
     if (tunnid <= 0) return res.json({ ok: false, veateade: 'Kontrolli kellaaegu' });
     if (tunnid > 16) return res.json({ ok: false, veateade: 'Üle 16 tunni? Kontrolli kellaaegu' });
 
-    const ettevoteInfo = await pool.query('SELECT tyyp FROM ettevotted WHERE id=$1', [ettevote_id]);
+    const ettevoteInfo = await pool.query('SELECT tyyp, nimi FROM ettevotted WHERE id=$1', [ettevote_id]);
     const tyyp = ettevoteInfo.rows[0]?.tyyp || '';
     tunnid = cramoLounapaus(tunnid, tyyp);
 
@@ -272,7 +272,7 @@ async function lisaUksKirje(req, res) {
     // või 'puudub' (ei kasutanud sõiduvahendit -> km 0). Vanad kliendid ei saada midagi -> isiklik.
     const soiduk = km_soiduk === 'kaubik' ? 'kaubik' : (km_soiduk === 'puudub' ? 'puudub' : 'isiklik');
     const km = soiduk === 'puudub' ? 0 : (parseFloat(kilomeetrid) || 0);
-    const km_raha = km > 0 && soiduk === 'isiklik' ? (km / 100 * 12) : 0;
+    const km_raha = kmHuvitis(km, soiduk, ettevoteInfo.rows[0]?.nimi);
     const lisakulu = parseFloat(lisakulu_summa) || 0;
     const lisakulu_sel = lisakulu_selgitus || '';
 
@@ -582,7 +582,7 @@ router.put('/kirje/:id', noudaSisslogimist, async (req, res) => {
     if (tunnid > 16) return res.json({ ok: false, veateade: 'Üle 16 tunni? Kontrolli kellaaegu' });
 
     // Cramo lõunapaus
-    const ettevoteInfo = await pool.query('SELECT tyyp FROM ettevotted WHERE id=$1', [vana.rows[0].ettevote_id]);
+    const ettevoteInfo = await pool.query('SELECT tyyp, nimi FROM ettevotted WHERE id=$1', [vana.rows[0].ettevote_id]);
     const tyyp = ettevoteInfo.rows[0]?.tyyp || '';
     tunnid = cramoLounapaus(tunnid, tyyp);
 
@@ -590,7 +590,7 @@ router.put('/kirje/:id', noudaSisslogimist, async (req, res) => {
     // või 'puudub' (ei kasutanud sõiduvahendit -> km 0). Vanad kliendid ei saada midagi -> isiklik.
     const soiduk = km_soiduk === 'kaubik' ? 'kaubik' : (km_soiduk === 'puudub' ? 'puudub' : 'isiklik');
     const km = soiduk === 'puudub' ? 0 : (parseFloat(kilomeetrid) || 0);
-    const km_raha = km > 0 && soiduk === 'isiklik' ? (km / 100 * 12) : 0;
+    const km_raha = kmHuvitis(km, soiduk, ettevoteInfo.rows[0]?.nimi);
     const lisakulu = parseFloat(lisakulu_summa) || 0;
 
     await pool.query(

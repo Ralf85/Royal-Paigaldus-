@@ -44,4 +44,13 @@ function cramoLounapaus(tunnid, tyyp) {
   return (tyyp === 'cramo' && tunnid >= 6) ? tunnid - 0.5 : tunnid;
 }
 
-module.exports = { KULU_TABELID, kogTeenitudSql, kogMakstudSql, tunnidKellaajast, cramoLounapaus };
+// Töötaja km-hüvitis: 12 €/100 km oma autoga sõites. Ettevõtte kaubikuga ja TELJE 10 projektis
+// km-hüvitist EI maksta (km jääb kirjele alles, aga raha ei arvestata).
+const KM_HUVITISETA_ETTEVOTTED = ['TELJE 10'];
+function kmHuvitis(km, soiduk, ettevoteNimi) {
+  if (!(km > 0) || soiduk !== 'isiklik') return 0;
+  if (KM_HUVITISETA_ETTEVOTTED.includes(String(ettevoteNimi || '').trim().toUpperCase())) return 0;
+  return km / 100 * 12;
+}
+
+module.exports = { KULU_TABELID, kogTeenitudSql, kogMakstudSql, tunnidKellaajast, cramoLounapaus, kmHuvitis };
