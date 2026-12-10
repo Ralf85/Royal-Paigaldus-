@@ -52,10 +52,10 @@
   #v-lisa { display:flex; flex-direction:column; background:var(--pind); }
   .osa { flex:none; padding:8px 20px 10px; position:relative; }
   .osanimi { display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:600; color:var(--hall); margin-bottom:4px; min-height:18px; }
-  .osanimi::after { content:"kohustuslik"; font-weight:400; font-size:12px; opacity:.8; }
-  .osa.olemas .osanimi::after { content:""; width:16px; height:16px; opacity:1; background:var(--ok); border-radius:50%; -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0Zm3.9 5.9L7 11 4.1 8.1l1-1L7 9l4-4z'/%3E%3C/svg%3E"); mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0Zm3.9 5.9L7 11 4.1 8.1l1-1L7 9l4-4z'/%3E%3C/svg%3E"); }
-  .osa.puudu .osanimi { color:var(--punane); } .osa.puudu .osanimi::after { content:"puudu"; font-weight:600; opacity:1; }
-  #o-summa { background:var(--lag); color:#fff; padding:0 20px 13px; } #o-summa .osanimi { color:var(--lagh); } #o-summa.olemas .osanimi::after { background:#5FD0A8; } #o-summa.puudu .osanimi { color:#FFA38A; }
+  .osanimi::after { content:"kohustuslik"; font-weight:600; font-size:11px; padding:2px 8px; border-radius:20px; background:#FFE9DF; color:#B4471C; }
+  .osa.olemas .osanimi::after { content:""; width:16px; height:16px; padding:0; opacity:1; background:var(--ok); border-radius:50%; -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0Zm3.9 5.9L7 11 4.1 8.1l1-1L7 9l4-4z'/%3E%3C/svg%3E"); mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0Zm3.9 5.9L7 11 4.1 8.1l1-1L7 9l4-4z'/%3E%3C/svg%3E"); }
+  .osa.puudu .osanimi { color:var(--punane); } .osa.puudu .osanimi::after { content:"puudu"; background:var(--punane); color:#fff; }
+  #o-summa { background:var(--lag); color:#fff; padding:0 20px 13px; } #o-summa .osanimi { color:var(--lagh); } #o-summa.olemas .osanimi::after { background:#5FD0A8; } #o-summa.puudu .osanimi { color:#FFA38A; } #o-summa .osanimi::after { background:rgba(255,120,71,.22); color:#FFC2A8; } #o-summa.olemas .osanimi::after { background:#5FD0A8; } #o-summa.puudu .osanimi::after { background:#FF7847; color:var(--papaiat); }
   .summa { display:flex; align-items:baseline; gap:8px; white-space:nowrap; }
   .summa b { font-size:48px; font-weight:500; letter-spacing:-2.5px; line-height:1; } .summa b.pikk { font-size:38px; letter-spacing:-1.5px; } .summa b.null { opacity:.35; }
   .summa i { font-style:normal; font-size:24px; font-weight:400; color:var(--lagh); }
@@ -64,19 +64,22 @@
   .val button, .val label { flex:1; text-align:center; border-radius:9px; padding:6px 0; font-size:14px; font-weight:500; color:#CFE3E4; position:relative; }
   .val .on { background:#fff; color:var(--lag); font-weight:600; }
   .val label { flex:0 0 44px; } .val select { position:absolute; inset:0; opacity:0; width:100%; height:100%; color:#000; }
-  #o-mark { background:#fff; padding-bottom:4px; }
+  /* Märkus ja kululaad: eraldi valged kaardid, vasakul värviline serv — oranž = täita, roheline = olemas, punane = puudu */
+  #o-mark, #o-kat { background:#fff; margin:8px 10px 0; border-radius:18px; padding:10px 14px; box-shadow:0 1px 2px rgba(11,58,66,.06); border-left:4px solid #FFB494; transition:border-color .2s; }
+  #o-mark.olemas, #o-kat.olemas { border-left-color:#7FD3B4; } #o-mark.puudu, #o-kat.puudu { border-left-color:var(--punane); }
   #l-mark { width:100%; border:0; border-bottom:1.5px solid var(--joon); border-radius:0; padding:2px 0 7px; font-size:18px; background:none; -webkit-appearance:none; appearance:none; outline:0; } #l-mark::placeholder { color:#A3B2B5; } #l-mark:focus { border-color:var(--lag); } .osa.puudu #l-mark { border-color:var(--punane); }
-  .tegu { display:grid; grid-template-columns:repeat(4,auto); gap:2px; margin:4px -6px 0; }
+  .tegu { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin:10px 0 0; }
   .tegu > * { position:relative; display:flex; align-items:center; justify-content:center; gap:5px; border-radius:10px; padding:8px 4px; font-size:13px; font-weight:500; color:var(--hall); white-space:nowrap; overflow:hidden; min-width:0; cursor:pointer; }
   .tegu .ic { width:17px; height:17px; }
-  .tegu .on { color:var(--lag); background:#E3EFEF; font-weight:600; }
+  .tegu > * { background:var(--pind); }
+  .tegu .on { color:#fff; background:var(--lag); font-weight:600; }
   .tegu input { position:absolute; inset:0; opacity:0; width:100%; height:100%; } .tegu input[type=file] { width:1px; height:1px; }
-  #o-kat { background:#fff; margin-top:6px; padding-bottom:8px; }
   .kat { display:grid; grid-template-columns:repeat(4,1fr); gap:6px 0; margin:0 -8px; }
   .kat button { display:flex; flex-direction:column; align-items:center; gap:3px; font-size:12px; font-weight:500; color:var(--hall); }
-  .kat span { width:42px; height:36px; border-radius:13px; display:grid; place-items:center; background:var(--pind); color:var(--lag); transition:background .15s,color .15s; }
-  .kat .on { color:var(--ink); font-weight:600; } .kat .on span { background:var(--lag); color:#fff; }
-  .osa.puudu .kat span { background:#FCEBED; }
+  .kat button { --k:var(--lag); }
+  .kat span { width:42px; height:36px; border-radius:13px; display:grid; place-items:center; background:var(--pind); background:color-mix(in srgb, var(--k) 14%, #fff); color:var(--k); transition:background .15s,color .15s,transform .15s; }
+  .kat .on { color:var(--ink); font-weight:700; } .kat .on span { background:var(--k); color:#fff; transform:scale(1.08); box-shadow:0 4px 10px -3px var(--k); }
+  .osa.puudu .kat span { outline:1.5px solid #F3B7C0; }
   #o-num { flex:1 0 auto; padding:2px 12px 2px; }
   .num { height:100%; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(4,1fr); }
   .num button { font-size:25px; font-weight:500; min-height:37px; border-radius:14px; display:grid; place-items:center; }
@@ -91,7 +94,7 @@
   .sisu { padding:0 0 28px; }
   .paevapea { display:flex; justify-content:space-between; align-items:baseline; padding:18px 20px 8px; font-weight:600; font-size:15px; position:sticky; top:0; background:rgba(255,255,255,.94); z-index:1; } .paevapea span:last-child:not(:first-child) { color:var(--hall); font-weight:500; white-space:nowrap; }
   .rida { display:flex; align-items:center; gap:13px; padding:9px 20px; width:100%; text-align:left; } .rida:active { background:var(--pind); }
-  .rida .e { width:42px; height:42px; border-radius:13px; background:var(--pind); color:var(--lag); display:grid; place-items:center; flex:none; } .rida .e.koht { background:#FFECE4; color:#C2451A; }
+  .rida .e { --k:var(--lag); width:42px; height:42px; border-radius:13px; background:var(--pind); background:color-mix(in srgb, var(--k) 14%, #fff); color:var(--k); display:grid; place-items:center; flex:none; } .rida .e.koht { background:#FFECE4; color:#C2451A; }
   .rida .k { min-width:0; flex:1; } .rida .k b { display:flex; align-items:center; gap:6px; font-weight:500; } .rida .k b > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .mark { display:inline-flex; align-items:center; gap:3px; color:var(--hall); font-size:13px; font-weight:500; flex:none; } .mark .ic { width:15px; height:15px; }
   .rida small { display:block; font-size:13px; color:var(--hall); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -188,7 +191,8 @@
 <script>
 (function () {
 'use strict';
-var KAT = [['sook','utensils','Söök väljas'],['pood','shopping-basket','Toidupood'],['transport','car-taxi-front','Transport'],['majutus','bed-double','Majutus'],['elamused','ticket','Elamused'],['ostud','shopping-bag','Ostud'],['lennud','plane','Lennud'],['muu','package','Muu']];
+// [kood, ikoon, nimi, värv] — igal kululaadil oma värv (Lisa vaates ja nimekirjades)
+var KAT = [['sook','utensils','Söök väljas','#E0602B'],['pood','shopping-basket','Toidupood','#2E9A57'],['transport','car-taxi-front','Transport','#2F6FDB'],['majutus','bed-double','Majutus','#7556D8'],['elamused','ticket','Elamused','#D33B7C'],['ostud','shopping-bag','Ostud','#B7800A'],['lennud','plane','Lennud','#0B8FA6'],['muu','package','Muu','#66787C']];
 var ic = function (n, k) { return '<svg class="ic' + (k ? ' ' + k : '') + '"><use href="#i-' + n + '"/></svg>'; };
 var SYM = { THB:'฿', MYR:'RM', EUR:'€', USD:'$', SGD:'S$', GBP:'£' };
 var MUUD_VAL = ['EUR','THB','MYR','SGD','USD','IDR','VND','GBP','AED','QAR','TRY','PLN','SEK'];
@@ -365,7 +369,7 @@ function joonistaLisa() {
   if (vl.indexOf(valuuta) < 0) vl.push(valuuta);
   $('l-val').innerHTML = vl.map(function (v) { return '<button data-v="' + esc(v) + '" class="' + (v === valuuta ? 'on' : '') + '">' + esc(v === 'EUR' ? '€' : sym(v) + ' ' + v) + '</button>'; }).join('')
     + '<label>…<select aria-label="Muu valuuta"><option></option>' + MUUD_VAL.map(function (v) { return '<option>' + v + '</option>'; }).join('') + '</select></label>';
-  $('l-kat').innerHTML = KAT.map(function (k) { return '<button data-k="' + k[0] + '" aria-pressed="' + (k[0] === L.kat) + '" class="' + (k[0] === L.kat ? 'on' : '') + '"><span>' + ic(k[1]) + '</span>' + k[2] + '</button>'; }).join('');
+  $('l-kat').innerHTML = KAT.map(function (k) { return '<button style="--k:' + k[3] + '" data-k="' + k[0] + '" aria-pressed="' + (k[0] === L.kat) + '" class="' + (k[0] === L.kat ? 'on' : '') + '"><span>' + ic(k[1]) + '</span>' + k[2] + '</button>'; }).join('');
   $('k-foto').classList.toggle('on', !!L.foto); $('l-fototekst').textContent = 'Tšekk';
   $('k-pildid').classList.toggle('on', !!L.pildid.length); $('l-pilditekst').textContent = L.pildid.length ? 'Pildid ' + L.pildid.length : 'Pildid';
 if ($('l-mark').value !== L.mark && document.activeElement !== $('l-mark')) $('l-mark').value = L.mark;
@@ -557,7 +561,7 @@ function margid(x) { var n = pildidOf(x.kid).length + (x.kategooria === undefine
 function kuluRida(x) {
   var k = katInfo(x.kategooria), all = [x.kirjeldus ? k[2] : '', x.koht, x.kes, x.ettemaks ? 'ettemaks' : ''].filter(Boolean).join(' · ');
   if (x.ootel) all = x.ootel.viga || 'ootab netti';
-  return '<button class="rida" data-kid="' + esc(x.kid) + '"><span class="e">' + ic(k[1]) + '</span><span class="k"><b><span>' + esc(x.kirjeldus || k[2]) + '</span>' + margid(x) + '</b><small>' + esc(all) + '</small></span><span class="r">' + eur(x.summa_eur) + (x.valuuta !== 'EUR' ? '<small>' + esc(raha(x.summa, x.valuuta)) + '</small>' : '') + '</span></button>';
+  return '<button class="rida" data-kid="' + esc(x.kid) + '"><span class="e" style="--k:' + k[3] + '">' + ic(k[1]) + '</span><span class="k"><b><span>' + esc(x.kirjeldus || k[2]) + '</span>' + margid(x) + '</b><small>' + esc(all) + '</small></span><span class="r">' + eur(x.summa_eur) + (x.valuuta !== 'EUR' ? '<small>' + esc(raha(x.summa, x.valuuta)) + '</small>' : '') + '</span></button>';
 }
 function joonistaKulud() {
   var l = koik('kulu');
