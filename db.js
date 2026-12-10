@@ -88,9 +88,9 @@ async function lisaTopeltKirjeMarge(client) {
   const pealkiri = 'Topeltkirje eemaldatud (26.11.2026)';
   const r = await client.query(
     `INSERT INTO worker_teated (worker_id, pealkiri, sonum)
-     SELECT a.worker_id, $1, $2 FROM audit_log a
+     SELECT a.worker_id, $1::varchar, $2::text FROM audit_log a
      WHERE a.tegevus = 'ADMIN_KUSTUTAS_TOOKIRJE' AND a.details::text LIKE '%raivo_topelt_2611%' AND a.worker_id IS NOT NULL
-       AND NOT EXISTS (SELECT 1 FROM worker_teated x WHERE x.worker_id = a.worker_id AND x.pealkiri = $1)
+       AND NOT EXISTS (SELECT 1 FROM worker_teated x WHERE x.worker_id = a.worker_id AND x.pealkiri = $1::varchar)
      LIMIT 1 RETURNING worker_id`,
     [pealkiri, 'Sinu TELJE 10 töö 26.11.2026 kell 13:30–17:00 oli kirjas kaks korda. Üks kirje (3,5 h, 56 €) on maha võetud, teine jäi alles. Kui see polnud topelt, anna Ralfile teada.']);
   if (r.rowCount) console.log('Topeltkirje märge lisatud töötajale ' + r.rows[0].worker_id);
