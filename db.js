@@ -96,6 +96,18 @@ async function lisaTopeltKirjeMarge(client) {
   if (r.rowCount) console.log('Topeltkirje märge lisatud töötajale ' + r.rows[0].worker_id);
 }
 
+// Ühekordne märge Raivole ("Sinu teated") TELJE 10 km-raha mahavõtmise kohta.
+async function lisaKmRahaMarge(client) {
+  const r = await client.query(
+    `INSERT INTO worker_teated (worker_id, pealkiri, sonum)
+     SELECT a.worker_id, $1::varchar, $2::text FROM audit_log a JOIN workers w ON w.id = a.worker_id
+     WHERE a.tegevus = 'TELJE10_KM_EEMALDATUD' AND LOWER(TRIM(w.nimi)) = 'raivo rogov'
+       AND NOT EXISTS (SELECT 1 FROM worker_teated x WHERE x.worker_id = a.worker_id AND x.pealkiri = $1::varchar)
+     LIMIT 1 RETURNING worker_id`,
+    ['TELJE 10 km-raha maha võetud', 'TELJE 10 töödel kilomeetrite eest lisatasu ei maksta. Sinu kirjetelt on maha võetud km-raha kokku 22,80 €: 23.11, 25.11, 26.11, 30.11 ja 01.12 (igaüks 2,64 €) ning 03.12 ja 07.12 (kumbki 4,80 €). Tunnid ja kilomeetrid jäid kirja. Lidli km-raha see ei muuda.']);
+  if (r.rowCount) console.log('Km-raha märge lisatud töötajale ' + r.rows[0].worker_id);
+}
+
 async function initDB() {
   const client = await pool.connect();
   try {
@@ -1108,6 +1120,8 @@ async function initDB() {
     try { await eemaldaRaivoTopeltKirje(client); }
     catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('Raivo topeltkirje:', e.message); }
 
+    try { await lisaKmRahaMarge(client); }
+    catch (e) { console.error('Km-raha märge:', e.message); }
     try { await lisaTopeltKirjeMarge(client); }
     catch (e) { console.error('Topeltkirje märge:', e.message); }
 
