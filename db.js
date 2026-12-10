@@ -49,7 +49,7 @@ async function eemaldaRaivoTelje10KmRaha(client) {
 // Kogu eemaldatud kirje jääb audit_log-i (väli "kirje"), et saaks taastada.
 async function eemaldaRaivoTopeltKirje(client) {
   const tehtud = await client.query(
-    `SELECT 1 FROM audit_log WHERE tegevus='ADMIN_KUSTUTAS_TOOKIRJE' AND details LIKE '%"pohjus":"raivo_topelt_2611"%' LIMIT 1`);
+    `SELECT 1 FROM audit_log WHERE tegevus='ADMIN_KUSTUTAS_TOOKIRJE' AND details::text LIKE '%raivo_topelt_2611%' LIMIT 1`);
   if (tehtud.rowCount) return;
   await client.query('BEGIN');
   const r = await client.query(
