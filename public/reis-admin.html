@@ -25,7 +25,7 @@
 <h1>🌴 Reis</h1>
 <div id="sisu">Laadin…</div>
 <div class="kaart"><h2>Kuidas telefoni panna</h2>
-  <ol><li>Saada Liisile tema link ja ava enda link oma iPhone’is <b>Safaris</b>.</li><li>Vajuta all <b>Jaga</b> → <b>Lisa avakuvale</b> → <b>Lisa</b>.</li><li>Ava uus ikoon „Reis“ ja luba asukoht ning õhtune meeldetuletus.</li></ol>
+  <ol><li>Saada Liisile tema link ja ava enda link oma iPhone’is <b>Safaris</b>.</li><li>Vajuta all <b>Jaga</b> → <b>Lisa avakuvale</b> → <b>Lisa</b>.</li><li>Ava uus ikoon „Reis“ ja luba asukoht ning teavitused.</li></ol>
   <p class="hall" style="margin-top:8px">Link on nagu võti: kes selle saab, pääseb reisi juurde. Kui telefon kaob, vajuta „Uus link“.</p></div>
 <div class="kaart"><details><summary>+ Uus reis</summary><form id="uus" style="margin-top:12px"></form></details></div>
 <div id="teade" role="status" hidden></div>
@@ -53,8 +53,9 @@ async function lae() {
   $('sisu').innerHTML = reisid.map(function (r) {
     return '<div class="kaart"><h2>' + esc(r.nimi) + '</h2><p class="hall">' + kp(r.algus) + ' – ' + kp(r.lopp) + ' · ' + r.kulusid + ' kulu · ' + r.kokku.toFixed(2).replace('.', ',') + ' €</p>'
       + '<h3>Reisijad</h3>' + r.inimesed.map(function (i) {
-        return '<div class="isik"><b>' + esc(i.nimi) + '</b> <span class="hall">' + (!i.aktiivne ? '🔒 link suletud' : i.viimati ? 'kasutas ' + new Date(i.viimati).toLocaleString('et-EE', { dateStyle:'short', timeStyle:'short' }) : 'pole veel avanud') + '</span><div class="nupud">'
+        return '<div class="isik"><b>' + esc(i.nimi) + '</b> <span class="hall">' + (!i.aktiivne ? '🔒 link suletud' : i.viimati ? 'kasutas ' + new Date(i.viimati).toLocaleString('et-EE', { dateStyle:'short', timeStyle:'short' }) : 'pole veel avanud') + ' · ' + (i.teavitused ? '🔔 teavitused lubatud' : '🔕 teavitused lubamata') + '</span><div class="nupud">'
           + (i.aktiivne ? '<button class="pea" data-a="kopeeri" data-v="' + i.voti + '">Kopeeri link</button><button data-a="saada" data-v="' + i.voti + '">Saada</button><a class="nupp" target="_blank" href="/reis/' + i.voti + '">Ava</a><button class="ohtlik" data-a="sulge" data-i="' + i.id + '">Sulge link</button>' : '')
+          + '<button data-a="faktid" data-i="' + i.id + '" data-on="' + (i.faktid ? '' : '1') + '">Hommikune fakt: ' + (i.faktid ? 'sees ✓' : 'väljas') + '</button><button data-a="proov" data-i="' + i.id + '" data-n="' + esc(i.nimi) + '">Saada proovifakt</button>'
           + '<button class="ohtlik" data-a="uus" data-i="' + i.id + '">Uus link</button></div></div>';
       }).join('') + '<div class="nupud"><button data-a="isik" data-i="' + r.id + '">+ Lisa reisija</button></div>'
       + '<details style="margin-top:14px"><summary>Muuda reisi</summary><form data-r="' + r.id + '" style="margin-top:12px">' + vorm(r) + '</form></details></div>';
@@ -66,6 +67,8 @@ document.onclick = async function (e) {
   if (a === 'saada') { if (navigator.share) navigator.share({ url:link(b.dataset.v) }).catch(function () {}); else window.open('https://wa.me/?text=' + encodeURIComponent(link(b.dataset.v))); return; }
   if (a === 'sulge') { if (!confirm('Sulgen lingi? Selle telefoni ikoon lakkab kohe töötamast.')) return; d = await api('/inimesed/' + i + '/aktiivne', 'POST', { aktiivne:false }); }
   if (a === 'uus') { if (!confirm('Teen uue lingi? Vana link ja ikoon lakkavad kohe töötamast.')) return; d = await api('/inimesed/' + i + '/uus-link', 'POST', {}); }
+  if (a === 'faktid') d = await api('/inimesed/' + i + '/faktid', 'POST', { faktid:!!b.dataset.on });
+  if (a === 'proov') { if (!confirm('Saadan proovifakti kohe: ' + b.dataset.n + '?')) return; d = await api('/inimesed/' + i + '/fakti-proov', 'POST', {}); }
   if (a === 'isik') { var n = prompt('Reisija nimi'); if (!n) return; d = await api('/reisid/' + i + '/inimesed', 'POST', { nimi:n }); }
   teade(d.ok ? 'Tehtud' : d.veateade); lae();
 };

@@ -41,6 +41,7 @@
   #ootel { display:flex; gap:9px; align-items:center; background:#FFEFE8; color:#7A2C0E; font-size:14px; font-weight:500; padding:9px 20px; flex:none; width:100%; text-align:left; } #ootel .ic { width:18px; height:18px; }
   #vihje { background:var(--lag2); color:#fff; font-size:14px; padding:6px 10px 6px 20px; display:flex; gap:8px; align-items:center; flex:none; }
   #vihje button { margin-left:auto; font-weight:600; color:#fff; padding:9px; flex:none; }
+  #fakt { display:flex; align-items:flex-start; gap:6px; background:#FFF0E9; color:#4A1D0A; font-size:14.5px; line-height:1.4; padding:11px 8px 11px 20px; flex:none; } #fakt p { flex:1; } #fakt b { display:block; font-weight:600; } #fakt button { width:40px; height:40px; margin:-8px 0; display:grid; place-items:center; flex:none; }
   main { flex:1; min-height:0; position:relative; background:#fff; }
   .vaade { position:absolute; inset:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
   nav { flex:none; background:#fff; border-top:1px solid var(--joon); display:grid; grid-template-columns:repeat(4,1fr); padding-bottom:var(--ab); }
@@ -149,6 +150,7 @@
   <div id="kulg"><i><b id="kulg-b"></b></i></div>
   <button id="ootel" hidden></button>
   <div id="vihje" hidden></div>
+  <div id="fakt" hidden></div>
   <main>
     <section class="vaade" id="v-lisa">
       <div class="osa" id="o-summa"><p class="osanimi">Summa ja valuuta</p>
@@ -749,7 +751,14 @@ function joonista() {
   $('ootel').innerHTML = ic('cloud-upload') + [nk ? nk + (nk === 1 ? ' kirje' : ' kirjet') : '', np ? np + (np === 1 ? ' pilt' : ' pilti') : ''].filter(Boolean).join(' ja ') + ' ootab saatmist. Vajuta proovimiseks.';
   $('kulg-b').style.width = Math.max(0, Math.min(100, t < r.algus ? 0 : (paevi(r.algus, t) + 1) / (paevi(r.algus, r.lopp) + 1) * 100)) + '%';
   ({ lisa:joonistaLisa, kulud:joonistaKulud, kaart:joonistaKaart, kokku:joonistaKokku })[tab]();
-  vihje();
+  vihje(); fakt();
+}
+// Päeva fakt enne reisi (sama, mis hommikuses teates)
+function fakt() {
+  var f = A && A.fakt, e = $('fakt');
+  if (!f || salv('fakt') === f.kuupaev) { e.hidden = true; return; }
+  e.hidden = false; e.innerHTML = '<p><b>' + esc(f.pealkiri.replace(/^\S+ /, '')) + '</b>' + esc(f.tekst) + '</p><button aria-label="Sulge">' + ic('x','s') + '</button>';
+  e.querySelector('button').onclick = function () { salv('fakt', f.kuupaev); e.hidden = true; };
 }
 $('ootel').onclick = function () { saadaJ(); };
 
@@ -777,7 +786,7 @@ var avakuval = navigator.standalone === true || matchMedia('(display-mode: stand
 function vihje() {
   var e = $('vihje'), on = null;
   if (ios && !avakuval) on = ['Lisa avakuvale: vajuta all <b>Jaga</b> → <b>Lisa avakuvale</b>', '', 'kodu'];
-  else if (avakuval && 'Notification' in window && 'PushManager' in window && A && (!A.teavitused || Notification.permission === 'default') && Notification.permission !== 'denied') on = ['Õhtul kell 21 meeldetuletus?', 'Luba', 'push'];
+  else if (avakuval && 'Notification' in window && 'PushManager' in window && A && (!A.teavitused || Notification.permission === 'default') && Notification.permission !== 'denied') on = ['Lubad reisi teavitused?', 'Luba', 'push'];
   if (!on || salv('vihje-' + on[2])) { e.hidden = true; return; }
   if (e.dataset.m === on[2] && !e.hidden) return;
   e.dataset.m = on[2]; e.hidden = false;

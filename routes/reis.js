@@ -15,6 +15,7 @@ const { pool } = require('../db');
 const cloudinary = require('cloudinary').v2;
 const multer = require('multer');
 const webpush = require('web-push');
+const FAKTID = require('../reisifaktid');
 const { aiFailid, loeDokument, arv, puhasKuupaev } = require('../ailugeja');
 
 const KATEGOORIAD = {
@@ -26,6 +27,7 @@ const VERSIOON = crypto.createHash('md5').update(require('fs').readFileSync(requ
 const PILTE_KIRJES = 10;           // reisipilte ühe kulu, koha või mälestuse kohta (tšekk on eraldi)
 const AI_PIIR_PAEVAS = 100;       // tšekke ühe reisi kohta 24 h jooksul (kaitse, kui link lekib)
 const MEELDETULETUS_KELL = 21;    // õhtune teade, reisija enda kohaliku aja järgi
+const FAKTI_KELL = 8;              // hommikune reisifakt enne reisi, Eesti aja järgi
 const KURSI_URL = process.env.KURSI_URL || 'https://open.er-api.com/v6/latest/EUR';
 const KOHANIME_URL = process.env.KOHANIME_URL || 'https://nominatim.openstreetmap.org/reverse';
 // Varukursid (09.12.2026), kui kursiteenus ei vasta. 1 EUR = x.
@@ -117,6 +119,8 @@ async function looTabelid() {
       loodud TIMESTAMPTZ DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS reis_kohad_reis_idx ON reis_kohad(reis_id);
+    ALTER TABLE reis_inimesed ADD COLUMN IF NOT EXISTS faktid BOOLEAN;
+    ALTER TABLE reis_inimesed ADD COLUMN IF NOT EXISTS viimane_fakt DATE;
     ALTER TABLE reis_kohad ALTER COLUMN lat DROP NOT NULL;
     ALTER TABLE reis_kohad ALTER COLUMN lng DROP NOT NULL;
     CREATE TABLE IF NOT EXISTS reis_pildid (
@@ -142,6 +146,8 @@ async function looTabelid() {
       VALUES ('Tai ja Malaisia', '2027-01-17', '2027-02-18', 'THB,MYR,EUR') RETURNING id`);
     for (const nimi of ['Ralf', 'Liis']) await lisaInimene(r.rows[0].id, nimi);
   }
+  // Hommikused faktid on vaikimisi ainult Liisil; edaspidi saab seda adminis muuta.
+  await pool.query(`UPDATE reis_inimesed SET faktid = (nimi ILIKE 'Liis%') WHERE faktid IS NULL`);
 }
 const uusVoti = () => crypto.randomBytes(16).toString('hex');
 async function lisaInimene(reisId, nimi) {
@@ -235,7 +241,7 @@ router.get('/admin/reisid', noudaAdmin, async (req, res) => {
       (SELECT COALESCE(SUM(summa_eur),0)::float FROM reis_kulud k WHERE k.reis_id=r.id AND NOT kustutatud) AS kokku,
       (SELECT COUNT(*)::int FROM reis_kulud k WHERE k.reis_id=r.id AND NOT kustutatud) AS kulusid
     FROM reis_reisid r ORDER BY r.algus DESC`);
-  const i = await pool.query(`SELECT id, reis_id, nimi, voti, aktiivne, viimati, push IS NOT NULL AS teavitused FROM reis_inimesed ORDER BY id`);
+  const i = await pool.query(`SELECT id, reis_id, nimi, voti, aktiivne, viimati, push IS NOT NULL AS teavitused, COALESCE(faktid,false) AS faktid FROM reis_inimesed ORDER BY id`);
   res.json({ ok: true, reisid: r.rows.map(x => ({ ...x, inimesed: i.rows.filter(y => y.reis_id === x.id) })) });
 });
 router.post('/admin/reisid', noudaAdmin, async (req, res) => {
@@ -269,13 +275,26 @@ router.post('/admin/inimesed/:id(\\d+)/aktiivne', noudaAdmin, async (req, res) =
   res.json({ ok: true });
 });
 
+router.post('/admin/inimesed/:id(\\d+)/faktid', noudaAdmin, async (req, res) => {
+  await pool.query('UPDATE reis_inimesed SET faktid=$1 WHERE id=$2', [jah(req.body.faktid), req.params.id]);
+  res.json({ ok: true });
+});
+// Prooviteade: saadab järgmise fakti kohe (et näha, kas teavitus telefoni jõuab). Päevast saatmist ei mõjuta.
+router.post('/admin/inimesed/:id(\\d+)/fakti-proov', noudaAdmin, async (req, res) => {
+  const i = (await pool.query(`SELECT i.*, to_char(r.algus,'YYYY-MM-DD') AS algus FROM reis_inimesed i JOIN reis_reisid r ON r.id=i.reis_id WHERE i.id=$1 AND i.aktiivne`, [req.params.id])).rows[0];
+  if (!i || !i.push) return res.json({ ok: false, veateade: 'Selles telefonis pole teavitusi veel lubatud.' });
+  const f = faktPaevaks(i.algus, Object.keys(FAKTID).sort().find(k => k >= kohalik('Europe/Tallinn').kuupaev));
+  if (!f) return res.json({ ok: false, veateade: 'Fakte rohkem ei ole.' });
+  res.json(await saadaPush(i, f.pealkiri, f.tekst) ? { ok: true } : { ok: false, veateade: 'Teadet ei saanud saata.' });
+});
+
 // ══ REISIJA ═══════════════════════════════════════════════════════════════
 router.use(async (req, res, next) => {
   const voti = req.headers['x-reis-voti'];
   const keeld = () => res.status(403).json({ ok: false, lukus: true, veateade: 'See link ei kehti enam. Küsi Ralfilt uus link.' });
   if (!onVoti(voti)) return keeld();
   try {
-    const r = await pool.query(`SELECT i.id, i.nimi, i.ajavoond, i.push IS NOT NULL AS teavitused, r.id AS reis_id, r.nimi AS reis_nimi,
+    const r = await pool.query(`SELECT i.id, i.nimi, i.ajavoond, i.push IS NOT NULL AS teavitused, i.faktid, r.id AS reis_id, r.nimi AS reis_nimi,
         to_char(r.algus,'YYYY-MM-DD') AS algus, to_char(r.lopp,'YYYY-MM-DD') AS lopp, r.valuutad
       FROM reis_inimesed i JOIN reis_reisid r ON r.id=i.reis_id WHERE i.voti=$1 AND i.aktiivne`, [voti]);
     if (!r.rows.length) return keeld();
@@ -307,6 +326,7 @@ router.get('/andmed', async (req, res) => {
   const tana = kohalik(onAjavoond(tz) ? tz : m.ajavoond).kuupaev;
   res.set('Cache-Control', 'no-store').json({
     ok: true, versioon: VERSIOON, mina: m.nimi, teavitused: m.teavitused,
+    fakt: m.faktid ? faktPaevaks(m.algus, kohalik('Europe/Tallinn').kuupaev) : null,
     reis: { nimi: m.reis_nimi, algus: m.algus, lopp: m.lopp, valuutad: m.valuutad.split(',') },
     kursid: await kursid(tana), ...a
   });
@@ -540,6 +560,25 @@ router.get('/excel', async (req, res) => {
   res.end();
 });
 
+// ── Hommikune fakt enne reisi ──
+function faktPaevaks(algus, kuupaev) {
+  if (!kuupaev || !FAKTID[kuupaev] || kuupaev > algus) return null;
+  const n = Math.round((Date.parse(algus) - Date.parse(kuupaev)) / 864e5);
+  return { kuupaev, pealkiri: n === 0 ? '✈️ Täna on see päev!' : n === 1 ? '☀️ Homme lendame!' : `☀️ ${n} päeva reisini`, tekst: FAKTID[kuupaev] };
+}
+async function saadaFaktid(saada, nyyd) {
+  const k = nyyd || kohalik('Europe/Tallinn');
+  if (k.tund !== FAKTI_KELL || !FAKTID[k.kuupaev]) return;
+  const r = await pool.query(`SELECT i.*, to_char(r.algus,'YYYY-MM-DD') AS algus FROM reis_inimesed i JOIN reis_reisid r ON r.id=i.reis_id
+    WHERE i.aktiivne AND i.faktid AND i.push IS NOT NULL AND r.algus >= $1::date`, [k.kuupaev]);
+  for (const i of r.rows) {
+    const f = faktPaevaks(i.algus, k.kuupaev);
+    if (!f) continue;
+    const b = await pool.query(`UPDATE reis_inimesed SET viimane_fakt=$1 WHERE id=$2 AND (viimane_fakt IS NULL OR viimane_fakt < $1) RETURNING id`, [k.kuupaev, i.id]);
+    if (b.rowCount) await (saada || saadaPush)(i, f.pealkiri, f.tekst);
+  }
+}
+
 // ── Õhtune meeldetuletus ──
 router.post('/push', async (req, res) => {
   const s = req.body.subscription;
@@ -552,6 +591,7 @@ async function saadaPush(inimene, title, body) {
   try {
     webpush.setVapidDetails('mailto:info@royalco.ee', puhas(process.env.VAPID_PUBLIC_KEY), puhas(process.env.VAPID_PRIVATE_KEY));
     await webpush.sendNotification(inimene.push, JSON.stringify({ title, body, url: '/reis/' + inimene.voti }));
+    return true;
   } catch (e) {
     console.error('Reis: teavitus:', e.message);
     if (e.statusCode === 410 || e.statusCode === 404) await pool.query('UPDATE reis_inimesed SET push=NULL WHERE id=$1', [inimene.id]);
@@ -561,6 +601,7 @@ async function saadaPush(inimene, title, body) {
 async function kontrolli(saada) {
   try {
     await valmis();
+    await saadaFaktid(saada);
     const r = await pool.query(`SELECT i.*, to_char(r.algus,'YYYY-MM-DD') AS algus, to_char(r.lopp,'YYYY-MM-DD') AS lopp
       FROM reis_inimesed i JOIN reis_reisid r ON r.id=i.reis_id WHERE i.aktiivne AND i.push IS NOT NULL
         AND CURRENT_DATE BETWEEN r.algus - 1 AND r.lopp + 1`);
@@ -590,4 +631,4 @@ function manifest(req, res) {
 }
 
 module.exports = router;
-Object.assign(module.exports, { kaivita, kontrolli, manifest, valmis, onVoti });
+Object.assign(module.exports, { kaivita, kontrolli, saadaFaktid, manifest, valmis, onVoti });
