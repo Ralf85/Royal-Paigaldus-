@@ -31,9 +31,9 @@ const ALGNIMEKIRI = [
   { pere: 'Raigo ja Liisi pere', luuletus: 'Kuusel säravad juba tuled,\nakna taga krõbiseb lumi.\nPaki põhjas peidus nimi —\nkeda sina rõõmustama tuled?',
     osalejad: [['Raigo'], ['Liisi'], ['Regon', 120, true, 'Raigo'], ['Lucas', 18, true, 'Raigo']] },
   { pere: 'Raido ja Annika pere', luuletus: 'Kõik peab käima salaja,\njust nii, nagu päkapikkudel vaja.\nÜks nimi, üks kink, üks hea meel —\nkes see on, ei tea keegi veel.',
-    osalejad: [['Raido'], ['Annika'], ['Rini', 180, true], ['Anette', 216, true]] },
-  { pere: 'Riho ja Merka pere', luuletus: 'Kuuse all on pakike,\npeidus nimi pisike.\nKeda teie rõõmustate —\nselle kohe teada saate!',
-    osalejad: [['Riho'], ['Merka'], ['Chris', 36, true, 'Riho'], ['Chätriin', 8, true, 'Riho']] },
+    osalejad: [['Raido'], ['Annika'], ['Rini-Liis', 180, true], ['Anette-Liis', 216, true]] },
+  { pere: 'Riho ja Merilyn pere', luuletus: 'Kuuse all on pakike,\npeidus nimi pisike.\nKeda teie rõõmustate —\nselle kohe teada saate!',
+    osalejad: [['Riho'], ['Merilyn'], ['Chris', 36, true, 'Riho'], ['Chätriin', 8, true, 'Riho']] },
   { pere: 'Ralf ja Liisu pere', luuletus: 'Valgus aknal, lumi õues,\nsaladus on paki põues.\nRaputa, kuula, ava siis —\nja ära ütle kellelegi, mis!',
     osalejad: [['Liisu'], ['Ralf'], ['Gren', 84, true, 'Ralf'], ['Lauren', 60, true, 'Ralf'], ['Carmel', 180, true]] },
   { pere: 'Ulvi ja Jan', luuletus: 'Piparkook on ahjus, küünal säras,\njõulurõõm ei lähe kunagi ära.\nÜks nimi ootab paki sees —\nnüüd on see sinu käes.',
@@ -78,6 +78,12 @@ async function looTabelid() {
   `);
   const n = await pool.query('SELECT COUNT(*)::int AS n FROM jv_loosid');
   if (!n.rows[0].n) await lisaAlgnimekiri();
+  // Nimeparandused (11.12.2026, Ralfi soovil) — kehtivad ka siis, kui nimekiri oli juba sees või loos tehtud.
+  // Lingid ja paarid jäävad samaks, muutub ainult nimi.
+  for (const [vana, uus] of [['Merka', 'Merilyn'], ['Rini', 'Rini-Liis'], ['Anette', 'Anette-Liis']]) {
+    await pool.query(`UPDATE jv_osalejad o SET nimi=$2 FROM jv_loosid l WHERE l.id=o.loos_id AND l.nimi='Jõulud 2026' AND o.nimi=$1`, [vana, uus]);
+  }
+  await pool.query(`UPDATE jv_pered p SET nimi='Riho ja Merilyn pere' FROM jv_loosid l WHERE l.id=p.loos_id AND l.nimi='Jõulud 2026' AND p.nimi='Riho ja Merka pere'`);
 }
 async function lisaAlgnimekiri() {
   const client = await pool.connect();
