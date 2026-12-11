@@ -72,6 +72,34 @@ function etArvuta(id, aasta, kuu) {
   return { muuja, kmKohuslane, muuk, ost, tulud, kulud, kasum: tulud - kulud, kmMuuk, kmOst, kmTasuda };
 }
 
+// Käibemaksu ettemaks (ülejääk) kuude kaupa edasi. Kui mõne kuu KM tuleb miinusesse (nt kaubiku liisingu
+// kogu KM ühe kuu sisse), jääb vahe EMTA ettemaksukontole ja katab järgmiste kuude käibemaksu, kuni otsa saab.
+// Eeldus: varasemad kuud on tähtajaks tasutud ja enammakset ei ole tagasi küsitud.
+// Tagastab { kuuKm, ettemaksAlguses, tasuda, ettemaksLopus } valitud kuu kohta.
+function etKmSaldo(id, aasta, kuu) {
+  const r = etArvuta(id, aasta, kuu);
+  if (!r.kmKohuslane || kuu === 0) return { kuuKm: r.kmTasuda, ettemaksAlguses: 0, tasuda: Math.max(0, r.kmTasuda), ettemaksLopus: Math.max(0, -r.kmTasuda) };
+  // Varaseim kuu, kus sel ettevõttel on arveid või kulusid
+  let min = null;
+  etArved.concat(etSisse).forEach(x => {
+    if (!etKuulub(x, id)) return;
+    const k = etKp(x.kuupaev).slice(0, 7);
+    if (k && (!min || k < min)) min = k;
+  });
+  let ettemaks = 0;
+  if (min) {
+    let a = parseInt(min.slice(0, 4), 10), k = parseInt(min.slice(5, 7), 10);
+    while (a < aasta || (a === aasta && k < kuu)) {
+      const t = etArvuta(id, a, k).kmTasuda;
+      ettemaks = t < 0 ? ettemaks - t : Math.max(0, ettemaks - t);
+      k++; if (k > 12) { k = 1; a++; }
+    }
+  }
+  const t = r.kmTasuda;
+  const ettemaksLopus = t < 0 ? ettemaks - t : Math.max(0, ettemaks - t);
+  return { kuuKm: t, ettemaksAlguses: ettemaks, tasuda: Math.max(0, t - ettemaks), ettemaksLopus };
+}
+
 function etPeriood() {
   return {
     aasta: parseInt(document.getElementById('et-aasta').value, 10),
@@ -154,7 +182,12 @@ function etRenderDetail(id, aasta, kuu) {
 
   let kmSub = '';
   if (!r.kmKohuslane) kmSub = 'ettevõte ei ole KM-kohuslane';
-  else if (kuu !== 0) kmSub = r.kmTasuda >= 0 ? `tähtaeg ${etKmTahtaeg(aasta, kuu)}` : 'enammakse — EMTA tagastab või jääb ettemaksuks';
+  else if (kuu !== 0) {
+    const sd = etKmSaldo(id, aasta, kuu);
+    kmSub = r.kmTasuda >= 0 ? `tähtaeg ${etKmTahtaeg(aasta, kuu)}` : 'enammakse — jääb EMTA ettemaksukontole';
+    if (sd.ettemaksAlguses > 0.005 && r.kmTasuda > 0) kmSub += ` · ettemaksust kaetud ${etEur(Math.min(sd.ettemaksAlguses, r.kmTasuda))}, tegelikult tasuda ${etEur(sd.tasuda)}`;
+    if (sd.ettemaksLopus > 0.005) kmSub += ` · ettemaksukontole jääb ${etEur(sd.ettemaksLopus)}`;
+  }
   else kmSub = 'aasta kokku — kuude kaupa vt allpool';
 
   let html = `<div id="et-detail" class="et-detail">

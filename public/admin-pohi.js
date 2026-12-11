@@ -1199,19 +1199,26 @@ async function laadiEmtaKaart(kuu, aasta) {
       subEl.textContent = 'KM-kohuslast ettevõtet pole';
       return;
     }
-    let kokku = 0, kmMuuk = 0, kmOst = 0;
+    // Kuu KM (müük − ost) ja eelmiste kuude ülejääk (EMTA ettemaksukonto) — vt etKmSaldo admin-ettevotted.js
+    let kuuKm = 0, tasuda = 0, ettemaks = 0, jaak = 0, kmMuuk = 0, kmOst = 0;
     const read = kohuslased.map(x => {
       const r = etArvuta(x.id, aasta, kuu);
-      kokku += r.kmTasuda; kmMuuk += r.kmMuuk; kmOst += r.kmOst;
-      return `${x.ettevote_nimi}: ${r.kmTasuda >= 0 ? '' : '−'}${fEur(Math.abs(r.kmTasuda))}`;
+      const sd = etKmSaldo(x.id, aasta, kuu);
+      kuuKm += sd.kuuKm; tasuda += sd.tasuda; ettemaks += sd.ettemaksAlguses; jaak += sd.ettemaksLopus;
+      kmMuuk += r.kmMuuk; kmOst += r.kmOst;
+      return `${x.ettevote_nimi}: kuu KM ${sd.kuuKm >= 0 ? '' : '−'}${fEur(Math.abs(sd.kuuKm))}, tasuda ${fEur(sd.tasuda)}`
+        + (sd.ettemaksLopus > 0.005 ? `, ettemaksukontole jääb ${fEur(sd.ettemaksLopus)}` : '');
     });
-    if (Math.abs(kokku) < 0.005) kokku = 0;
-    const tagasi = kokku < 0;
-    labelEl.textContent = tagasi ? 'EMTA tagastab' : 'EMTA tasu';
-    valEl.textContent = fEur(Math.abs(kokku));
-    valEl.style.color = tagasi ? 'var(--roheline)' : 'var(--kuld)';
-    if (typeof paikeEmta === 'function') paikeEmta(kokku, aasta, kuu);
-    subEl.textContent = `KM müük ${fEur0(kmMuuk)} − ost ${fEur0(kmOst)} · tähtaeg ${etKmTahtaeg(aasta, kuu)}`;
+    if (Math.abs(tasuda) < 0.005) tasuda = 0;
+    labelEl.textContent = 'EMTA tasu';
+    valEl.textContent = fEur(tasuda);
+    valEl.style.color = tasuda > 0 ? 'var(--kuld)' : 'var(--roheline)';
+    if (typeof paikeEmta === 'function') paikeEmta(tasuda, aasta, kuu);
+    let sub = `KM müük ${fEur0(kmMuuk)} − ost ${fEur0(kmOst)}`;
+    if (ettemaks > 0.005 && kuuKm > 0) sub += ` · ettemaksust −${fEur0(Math.min(ettemaks, kuuKm))}`;
+    if (jaak > 0.005) sub += ` · ettemaksukontole jääb ${fEur0(jaak)}`;
+    sub += ` · tähtaeg ${etKmTahtaeg(aasta, kuu)}`;
+    subEl.textContent = sub;
     kaart.title = `Käibemaks ${KUUD[kuu-1]} ${aasta}\n` + read.join('\n') + '\n\nVajuta, et avada Ettevõtted → käibemaksu raport';
   } catch (e) {
     valEl.textContent = '—';
