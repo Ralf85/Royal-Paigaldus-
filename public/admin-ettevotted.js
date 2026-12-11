@@ -219,6 +219,45 @@ function etRenderDetail(id, aasta, kuu) {
       ${etStat('Tarnijatele maksmata', etEur(maksmataSumma), '', `${maksmata.length} ootel ostuarvet`)}
     </div>`;
 
+  // Käibemaksu ülevaade: kuu tulemus, EMTA ettemaksukonto ülejääk, tegelik tasumine ja tagasi küsitav summa
+  if (r.kmKohuslane && id !== 'maaramata') {
+    const tana = new Date();
+    const praeguKuu = aasta === tana.getFullYear() ? tana.getMonth() + 1 : (aasta < tana.getFullYear() ? 12 : 0);
+    let tasutudAastas = 0, viimane = null;
+    let kmRead = '';
+    for (let k = 1; k <= 12; k++) {
+      const x = etArvuta(id, aasta, k);
+      const sd = etKmSaldo(id, aasta, k);
+      const tyhi = !x.muuk.length && !x.ost.length && sd.ettemaksAlguses < 0.005;
+      // Jooksev saldo EMTA-ga kuu lõpus (nagu töötajate "saada veel"): + = ettemaks EMTA kontol (meie kasuks),
+      // − = selle kuu käibemaks, mis tuleb tähtajaks tasuda.
+      const saldo = sd.ettemaksLopus - sd.tasuda;
+      if (!tyhi) { tasutudAastas += sd.tasuda; if (k <= Math.max(praeguKuu, 1)) viimane = { k, sd }; }
+      kmRead += `<tr class="${k === kuu ? 'et-rida-valitud' : ''}${tyhi ? ' et-rida-tyhi' : ''}">
+        <td>${KUUD[k - 1]}</td>
+        <td style="text-align:right">${tyhi ? '—' : etEur(x.kmMuuk)}</td>
+        <td style="text-align:right">${tyhi ? '—' : etEur(x.kmOst)}</td>
+        <td style="text-align:right;color:${sd.kuuKm < 0 ? 'var(--roheline)' : 'inherit'}">${tyhi ? '—' : etEur(sd.kuuKm)}</td>
+        <td style="text-align:right;color:var(--hall)">${tyhi || sd.ettemaksAlguses < 0.005 ? '—' : etEur(sd.ettemaksAlguses)}</td>
+        <td style="text-align:right;font-weight:700;color:var(--kuld)">${tyhi ? '—' : etEur(sd.tasuda)}</td>
+        <td style="text-align:right;font-weight:700;color:${saldo >= 0 ? 'var(--roheline)' : 'var(--punane)'}">${tyhi ? '—' : (saldo > 0.005 ? '+' : '') + etEur(saldo)}</td>
+        <td style="color:var(--hall)">${tyhi ? '' : etKmTahtaeg(aasta, k)}</td>
+      </tr>`;
+    }
+    const tagasi = viimane ? viimane.sd.ettemaksLopus : 0;
+    html += `<div class="et-ala-pealkiri">Käibemaksu ülevaade ${aasta} · EMTA ettemaksukonto</div>
+      <div class="et-stat-rida">
+        ${etStat('Tagasi küsitav praegu', etEur(tagasi), 'var(--roheline)', viimane ? `ettemaksukontole jäänud ${KUUD[viimane.k - 1].toLowerCase()} lõpu seisuga` : 'andmeid pole')}
+        ${etStat('KM tasutud ' + aasta, etEur(tasutudAastas), 'var(--kuld)', 'tegelikult EMTAle makstud (ettemaks arvestatud)')}
+      </div>
+      <div class="et-tabel-umbris"><table>
+        <thead><tr><th>Kuu</th><th style="text-align:right">KM müügilt</th><th style="text-align:right">KM ostudelt</th>
+        <th style="text-align:right">Kuu tulemus</th><th style="text-align:right">Ettemaks kuu alguses</th>
+        <th style="text-align:right">Tegelikult tasuda</th><th style="text-align:right">Jooksev saldo</th><th>Tähtaeg</th></tr></thead>
+        <tbody>${kmRead}</tbody></table></div>
+      <div class="et-tyhi et-tyhi-vaike" style="text-align:left"><b>Jooksev saldo:</b> + roheline = ettemaks EMTA kontol (saad tagasi küsida või katab järgmised kuud), − punane = käibemaks, mis tuleb tähtajaks tasuda. Miinusega kuu ülejääk jääb EMTA ettemaksukontole ja katab järgmiste kuude käibemaksu. Arvestatud on ainult käibemaksu — samalt kontolt lähevad ka palgamaksud (TSD), seega täpne tagasi küsitav summa on e-MTA-s: Maksud ja maksed → Ettemaksukonto.</div>`;
+  }
+
   // Aasta kuude kaupa
   html += `<div class="et-ala-pealkiri">${aasta} kuude kaupa</div>
     <div class="et-tabel-umbris"><table>
