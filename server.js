@@ -166,6 +166,12 @@ app.get('/reis/:voti', (req, res) => {
   res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'reis.html'));
 });
+// SALAJANE JÕULUVANA — pere kingiloos. Korraldaja seadistab /jouluvana-admin (kaks eelvaadet: Kõik loosivad /
+// Ainult lapsed loosivad), osaleja avab oma paki privaatlingiga /jouluvana/<võti> (ilma PIN-ita). Vt routes/jouluvana.js.
+const jouluvana = require('./routes/jouluvana');
+app.use('/api/jouluvana', jouluvana);
+app.get('/jouluvana-admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'jouluvana-admin.html')));
+app.get('/jouluvana/:voti', jouluvana.leht);
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/tootaja', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tootaja.html')));
 app.get('/admin-login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-login.html')));

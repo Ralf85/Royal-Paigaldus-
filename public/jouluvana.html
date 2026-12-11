@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>🎅 Salajane jõuluvana</title>
+<meta name="theme-color" content="#5E1219"><meta name="robots" content="noindex">
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { min-height:100%; }
+  body { font-family:-apple-system,"Segoe UI",Roboto,sans-serif; color:#FFF6EA; overflow-x:hidden;
+    background:radial-gradient(120% 90% at 50% 0%, #8E1F29 0%, #5E1219 55%, #33090D 100%) fixed; text-align:center; }
+  #lumi, #konfetid { position:fixed; inset:0; pointer-events:none; }
+  #lumi { z-index:0; } #konfetid { z-index:8; }
+  .lava { position:relative; z-index:2; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:56px 20px calc(30px + env(safe-area-inset-bottom)); }
+  .loos { font-size:13px; letter-spacing:.14em; text-transform:uppercase; color:#F2C46D; font-weight:700; }
+  h1 { font-size:32px; margin:8px 0 4px; line-height:1.15; }
+  .vihje { color:#F3D9C9; font-size:16px; }
+  .vihje b { color:#FFE2A6; }
+  .ekraan { display:none; flex-direction:column; align-items:center; width:100%; max-width:380px; }
+  .ekraan.sees { display:flex; animation:sisse .6s ease-out; }
+  @keyframes sisse { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
+
+  /* ── LUULETUS ── */
+  .luuletus { margin:26px 0 18px; width:100%; background:linear-gradient(180deg,#FFF8EE,#F8EAD3); color:#4A2418; border-radius:18px; padding:24px 20px 20px; position:relative;
+    box-shadow:0 20px 40px rgba(0,0,0,.35); }
+  .luuletus::before { content:"✦  ✦  ✦"; display:block; color:#C8A347; font-size:12px; letter-spacing:.2em; margin-bottom:12px; }
+  .luuletus p { font-family:Georgia,"Times New Roman",serif; font-style:italic; font-size:19px; line-height:1.55; white-space:pre-line; }
+  .luuletus .pere { margin-top:14px; font-size:12px; color:#9A6A4E; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+  .hoiatus { font-size:13px; line-height:1.5; color:#F3D9C9; opacity:.92; max-width:330px; margin:0 auto 22px; }
+  .hoiatus b { color:#FFE2A6; }
+
+  /* ── NUPUD ── */
+  button.kuld { font:inherit; font-size:18px; font-weight:800; color:#3A1A12; background:linear-gradient(180deg,#FFD989,#F2B84B); border:none; border-radius:999px; padding:15px 38px;
+    box-shadow:0 8px 0 #B97F22, 0 14px 24px rgba(0,0,0,.35); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  button.kuld:active { transform:translateY(4px); box-shadow:0 4px 0 #B97F22, 0 8px 14px rgba(0,0,0,.3); }
+  button.kuld:disabled { opacity:.6; }
+  #heli { position:fixed; top:calc(12px + env(safe-area-inset-top)); right:12px; z-index:9; font-size:20px; width:44px; height:44px; border-radius:50%; border:1.5px solid rgba(255,246,234,.35); background:rgba(0,0,0,.18); color:#fff; cursor:pointer; }
+
+  /* ── PAKK ── */
+  .pakk { position:relative; width:200px; height:210px; margin:34px auto 30px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .pakk.ootab { animation:hyppa 2.4s ease-in-out infinite; }
+  .karp { position:absolute; left:10px; right:10px; bottom:0; height:140px; border-radius:6px 6px 12px 12px;
+    background:linear-gradient(90deg, transparent 43%, #F2C46D 43%, #F2C46D 57%, transparent 57%), linear-gradient(160deg, #2F8F5B, #1D5E3B);
+    box-shadow:inset 0 -14px 0 rgba(0,0,0,.14), 0 18px 30px rgba(0,0,0,.35); }
+  .kaas { position:absolute; left:0; right:0; top:44px; height:42px; border-radius:8px; transform-origin:20% 100%;
+    background:linear-gradient(90deg, transparent 43%, #F7D488 43%, #F7D488 57%, transparent 57%), linear-gradient(160deg, #38A86B, #237348);
+    box-shadow:0 6px 10px rgba(0,0,0,.25); z-index:3; transition:transform .9s cubic-bezier(.3,1.4,.5,1), opacity .9s; }
+  .lips { position:absolute; left:50%; top:-36px; width:110px; height:44px; transform:translateX(-50%); }
+  .lips::before, .lips::after { content:""; position:absolute; top:6px; width:48px; height:34px; border:9px solid #F2C46D; border-radius:50% 50% 8px 50%; }
+  .lips::before { left:4px; transform:rotate(-18deg); } .lips::after { right:4px; transform:scaleX(-1) rotate(-18deg); }
+  .solm { position:absolute; left:50%; top:24px; width:22px; height:18px; transform:translateX(-50%); background:#E2AE4A; border-radius:6px; z-index:2; }
+  .pakk.raputab { animation:raputa .45s ease-in-out infinite; }
+  .pakk.lahti .kaas { transform:translate(-40px,-170px) rotate(-38deg); opacity:0; }
+  .pakk.lahti { animation:none; }
+  .valgus { position:absolute; left:50%; bottom:110px; width:10px; height:10px; transform:translateX(-50%); border-radius:50%;
+    box-shadow:0 0 0 0 rgba(255,224,150,0); transition:box-shadow 1s ease-out; z-index:1; }
+  .pakk.lahti .valgus { box-shadow:0 0 140px 90px rgba(255,224,150,.6); }
+  .kiired { position:fixed; left:50%; top:50%; width:900px; height:900px; margin:-450px 0 0 -450px; pointer-events:none; z-index:1; opacity:0;
+    background:repeating-conic-gradient(rgba(255,220,140,.16) 0 8deg, transparent 8deg 20deg); border-radius:50%;
+    -webkit-mask:radial-gradient(circle, #000 0, transparent 65%); mask:radial-gradient(circle, #000 0, transparent 65%); transition:opacity 1s; }
+  .kiired.sees { opacity:1; animation:keera 18s linear infinite; }
+  @keyframes keera { to { transform:rotate(360deg); } }
+
+  /* ── LOENDUR ── */
+  #loendur { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:7; }
+  #loendur span { font-size:170px; font-weight:900; color:#FFE2A6; text-shadow:0 0 40px rgba(255,200,100,.8), 0 10px 0 #B97F22; animation:loe .8s ease-out forwards; }
+  @keyframes loe { 0% { transform:scale(2.4); opacity:0; } 25% { transform:scale(1); opacity:1; } 80% { opacity:1; } 100% { transform:scale(.7); opacity:0; } }
+
+  /* ── KAART ── */
+  .kaart { margin-top:10px; position:relative; z-index:4; background:#FFF8EE; color:#3A1A12; border-radius:22px; padding:26px 22px 22px; width:100%;
+    box-shadow:0 24px 60px rgba(0,0,0,.45), 0 0 0 4px rgba(242,196,109,.6); opacity:0; transform:translateY(60px) scale(.8); transition:transform .9s cubic-bezier(.2,1.4,.4,1), opacity .5s; }
+  .kaart.nahtav { opacity:1; transform:none; }
+  .kaart .silt { font-size:13px; font-weight:800; color:#9A5A3C; text-transform:uppercase; letter-spacing:.1em; }
+  .kaart .saaja { font-size:46px; font-weight:900; margin:8px 0 2px; color:#9E1F2A; line-height:1.05; word-break:break-word; }
+  .kaart .pere { font-size:15px; color:#7A5546; }
+  .kaart .eelarve { margin-top:14px; display:inline-block; background:#F3E2C6; border-radius:999px; padding:5px 13px; font-size:14px; font-weight:700; }
+  .kaart .saladus { margin-top:14px; font-size:14px; color:#6B4A3C; font-weight:600; }
+  .kaart .meelde { margin-top:10px; font-size:12px; color:#8B6B5D; line-height:1.45; }
+  .viga { background:rgba(0,0,0,.25); border-radius:16px; padding:22px; max-width:340px; font-size:16px; line-height:1.5; }
+  .viga .suur { font-size:54px; display:block; margin-bottom:8px; }
+
+  @keyframes hyppa { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-10px); } }
+  @keyframes raputa { 0%,100% { transform:rotate(0); } 25% { transform:rotate(-8deg) translateY(-3px); } 75% { transform:rotate(7deg) translateY(-3px); } }
+  @media (prefers-reduced-motion: reduce) { .pakk.ootab, .pakk.raputab, .kiired.sees { animation:none; } }
+  @media (max-height:640px) { .lava { justify-content:flex-start; } }
+</style>
+</head>
+<body>
+<canvas id="lumi"></canvas>
+<div class="kiired" id="kiired"></div>
+<canvas id="konfetid"></canvas>
+<div id="loendur"></div>
+<button id="heli" aria-label="Heli sisse/välja" hidden>🔊</button>
+<div class="lava">
+  <div class="loos" id="loos">Salajane jõuluvana</div>
+  <h1 id="tere">🎅</h1>
+  <div class="vihje" id="vihje">Laadin…</div>
+
+  <!-- 1. Luuletus ja hoiatus -->
+  <div class="ekraan" id="e-algus">
+    <div class="luuletus"><p id="luuletus"></p><div class="pere" id="pere"></div></div>
+    <div class="hoiatus" id="hoiatus"></div>
+    <button class="kuld" id="valmis">Olen valmis 🎁</button>
+  </div>
+
+  <!-- 2. Pakk -->
+  <div class="ekraan" id="e-pakk">
+    <div class="pakk ootab" id="pakk" aria-label="Ava pakk" role="button" tabindex="0">
+      <div class="valgus"></div>
+      <div class="kaas"><div class="lips"></div><div class="solm"></div></div>
+      <div class="karp"></div>
+    </div>
+    <button class="kuld" id="ava">🎁 Ava pakk</button>
+  </div>
+
+  <!-- 3. Nimi -->
+  <div class="ekraan" id="e-nimi"><div class="kaart" id="kaart"></div></div>
+
+  <!-- Viga / juba avatud -->
+  <div class="ekraan" id="e-teade"><div class="viga" id="teade"></div></div>
+</div>
+<script>
+var $ = function (i) { return document.getElementById(i); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); };
+var voti = (location.pathname.split('/')[2] || '').toLowerCase(), D = null, kaib = false;
+var vaikne = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function ekraan(id) { ['e-algus', 'e-pakk', 'e-nimi', 'e-teade'].forEach(function (e) { $(e).classList.toggle('sees', e === id); }); }
+var oota = function (ms) { return new Promise(function (r) { setTimeout(r, vaikne ? Math.min(ms, 60) : ms); }); };
+
+// ── Lumi ──
+(function () {
+  var c = $('lumi'), x = c.getContext('2d'), h = [], w, k;
+  function suurus() { w = c.width = innerWidth; k = c.height = innerHeight; }
+  suurus(); addEventListener('resize', suurus);
+  for (var i = 0; i < 70; i++) h.push({ x:Math.random() * w, y:Math.random() * k, r:1 + Math.random() * 2.6, v:.3 + Math.random() * .9, t:Math.random() * 6 });
+  if (vaikne) return;
+  (function kaadr() {
+    x.clearRect(0, 0, w, k); x.fillStyle = 'rgba(255,255,255,.8)';
+    h.forEach(function (o) { o.y += o.v; o.t += .01; o.x += Math.sin(o.t) * .4; if (o.y > k + 5) { o.y = -5; o.x = Math.random() * w; } x.beginPath(); x.arc(o.x, o.y, o.r, 0, 7); x.fill(); });
+    requestAnimationFrame(kaadr);
+  })();
+})();
+
+// ── Konfetid (mitu pauku) ──
+function konfetid(kx, ky, hulk) {
+  var c = $('konfetid'), x = c.getContext('2d'); c.width = innerWidth; c.height = innerHeight;
+  var varvid = ['#F2C46D', '#FFFFFF', '#2F8F5B', '#E2434F', '#FFD989'], t = [];
+  for (var i = 0; i < hulk; i++) { var n = Math.random() * Math.PI * 2, s = 4 + Math.random() * 10;
+    t.push({ x:kx, y:ky, vx:Math.cos(n) * s, vy:Math.sin(n) * s - 7, p:Math.random() * 6, vp:(Math.random() - .5) * .4, w:6 + Math.random() * 7, h:4 + Math.random() * 4, c:varvid[i % varvid.length] }); }
+  var algus = performance.now();
+  (function kaadr(nyyd) {
+    var aeg = nyyd - algus; x.clearRect(0, 0, c.width, c.height);
+    t.forEach(function (o) { o.vy += .22; o.vx *= .99; o.x += o.vx; o.y += o.vy; o.p += o.vp;
+      x.save(); x.globalAlpha = Math.max(0, 1 - aeg / 3600); x.translate(o.x, o.y); x.rotate(o.p); x.fillStyle = o.c; x.fillRect(-o.w / 2, -o.h / 2, o.w, o.h); x.restore(); });
+    if (aeg < 3700) requestAnimationFrame(kaadr); else x.clearRect(0, 0, c.width, c.height);
+  })(algus);
+}
+
+// ── Heli (sünteesitud, faile pole vaja) ──
+var heliSees = true, AC = null;
+try { heliSees = localStorage.getItem('jv-heli') !== '0'; } catch (e) {}
+function naitaHeli() { $('heli').textContent = heliSees ? '🔊' : '🔇'; }
+$('heli').onclick = function () { heliSees = !heliSees; try { localStorage.setItem('jv-heli', heliSees ? '1' : '0'); } catch (e) {} naitaHeli(); };
+function heli() {
+  if (!heliSees) return null;
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); return AC; } catch (e) { return null; }
+}
+function myra(ac, aeg, kestus, tugevus, sagedus) {
+  var b = ac.createBuffer(1, Math.ceil(ac.sampleRate * kestus), ac.sampleRate), d = b.getChannelData(0);
+  for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  var s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = b; f.type = 'bandpass'; f.frequency.value = sagedus; f.Q.value = .8; g.gain.value = tugevus;
+  s.connect(f); f.connect(g); g.connect(ac.destination); s.start(aeg);
+}
+function trummiporin(kestus) {
+  var ac = heli(); if (!ac) return;
+  var t0 = ac.currentTime + .05, t = 0, samm = .11;
+  while (t < kestus) { myra(ac, t0 + t, .09, .15 + .55 * (t / kestus), 180 + 120 * (t / kestus)); samm = Math.max(.045, samm * .965); t += samm; }
+}
+function fanfaar() { // vaagen + kellade fanfaar
+  var ac = heli(); if (!ac) return;
+  var t0 = ac.currentTime + .02;
+  myra(ac, t0, 1.6, .7, 5000); myra(ac, t0, .35, 1, 120);
+  [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach(function (f, i) {
+    [1, 2.01].forEach(function (m, j) {
+      var o = ac.createOscillator(), g = ac.createGain(), a = t0 + .08 + i * .11;
+      o.type = j ? 'sine' : 'triangle'; o.frequency.value = f * m;
+      g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(j ? .05 : .16, a + .01); g.gain.exponentialRampToValueAtTime(.0005, a + 1.8);
+      o.connect(g); g.connect(ac.destination); o.start(a); o.stop(a + 1.9);
+    });
+  });
+}
+
+// ── Tekstid vaate järgi ──
+function seaTekstid() {
+  var lapsePakk = D.vaade === 'vanem';
+  $('loos').textContent = D.loos + (D.lasteloos ? ' · Lasteloos' : '');
+  $('tere').textContent = lapsePakk ? (D.vanem ? 'Tere, ' + D.vanem + '!' : 'Lapse pakk') : 'Tere, ' + D.nimi + '!';
+  $('vihje').innerHTML = lapsePakk ? 'Siin on <b>' + esc(D.nimi) + '</b> (' + esc(D.vanus) + ') salajane pakk.' : 'Sinu salajane pakk ootab.';
+  $('luuletus').textContent = D.luuletus || 'Kuuse all on pakike,\npeidus nimi pisike.\nKeda sina rõõmustad —\nselle kohe teada saad!';
+  $('pere').textContent = D.pere;
+  $('hoiatus').innerHTML = '<b>Nime saab avada ainult ÜKS kord.</b> ' + (
+    lapsePakk ? 'Ava see rahulikus kohas, kus teised ei näe — siis tead, kellele te koos kingi teete.'
+    : D.vaade === 'laps' ? 'Vali rahulik hetk ja kutsu enda kõrvale ainult see, kes tohib näha. Teised ei tohi teada!'
+    : 'Vali rahulik hetk ja vaata ise — teised ei tohi näha.');
+  document.title = '🎅 ' + D.nimi + ' — Salajane jõuluvana';
+}
+function nayta(s) {
+  var lapsePakk = D.vaade === 'vanem';
+  $('kaart').innerHTML = '<div class="silt">' + (lapsePakk ? esc(D.nimi) + ' teeb paki' : 'Sina teed paki') + '</div>'
+    + '<div class="saaja">' + esc(s.saaja) + '</div><div class="pere">' + esc(s.saaja_pere) + '</div>'
+    + (D.eelarve ? '<div class="eelarve">🎁 ' + esc(D.eelarve) + '</div>' : '')
+    + '<div class="saladus">🤫 Hoia see saladuses kuni jõuludeni!</div>'
+    + '<div class="meelde">Jäta nimi meelde — kui lehe sulged, seda uuesti ei näe. Võid teha ka ekraanipildi.</div>';
+}
+function juba(aeg) {
+  var kp = aeg ? new Date(aeg).toLocaleString('et-EE', { day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit' }) : '';
+  $('teade').innerHTML = '<span class="suur">🎁</span><b>See pakk on juba avatud</b>' + (kp ? ' (' + esc(kp) + ')' : '') + '.<br><br>Kui nimi ununes, küsi korraldajalt, et ta lubaks paki uuesti avada.';
+  $('hoiatus').innerHTML = ''; ekraan('e-teade');
+}
+
+// ── Avamine: kõigepealt server (nimi antakse üks kord), siis etendus ──
+async function avaPakk() {
+  if (kaib) return; kaib = true; $('ava').disabled = true;
+  heli(); // iPhone lubab heli ainult vajutuse ajal
+  var vastus;
+  try { var r = await fetch('/api/jouluvana/pakk/' + encodeURIComponent(voti) + '/ava', { method:'POST', cache:'no-store' }); vastus = await r.json(); }
+  catch (e) { vastus = { ok:false, veateade:'Ühendus puudub. Proovi uuesti — nimi pole veel avatud.' }; }
+  if (!vastus.ok) {
+    kaib = false; $('ava').disabled = false;
+    if (vastus.juba_avatud) return juba(vastus.avatud);
+    $('teade').innerHTML = '<span class="suur">😕</span>' + esc(vastus.veateade || 'Midagi läks valesti'); ekraan('e-teade'); return;
+  }
+  var p = $('pakk'); $('ava').style.visibility = 'hidden'; $('vihje').textContent = 'Trummipõrin, palun…';
+  p.classList.remove('ootab'); p.classList.add('raputab');
+  trummiporin(vaikne ? .3 : 3.4);
+  await oota(1000);
+  for (var n = 3; n >= 1; n--) { $('loendur').innerHTML = '<span>' + n + '</span>'; await oota(800); }
+  $('loendur').innerHTML = '';
+  p.classList.remove('raputab'); p.classList.add('lahti'); $('kiired').classList.add('sees');
+  fanfaar();
+  if (!vaikne) { var b = p.getBoundingClientRect(); konfetid(b.left + b.width / 2, b.top + 60, 170); setTimeout(function () { konfetid(innerWidth * .2, innerHeight * .35, 90); }, 350); setTimeout(function () { konfetid(innerWidth * .8, innerHeight * .3, 90); }, 650); }
+  await oota(800);
+  nayta(vastus); ekraan('e-nimi');
+  $('vihje').textContent = D.lasteloos ? 'Lasteloos 🧸' : 'Häid pühi! 🎄';
+  requestAnimationFrame(function () { requestAnimationFrame(function () { $('kaart').classList.add('nahtav'); }); });
+}
+$('valmis').onclick = function () { heli(); ekraan('e-pakk'); $('vihje').textContent = 'Vajuta pakile, kui oled valmis.'; };
+$('pakk').onclick = avaPakk; $('ava').onclick = avaPakk;
+$('pakk').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); avaPakk(); } };
+
+(async function () {
+  try { var r = await fetch('/api/jouluvana/pakk/' + encodeURIComponent(voti), { cache:'no-store' }); D = await r.json(); }
+  catch (e) { D = { ok:false, veateade:'Ühendus puudub. Proovi uuesti.' }; }
+  if (!D.ok) { $('vihje').textContent = ''; $('teade').innerHTML = '<span class="suur">🎄</span>' + esc(D.veateade || 'Linki ei leitud'); ekraan('e-teade'); return; }
+  seaTekstid(); naitaHeli(); $('heli').hidden = false;
+  if (D.avatud) return juba(D.avatud);
+  ekraan('e-algus');
+})();
+</script>
+</body>
+</html>

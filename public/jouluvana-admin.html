@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Royal Paigaldus — Salajane jõuluvana</title>
+<meta name="theme-color" content="#7A1C24"><meta name="robots" content="noindex">
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  :root { --punane:#B3262F; --roheline:#1F6B4A; --kuld:#C8A347; --hall:#6B6F76; --piir:#E7E2DA; --bg:#F7F3EE; }
+  body { font-family:-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:#1E1A17; padding:20px; max-width:1080px; margin:0 auto; line-height:1.45; }
+  a.tagasi { color:var(--punane); text-decoration:none; font-weight:700; }
+  h1 { margin:10px 0 4px; font-size:26px; } h2 { font-size:18px; margin-bottom:6px; } h3 { font-size:15px; }
+  .alam { color:var(--hall); font-size:14px; margin-bottom:16px; }
+  .kaart { background:#fff; border-radius:16px; padding:18px; margin-bottom:16px; border:1px solid var(--piir); }
+  .hall { color:var(--hall); font-size:13px; }
+  .samm { display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; background:var(--punane); color:#fff; font-size:13px; font-weight:800; margin-right:8px; vertical-align:2px; }
+  button, .nupp { font:inherit; font-weight:700; font-size:14px; border:1.5px solid var(--piir); background:#fff; color:#1E1A17; border-radius:10px; padding:8px 13px; cursor:pointer; text-decoration:none; display:inline-block; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .pea { background:var(--punane); border-color:var(--punane); color:#fff; }
+  .roh { background:var(--roheline); border-color:var(--roheline); color:#fff; }
+  .ohtlik { color:var(--punane); } .vaike { font-size:12px; padding:5px 9px; border-radius:8px; }
+  input, textarea, select { font:inherit; font-size:15px; width:100%; border:1.5px solid var(--piir); border-radius:10px; padding:8px 10px; color:#1E1A17; background:#fff; }
+  textarea { min-height:110px; resize:vertical; }
+  label.v { font-size:12px; font-weight:700; color:var(--hall); display:block; }
+  .rida { display:flex; gap:10px; flex-wrap:wrap; align-items:end; } .rida > * { flex:1; min-width:150px; }
+  .kokku { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 14px; }
+  .silt { background:#F3EEE6; border-radius:999px; padding:4px 11px; font-size:13px; font-weight:700; }
+  .silt.roh { background:#E7F4EC; color:var(--roheline); border:none; }
+  .pered { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:12px; }
+  .pere { border:1px solid var(--piir); border-radius:14px; padding:12px; background:#FFFDFA; }
+  .pere-pea { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; }
+  .osaleja { padding:7px 0; border-top:1px dashed var(--piir); }
+  .o1 { display:flex; align-items:center; gap:8px; }
+  .o1 .nimi { flex:1; font-weight:600; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .o1 input.vanus { width:86px; font-size:13px; padding:4px 7px; text-align:center; }
+  .o2 { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:4px; }
+  .o2 select { width:auto; font-size:12px; padding:3px 6px; }
+  .lyliti { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:var(--hall); cursor:pointer; white-space:nowrap; user-select:none; }
+  .lyliti input { width:auto; accent-color:var(--roheline); transform:scale(1.15); }
+  .lyliti.sees { color:var(--roheline); }
+  .vsilt { font-size:11px; font-weight:700; border-radius:999px; padding:2px 8px; background:#F3EEE6; color:#7A5546; white-space:nowrap; }
+  .x { border:none; background:none; color:#B9B3AA; font-size:16px; padding:2px 6px; }
+  .x:hover { color:var(--punane); }
+  .lisa-osaleja { display:flex; gap:6px; margin-top:8px; } .lisa-osaleja input { font-size:14px; padding:6px 8px; }
+  details.luul { margin-top:8px; border-top:1px dashed var(--piir); padding-top:8px; }
+  details.luul summary { font-size:13px; font-weight:700; cursor:pointer; color:#7A5546; }
+  details.luul textarea { margin-top:6px; min-height:96px; font-family:Georgia,serif; font-style:italic; font-size:14px; }
+  .eelvaated { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:720px) { .eelvaated { grid-template-columns:1fr; } body { padding:14px; } }
+  .variant { border:2px solid var(--piir); border-radius:16px; padding:16px; background:#fff; display:flex; flex-direction:column; }
+  .variant.koik { border-top:6px solid var(--punane); } .variant.lapsed { border-top:6px solid var(--roheline); }
+  .numbrid { display:flex; gap:10px; margin:10px 0 12px; }
+  .number { flex:1; background:#F7F3EE; border-radius:12px; padding:10px; text-align:center; }
+  .number b { display:block; font-size:30px; line-height:1.1; } .number span { font-size:12px; color:var(--hall); font-weight:700; }
+  .vpere { font-size:13px; padding:4px 0; border-top:1px solid #F1ECE4; display:flex; gap:8px; }
+  .vpere b { min-width:140px; flex-shrink:0; } .vpere .tyhi { color:#B9B3AA; font-style:italic; }
+  .olek { font-size:13px; font-weight:700; margin:10px 0; padding:8px 10px; border-radius:10px; }
+  .olek.ok { background:#E7F4EC; color:var(--roheline); } .olek.ei { background:#FBE9EA; color:var(--punane); }
+  .variant button.kinnita { margin-top:auto; width:100%; padding:11px; }
+  .info { background:#FFF7E3; border:1px solid #F1DFAE; border-radius:12px; padding:10px 12px; font-size:13px; margin-bottom:12px; }
+  .saajad { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:12px; }
+  .saaja { border:1px solid var(--piir); border-radius:14px; padding:14px; background:#FFFDFA; }
+  .saaja h3 { font-size:17px; margin-bottom:2px; }
+  .link { display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px dashed var(--piir); flex-wrap:wrap; }
+  .link .nimi { font-weight:700; flex:1; min-width:120px; }
+  .link .olek2 { font-size:12px; color:var(--hall); width:100%; }
+  .link .olek2.av { color:var(--roheline); font-weight:700; }
+  .nupud { display:flex; gap:6px; flex-wrap:wrap; }
+  .riba { height:10px; background:#F1ECE4; border-radius:99px; overflow:hidden; margin:4px 0 14px; }
+  .riba i { display:block; height:100%; background:linear-gradient(90deg,#C8A347,#E2434F); border-radius:99px; transition:width .6s; }
+  .modal { position:fixed; inset:0; background:rgba(30,20,15,.5); display:flex; align-items:center; justify-content:center; padding:16px; z-index:20; }
+  .modal .kaart { max-width:480px; width:100%; margin:0; }
+  .modal pre { white-space:pre-wrap; font:inherit; font-size:13px; background:#F7F3EE; border-radius:10px; padding:10px; max-height:300px; overflow:auto; }
+  [hidden] { display:none !important; }
+  #teade { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#1E1A17; color:#fff; padding:11px 18px; border-radius:12px; font-weight:600; z-index:30; }
+</style>
+</head>
+<body>
+<a class="tagasi" href="/admin">← Admin</a>
+<h1>🎅 Salajane jõuluvana</h1>
+<div class="alam">Pered ja osalejad on sees. Vaata kahte varianti kõrvuti, kinnita see, mille pere valib, ja saada lingid peredele.</div>
+<div id="valik" class="kaart" style="display:none"></div>
+<div id="sisu">Laadin…</div>
+<div id="modal" class="modal" hidden></div>
+<div id="teade" role="status" hidden></div>
+<script>
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); };
+var $ = function (i) { return document.getElementById(i); }, tt;
+function teade(t) { $('teade').textContent = t; $('teade').hidden = false; clearTimeout(tt); tt = setTimeout(function () { $('teade').hidden = true; }, 3000); }
+async function api(tee, m, json) {
+  try {
+    var r = await fetch('/api/jouluvana/admin' + tee, { method:m || 'GET', headers:{ 'x-session-token':localStorage.getItem('adminToken') || '', 'Content-Type':'application/json' }, body:json ? JSON.stringify(json) : undefined });
+    if (r.status === 401) { location = '/admin-login'; return { ok:false }; }
+    return await r.json();
+  } catch (e) { return { ok:false, veateade:'Ühendus puudub' }; }
+}
+var loosId = null, A = null, uuendus = null;
+var link = function (v) { return location.origin + '/jouluvana/' + v; };
+var aeg = function (s) { return new Date(s).toLocaleString('et-EE', { dateStyle:'short', timeStyle:'short' }); };
+var alaleytlev = function (n) { return n + (/[aeiouõäöü]$/i.test(n) ? 'le' : 'ile'); };
+var VAADE = { vanem:'vanem avab', laps:'laps avab ise', ise:'' };
+
+async function algus() {
+  var d = await api('/loosid'); if (!d.ok) { $('sisu').textContent = d.veateade || 'Viga'; return; }
+  if (!d.loosid.length) { var u = await api('/loosid', 'POST', { nimi:'Jõulud ' + new Date().getFullYear() }); loosId = u.id; }
+  else loosId = loosId || Number(new URLSearchParams(location.search).get('loos')) || d.loosid[0].id;
+  if (d.loosid.length > 1) {
+    $('valik').style.display = '';
+    $('valik').innerHTML = '<div class="rida"><div><label class="v">Loos</label><select id="loosivalik">' + d.loosid.map(function (l) {
+      return '<option value="' + l.id + '"' + (l.id === loosId ? ' selected' : '') + '>' + esc(l.nimi) + (l.loositud ? ' — loositud' : '') + '</option>';
+    }).join('') + '</select></div><div style="flex:0"><button data-a="uus-loos">+ Uus loos</button></div></div>';
+    $('loosivalik').onchange = function () { loosId = Number(this.value); lae(); };
+  }
+  lae();
+}
+
+async function lae() {
+  var d = await api('/loosid/' + loosId); if (!d.ok) { $('sisu').textContent = d.veateade || 'Viga'; return; }
+  A = d;
+  var lasteloosis = d.osalejad.filter(function (o) { return o.lasteloosis; }).length;
+  var h = '';
+  h += '<div class="kaart"><div class="rida">'
+    + '<div><label class="v">Loosi nimi</label><input id="l-nimi" value="' + esc(d.loos.nimi) + '"></div>'
+    + '<div><label class="v">Kingi eelarve (näidatakse lingil)</label><input id="l-eelarve" placeholder="nt kuni 25 €" value="' + esc(d.loos.eelarve) + '"></div>'
+    + '<div style="max-width:170px"><label class="v">Laps avab ise alates</label><select id="l-ise">' + Array.from({ length:19 }, function (_, i) { return '<option value="' + i + '"' + (i === d.loos.ise_vanus ? ' selected' : '') + '>' + i + ' a</option>'; }).join('') + '</select></div>'
+    + '<div style="flex:0;min-width:auto"><button data-a="salvesta-seaded">Salvesta</button></div></div>'
+    + '<div class="hall" style="margin-top:6px">Noorema lapse lehte loeb vanem („Tere, Riho! Siin on Chris (3 a) salajane pakk“). Vanem laps ja täiskasvanu avavad ise.</div>'
+    + '<label class="lyliti' + (d.loos.valista_pere ? ' sees' : '') + '" style="margin-top:12px;font-size:14px;color:#1E1A17"><input type="checkbox" id="l-valista"' + (d.loos.valista_pere ? ' checked' : '') + (d.loos.loositud ? ' disabled' : '') + '> Välista oma pere <span class="hall" style="font-weight:400">— keegi ei loosi oma pere liiget (kehtib mõlemas variandis)</span></label></div>';
+
+  if (d.loos.loositud) { $('sisu').innerHTML = h + tulemus(d); kaivitaUuendus(); return; }
+  peataUuendus();
+
+  h += '<div class="kaart"><h2><span class="samm">1</span>Pered ja osalejad</h2>'
+    + '<div class="kokku"><span class="silt">' + d.pered.length + ' peret</span><span class="silt">' + d.osalejad.length + ' osalejat</span><span class="silt roh">' + lasteloosis + ' lasteloosis</span></div>'
+    + '<div class="pered">' + d.pered.map(pereKaart).join('') + '</div>'
+    + '<details style="margin-top:14px"' + (d.pered.length ? '' : ' open') + '><summary style="font-weight:700;cursor:pointer">+ Lisa pere</summary>'
+    + '<form id="uus-pere" style="margin-top:10px;display:grid;gap:10px;max-width:460px"><div><label class="v">Pere nimi</label><input name="nimi" required maxlength="60" placeholder="nt Tamme pere"></div>'
+    + '<div><label class="v">Osalejad — üks rea kohta, vanus nime järele. Tärn ette = osaleb ka lasteloosis</label><textarea name="osalejad" placeholder="Mari\nJüri\n*Gren 7\n*Lucas 1,5\n*Chätriin 8 kuud"></textarea></div>'
+    + '<div><label class="v">Pere luuletus (valikuline)</label><textarea name="luuletus"></textarea></div>'
+    + '<button class="pea">Lisa pere</button></form></details></div>';
+
+  var e = d.eelvaade;
+  h += '<div class="kaart"><h2><span class="samm">2</span>Eelvaade — vali variant</h2>'
+    + '<div class="info">👀 Eelvaade ainult loendab osalejad ja pakid. Paare ei loosita ja linke ei looda enne, kui kinnitad ühe variandi.</div>'
+    + '<div class="eelvaated">' + ['koik', 'lapsed'].map(function (k) { return variant(k, e[k]); }).join('') + '</div></div>';
+  $('sisu').innerHTML = h;
+}
+
+function pereKaart(p) {
+  var os = A.osalejad.filter(function (o) { return o.pere_id === p.id; });
+  return '<div class="pere"><div class="pere-pea"><h3>' + esc(p.nimi) + ' <span class="hall">(' + os.length + ')</span></h3><span><button class="x" title="Nimeta ümber" data-a="pere-nimi" data-i="' + p.id + '" data-n="' + esc(p.nimi) + '">✎</button><button class="x" title="Kustuta pere" data-a="pere-ara" data-i="' + p.id + '" data-n="' + esc(p.nimi) + '">✕</button></span></div>'
+    + os.map(function (o) {
+      var muud = os.filter(function (x) { return x.id !== o.id && x.vanus_kuud == null; });
+      return '<div class="osaleja"><div class="o1"><span class="nimi">' + esc(o.nimi) + '</span>'
+        + '<input class="vanus" data-a="vanus" data-i="' + o.id + '" value="' + esc(o.vanus) + '" placeholder="täisk." title="Vanus: nt 7, 1,5 või 8 kuud. Tühi = täiskasvanu">'
+        + '<button class="x" title="Eemalda" data-a="osaleja-ara" data-i="' + o.id + '" data-n="' + esc(o.nimi) + '">✕</button></div>'
+        + '<div class="o2"><label class="lyliti' + (o.lasteloosis ? ' sees' : '') + '"><input type="checkbox" data-a="laps" data-i="' + o.id + '"' + (o.lasteloosis ? ' checked' : '') + '> Osaleb ka lasteloosis</label>'
+        + (o.vanus_kuud != null ? '<span class="vsilt">' + VAADE[o.vaade] + '</span><label class="hall">link → <select data-a="lingi-saaja" data-i="' + o.id + '"><option value="">' + esc(o.nimi) + ' ise</option>'
+          + muud.map(function (m) { return '<option value="' + m.id + '"' + (m.id === o.lingi_saaja_id ? ' selected' : '') + '>' + esc(m.nimi) + '</option>'; }).join('') + '</select></label>' : '')
+        + '</div></div>';
+    }).join('')
+    + '<form class="lisa-osaleja" data-pere="' + p.id + '"><input name="nimi" placeholder="+ Lisa osaleja" maxlength="60"><button class="vaike">Lisa</button></form>'
+    + '<details class="luul"><summary>📜 Pere luuletus</summary><textarea data-a="luuletus" data-i="' + p.id + '">' + esc(p.luuletus) + '</textarea><div class="hall">Salvestub, kui klikid kastist välja.</div></details></div>';
+}
+
+function variant(k, v) {
+  return '<div class="variant ' + k + '"><h2>' + (k === 'koik' ? '🎁 ' : '🧸 ') + esc(v.nimi) + '</h2>'
+    + '<div class="hall">' + (k === 'koik' ? 'Kõik osalejad teevad ühe paki ja saavad ühe.' : 'Ainult märkega „Osaleb ka lasteloosis“ osalejad.') + '</div>'
+    + '<div class="numbrid"><div class="number"><b data-t="' + k + '-osalejaid">' + v.osalejaid + '</b><span>osalejat</span></div><div class="number"><b data-t="' + k + '-pakke">' + v.pakke + '</b><span>pakki</span></div></div>'
+    + v.pered.map(function (p) {
+      return '<div class="vpere"><b>' + esc(p.nimi) + '</b>' + (p.osalejad.length ? '<span>' + p.osalejad.map(esc).join(', ') + '</span>' : '<span class="tyhi">ei osale</span>') + '</div>';
+    }).join('')
+    + '<div class="olek ' + (v.voimalik ? 'ok">✓ Loos on võimalik' + (A.loos.valista_pere ? ' (oma pere välistatud)' : '') : 'ei">⚠ ' + esc(v.pohjus)) + '</div>'
+    + '<button class="kinnita ' + (k === 'koik' ? 'pea' : 'roh') + '" data-a="kinnita" data-k="' + k + '"' + (v.voimalik ? '' : ' disabled') + '>Kinnita ja loosi: ' + esc(v.nimi) + '</button></div>';
+}
+
+// Pärast loosi: lingid rühmitatud selle järgi, kellele need saadetakse (lapse link -> vanem).
+function ryhmad(d) {
+  var sees = d.osalejad.filter(function (o) { return o.loosis; }), g = {}, jarjekord = [];
+  sees.forEach(function (o) {
+    var kellele = o.lingi_saaja_id ? d.osalejad.find(function (x) { return x.id === o.lingi_saaja_id; }) : o;
+    var vt = kellele ? kellele.id : o.id;
+    if (!g[vt]) { g[vt] = { kellele:kellele || o, lingid:[] }; jarjekord.push(vt); }
+    g[vt].lingid.push(o);
+  });
+  return jarjekord.map(function (k) { return g[k]; });
+}
+function sonum(r) {
+  var lapsed = A.loos.reziim === 'lapsed', ainultIse = r.lingid.length === 1 && r.lingid[0].id === r.kellele.id;
+  if (ainultIse) return '🎅 ' + A.loos.nimi + ' — salajane jõuluvana!\n\n' + r.kellele.nimi + ', siin on sinu pakk:\n' + link(r.lingid[0].voti) + '\n\nNime saab avada ainult ÜKS kord — vali rahulik hetk 😉';
+  return '🎅 ' + A.loos.nimi + ' — salajane jõuluvana!\n\n' + r.kellele.nimi + ', siin on teie pere ' + (lapsed ? 'lasteloosi ' : '') + 'pakid:\n\n'
+    + r.lingid.map(function (o) { return '🎁 ' + (o.id === r.kellele.id ? 'Sinu oma' : o.nimi) + ':\n' + link(o.voti); }).join('\n\n')
+    + '\n\nIga nime saab avada ainult ÜKS kord — vaadake ise, kes mille avab ja kes kõrval tohib olla 😉';
+}
+function tulemus(d) {
+  var lapsed = d.loos.reziim === 'lapsed';
+  var sees = d.osalejad.filter(function (o) { return o.loosis; }), valjas = d.osalejad.filter(function (o) { return !o.loosis; });
+  var avatud = sees.filter(function (o) { return o.avatud; }).length;
+  var rr = ryhmad(d);
+  return '<div class="kaart"><h2>✅ Loos tehtud: ' + (lapsed ? '🧸 Ainult lapsed loosivad' : '🎁 Kõik loosivad') + '</h2>'
+    + '<div class="kokku"><span class="silt">' + sees.length + ' osalejat</span><span class="silt">' + sees.length + ' pakki</span><span class="silt">loositud ' + aeg(d.loos.loositud) + '</span></div>'
+    + '<div style="font-weight:800;font-size:15px">🎁 ' + avatud + ' / ' + sees.length + ' pakki avatud</div><div class="riba"><i style="width:' + (sees.length ? Math.round(avatud / sees.length * 100) : 0) + '%"></i></div>'
+    + '<div class="info">🔒 Paarid on salajased — siin näed ainult, kas nimi on avatud. Iga nime saab avada ühe korra; kui keegi sulges lehe kogemata, vajuta „Luba uuesti avada“.</div>'
+    + '<h2 style="margin-top:6px"><span class="samm">3</span>Saada lingid</h2><div class="hall" style="margin-bottom:10px">Iga inimene saab ühe sõnumi kõigi linkidega, mis talle lähevad. „Saada“ avab telefonis WhatsAppi/Messengeri valiku.</div>'
+    + '<div class="saajad">' + rr.map(function (r, i) {
+      var kellele = r.kellele.nimi;
+      return '<div class="saaja"><h3>📨 ' + esc(kellele) + '</h3><div class="hall">' + esc(r.kellele.pere_nimi) + '</div>'
+        + r.lingid.map(function (o) {
+          return '<div class="link"><span class="nimi">' + esc(o.id === r.kellele.id ? o.nimi + ' (oma)' : o.nimi) + (o.vanus ? ' <span class="hall">' + esc(o.vanus) + '</span>' : '') + (o.vanus_kuud != null ? ' <span class="vsilt">' + VAADE[o.vaade] + '</span>' : '') + '</span>'
+            + '<div class="nupud"><button class="vaike" data-a="kopeeri" data-v="' + o.voti + '">Kopeeri</button><a class="nupp vaike" target="_blank" href="/jouluvana/' + o.voti + '?eelvaade" title="Ava ainult siis, kui tahad lehte näha — nime ära ava!">👁</a>'
+            + (o.avatud ? '<button class="vaike" data-a="luba-uuesti" data-i="' + o.id + '" data-n="' + esc(o.nimi) + '">Luba uuesti avada</button>' : '')
+            + '<button class="vaike ohtlik" data-a="uus-link" data-i="' + o.id + '" data-n="' + esc(o.nimi) + '">Uus link</button></div>'
+            + '<div class="olek2' + (o.avatud ? ' av">🎁 avatud ' + aeg(o.avatud) : '">avamata') + '</div></div>';
+        }).join('')
+        + '<div class="nupud" style="margin-top:10px"><button class="pea" data-a="saada" data-r="' + i + '">Saada ' + esc(alaleytlev(kellele)) + '</button><button data-a="naita-sonum" data-r="' + i + '">Vaata sõnumit</button></div></div>';
+    }).join('') + '</div>'
+    + (valjas.length ? '<div class="hall" style="margin-top:14px">Selles loosis ei osale: ' + valjas.map(function (o) { return esc(o.nimi); }).join(', ') + '</div>' : '')
+    + '<div style="margin-top:16px"><button class="ohtlik" data-a="tyhista">Tühista loos</button> <span class="hall">— paarid ja saadetud lingid kustuvad, osalejad jäävad alles</span></div></div>';
+}
+function kaivitaUuendus() { if (!uuendus) uuendus = setInterval(function () { if (!document.hidden && $('modal').hidden) lae(); }, 20000); }
+function peataUuendus() { clearInterval(uuendus); uuendus = null; }
+
+function kysi(pealkiri, tekst, nupp, klass) {
+  return new Promise(function (ok) {
+    $('modal').innerHTML = '<div class="kaart"><h2>' + pealkiri + '</h2><div style="margin:10px 0 16px;font-size:14px">' + tekst + '</div><div class="nupud" style="justify-content:flex-end"><button data-m="0">' + (nupp ? 'Loobu' : 'Sulge') + '</button>' + (nupp ? '<button class="' + (klass || 'pea') + '" data-m="1">' + nupp + '</button>' : '') + '</div></div>';
+    $('modal').hidden = false;
+    $('modal').onclick = function (e) { var b = e.target.closest('[data-m]'); if (!b && e.target !== $('modal')) return; $('modal').hidden = true; ok(!!b && b.dataset.m === '1'); };
+  });
+}
+
+document.addEventListener('change', async function (e) {
+  var t = e.target, d;
+  if (t.dataset.a === 'laps') d = await api('/osalejad/' + t.dataset.i, 'PUT', { lasteloosis:t.checked });
+  if (t.dataset.a === 'vanus') d = await api('/osalejad/' + t.dataset.i, 'PUT', { vanus:t.value });
+  if (t.dataset.a === 'lingi-saaja') d = await api('/osalejad/' + t.dataset.i, 'PUT', { lingi_saaja_id:t.value || null });
+  if (t.dataset.a === 'luuletus') { d = await api('/pered/' + t.dataset.i, 'PUT', { luuletus:t.value }); if (d.ok) { teade('Luuletus salvestatud'); return; } }
+  if (t.id === 'l-valista') d = await api('/loosid/' + loosId, 'PUT', { valista_pere:t.checked });
+  if (!d) return;
+  if (!d.ok) teade(d.veateade); lae();
+});
+document.addEventListener('click', async function (e) {
+  var b = e.target.closest('button[data-a]'); if (!b) return; var a = b.dataset.a, i = b.dataset.i, d;
+  if (a === 'salvesta-seaded') d = await api('/loosid/' + loosId, 'PUT', { nimi:$('l-nimi').value, eelarve:$('l-eelarve').value, ise_vanus:$('l-ise').value });
+  if (a === 'uus-loos') { var n = prompt('Uue loosi nimi', 'Jõulud ' + new Date().getFullYear()); if (!n) return; d = await api('/loosid', 'POST', { nimi:n }); if (d.ok) { loosId = d.id; return algus(); } }
+  if (a === 'pere-nimi') { var pn = prompt('Pere nimi', b.dataset.n); if (!pn) return; d = await api('/pered/' + i, 'PUT', { nimi:pn }); }
+  if (a === 'pere-ara') { if (!(await kysi('Kustuta pere?', esc(b.dataset.n) + ' ja kõik selle osalejad eemaldatakse.', 'Kustuta', 'pea'))) return; d = await api('/pered/' + i, 'DELETE'); }
+  if (a === 'osaleja-ara') { if (!(await kysi('Eemalda osaleja?', esc(b.dataset.n) + ' eemaldatakse mõlemast variandist.', 'Eemalda', 'pea'))) return; d = await api('/osalejad/' + i, 'DELETE'); }
+  if (a === 'kinnita') {
+    var k = b.dataset.k, v = A.eelvaade[k], mujal = A.osalejad.length - v.osalejaid;
+    if (!(await kysi('Kinnitad: ' + esc(v.nimi) + '?', 'Loositakse <b>' + v.osalejaid + ' osalejat / ' + v.pakke + ' pakki</b>.' + (mujal ? ' Ülejäänud ' + mujal + ' ei osale.' : '') + '<br><br>Iga osaleja teeb ühe paki ja saab ühe. Pärast loosi luuakse igale osalejale privaatne link ning osalejaid enam muuta ei saa.', 'Kinnita ja loosi', k === 'koik' ? 'pea' : 'roh'))) return;
+    d = await api('/loosid/' + loosId + '/kinnita', 'POST', { reziim:k });
+    if (d.ok) { teade('Loositud: ' + d.osalejaid + ' osalejat / ' + d.pakke + ' pakki'); return lae(); }
+  }
+  if (a === 'tyhista') { if (!(await kysi('Tühista loos?', 'Kõik paarid ja saadetud lingid kustuvad — need lakkavad kohe töötamast. Osalejad ja pered jäävad alles ning saad uuesti valida.', 'Tühista loos', 'pea'))) return; d = await api('/loosid/' + loosId + '/tyhista', 'POST', {}); }
+  if (a === 'uus-link') { if (!(await kysi('Uus link: ' + esc(b.dataset.n) + '?', 'Vana link lakkab kohe töötamast. Paar jääb samaks. Saada uus sõnum uuesti.', 'Tee uus link'))) return; d = await api('/osalejad/' + i + '/uus-link', 'POST', {}); }
+  if (a === 'luba-uuesti') { if (!(await kysi('Luba ' + esc(b.dataset.n) + ' uuesti avada?', 'Sama link hakkab uuesti tööle ja näitab sama nime veel üks kord.', 'Luba'))) return; d = await api('/osalejad/' + i + '/luba-uuesti', 'POST', {}); }
+  if (a === 'kopeeri') { try { await navigator.clipboard.writeText(link(b.dataset.v)); teade('Link kopeeritud'); } catch (x) { prompt('Kopeeri link:', link(b.dataset.v)); } return; }
+  if (a === 'saada' || a === 'naita-sonum') {
+    var r = ryhmad(A)[b.dataset.r], txt = sonum(r);
+    if (a === 'saada' && navigator.share) { navigator.share({ text:txt }).catch(function () {}); return; }
+    if (a === 'saada' && /Android|iPhone|iPad/i.test(navigator.userAgent)) { location.href = 'https://wa.me/?text=' + encodeURIComponent(txt); return; }
+    $('modal').innerHTML = '<div class="kaart"><h2>Sõnum: ' + esc(r.kellele.nimi) + '</h2><pre>' + esc(txt) + '</pre><div class="nupud" style="justify-content:flex-end;margin-top:12px"><button data-m="0">Sulge</button><a class="nupp" target="_blank" href="https://wa.me/?text=' + encodeURIComponent(txt) + '">WhatsApp</a><button class="pea" id="kop-sonum">Kopeeri sõnum</button></div></div>';
+    $('modal').hidden = false;
+    $('kop-sonum').onclick = async function () { try { await navigator.clipboard.writeText(txt); teade('Sõnum kopeeritud'); } catch (x) { prompt('Kopeeri:', txt); } };
+    $('modal').onclick = function (ev) { if (ev.target === $('modal') || ev.target.closest('[data-m]')) $('modal').hidden = true; };
+    return;
+  }
+  if (!d) return;
+  teade(d.ok ? 'Tehtud' : d.veateade); lae();
+});
+document.addEventListener('submit', async function (e) {
+  e.preventDefault(); var f = e.target, d;
+  if (f.id === 'uus-pere') d = await api('/loosid/' + loosId + '/pered', 'POST', { nimi:f.nimi.value, osalejad:f.osalejad.value.split('\n'), luuletus:f.luuletus.value });
+  else if (f.dataset.pere) { if (!f.nimi.value.trim()) return; d = await api('/pered/' + f.dataset.pere + '/osalejad', 'POST', { nimi:f.nimi.value }); }
+  if (d) { teade(d.ok ? 'Lisatud' : d.veateade); if (d.ok) lae(); }
+});
+algus();
+</script>
+</body>
+</html>
