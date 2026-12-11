@@ -148,7 +148,7 @@
       <button class="nupp hall" onclick="laeExcel()">⬇ Excel</button>
     </div>
     <div class="kv">
-      <div><b id="kv-paevad">0</b><span>sõidupäeva</span></div>
+      <div><b id="kv-paevad">0</b><span>kasutuspäeva</span></div>
       <div><b id="kv-km">0</b><span>km</span></div>
       <div><b id="kv-paevatulu">0 €</b><span>päevatasu</span></div>
       <div><b id="kv-kmtulu">0 €</b><span>km tasu</span></div>
@@ -158,6 +158,14 @@
       <table class="koond">
         <thead><tr><th>Projekt</th><th class="n">Sõite</th><th class="n">Päevi</th><th class="n">Km</th><th class="n">Päevatasu</th><th class="n">Km tasu</th><th class="n">Kokku</th></tr></thead>
         <tbody id="koond"></tbody>
+      </table>
+    </div>
+    <h2 style="margin:4px 0 8px">🗓️ Kaubiku kasutuspäevad</h2>
+    <div class="abi" style="margin-bottom:6px">Iga päev, kus kaubik oli kasutuses: sõit päevikus või töökirje, kus töötaja märkis km juurde „🚐 Kaubik“. Üks rida päeva kohta.</div>
+    <div class="tabel-ymbris" style="margin-bottom:14px">
+      <table class="koond">
+        <thead><tr><th>Kuupäev</th><th>Kust</th><th>Projekt</th><th>Kes</th><th>Poed / märkus</th><th class="n">Km</th></tr></thead>
+        <tbody id="kasutus"></tbody>
       </table>
     </div>
     <div class="abi" id="viimane" style="margin-bottom:8px"></div>
@@ -261,7 +269,12 @@
         return '<tr><td><span class="pr ' + p.kood + '">' + esc(p.nimi) + '</span></td><td class="n">' + p.soite + '</td><td class="n">' + p.paevad + '</td>'
           + '<td class="n">' + tuhanded(p.km) + '</td><td class="n">' + eur(p.paeva_tulu) + '</td><td class="n">' + eur(p.km_tulu) + '</td><td class="n"><b>' + eur(p.kokku) + '</b></td></tr>';
       }).join('') || '<tr><td colspan="7" class="abi">Lõpetatud sõite pole.</td></tr>';
-      document.getElementById('kv-paevad').textContent = r.kokku.paevad;
+      var kp_ = r.kasutuspaevad || [];
+      document.getElementById('kv-paevad').textContent = kp_.length;
+      document.getElementById('kasutus').innerHTML = kp_.map(function (p) {
+        return '<tr><td>' + kp(p.kuupaev) + '</td><td>' + esc(p.allikas) + '</td><td>' + esc(p.projektid) + '</td><td>' + esc(p.kes) + '</td>'
+          + '<td>' + esc(p.poed) + '</td><td class="n">' + (p.km ? tuhanded(p.km) : '') + '</td></tr>';
+      }).join('') || '<tr><td colspan="6" class="abi">Sel perioodil kaubikut ei kasutatud.</td></tr>';
       document.getElementById('kv-km').textContent = tuhanded(r.kokku.km);
       document.getElementById('kv-paevatulu').textContent = eur(r.kokku.paeva_tulu);
       document.getElementById('kv-kmtulu').textContent = eur(r.kokku.km_tulu);

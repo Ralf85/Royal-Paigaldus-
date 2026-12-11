@@ -464,12 +464,58 @@ async function perioodiRead(algus, lopp, projekt) {
   return r.rows;
 }
 
+// Kaubiku kasutuspäevad: iga päev, kus kaubik oli kasutuses — lõpetatud sõit päevikus VÕI töökirje, kus
+// töötaja märkis km juurde "🚐 Kaubik" (km > 0). Üks rida päeva kohta, allikad ja poed koos.
+async function kasutusPaevad(algus, lopp, projekt, soidud) {
+  const paevad = new Map();
+  const paev = (kp) => {
+    if (!paevad.has(kp)) paevad.set(kp, { kuupaev: kp, paevikust: false, tookirjetest: false, projektid: new Set(), kes: new Set(), poed: [], km: 0 });
+    return paevad.get(kp);
+  };
+  soidud.forEach(x => {
+    const km = soiduKm(x);
+    if (km === null) return;
+    const p = paev(x.kuupaev);
+    p.paevikust = true; p.projektid.add(projektiNimi(x.projekt)); p.km += km;
+    if (x.tootaja) p.kes.add(x.tootaja);
+    if (x.juht) p.kes.add(x.juht);
+    const komm = String(x.markus || '').split(' · ').map(m => m.trim()).filter(m => m && !/^km kogu perioodi|^sama sõit/.test(m)).join(', ');
+    if (komm && !p.poed.includes(komm)) p.poed.push(komm);
+  });
+  // Töökirjed: projekti filter Lidl/Cramo järgi ettevõtte tüübist; X-seeria ja Isiklik töökirjetel puuduvad.
+  const tyyp = projekt === 'lidl' || projekt === 'cramo' ? projekt : null;
+  if (!projekt || tyyp) {
+    const t = await pool.query(
+      `SELECT to_char(t.kuupaev,'YYYY-MM-DD') AS kp, w.nimi AS tootaja, o.nimi AS pood, e.nimi AS ettevote, e.tyyp,
+              COALESCE(t.kilomeetrid, 0) AS km
+       FROM tookirjed t JOIN workers w ON w.id = t.worker_id JOIN ettevotted e ON e.id = t.ettevote_id
+       LEFT JOIN objektid o ON o.id = t.objekt_id
+       WHERE t.km_soiduk = 'kaubik' AND COALESCE(t.kilomeetrid, 0) > 0 AND t.kuupaev BETWEEN $1 AND $2
+         AND ($3::text IS NULL OR e.tyyp = $3)
+       ORDER BY t.kuupaev, t.algus`,
+      [algus, lopp, tyyp]
+    );
+    t.rows.forEach(r => {
+      const p = paev(r.kp);
+      p.tookirjetest = true; p.projektid.add(r.tyyp === 'lidl' ? 'Lidl' : r.ettevote); p.kes.add(r.tootaja);
+      p.km += parseFloat(r.km) || 0;
+      if (r.pood) { const nr = (String(r.pood).match(/^\s*(\d+)/) || [])[1] || r.pood; if (!p.poed.includes(nr)) p.poed.push(nr); }
+    });
+  }
+  return [...paevad.values()].sort((a, b) => a.kuupaev < b.kuupaev ? -1 : 1).map(p => ({
+    kuupaev: p.kuupaev, allikas: p.paevikust && p.tookirjetest ? 'Päevik + töökirje' : (p.paevikust ? 'Päevik' : 'Töökirje'),
+    projektid: [...p.projektid].join(', '), kes: [...p.kes].join(', '), poed: p.poed.join(', '), km: Math.round(p.km)
+  }));
+}
+
 router.get('/admin/paevik', noudaAdmin, async (req, res) => {
   const { algus, lopp, projekt } = req.query;
   if (!onKuupaev(algus) || !onKuupaev(lopp)) return res.json({ ok: false, veateade: 'Vali periood' });
   const s = await seaded();
   const read = await perioodiRead(algus, lopp, projekt);
-  res.json({ ok: true, seaded: s, read: read.map(reaVorm), kokku: kokkuvote(read, s), viimane_nait: await viimaneNait(), juhid: await juhid() });
+  const kasutus = await kasutusPaevad(algus, lopp, projekt, read);
+  res.json({ ok: true, seaded: s, read: read.map(reaVorm), kokku: kokkuvote(read, s), kasutuspaevad: kasutus,
+    viimane_nait: await viimaneNait(), juhid: await juhid() });
 });
 
 // Loeb admini vormist läbisõidu: näidud (algus+lopp), ainult algus (sõit käib) või ainult km.
