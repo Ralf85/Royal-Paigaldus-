@@ -83,6 +83,7 @@
 <div id="sisu">Laadin…</div>
 <div id="modal" class="modal" hidden></div>
 <div id="teade" role="status" hidden></div>
+<script src="/jouluvana-sugupuu.js"></script>
 <script>
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); };
 var $ = function (i) { return document.getElementById(i); }, tt;
@@ -267,9 +268,12 @@ document.addEventListener('click', async function (e) {
     d = await api('/loosid/' + loosId + '/paarid' + (b.dataset.kohe ? '?kohe=1' : ''));
     if (!d.ok) { teade(d.veateade || 'Paarid on lukus'); return; }
     peataUuendus();
-    $('paarid').innerHTML = '<table style="margin-top:12px"><thead><tr><th>Kes</th><th></th><th>Kellele teeb</th><th></th></tr></thead><tbody>' + d.paarid.map(function (x) {
-      return '<tr><td><b>' + esc(x.andja) + '</b> <span class="hall">' + esc(x.andja_pere) + '</span></td><td>🎁 →</td><td><b>' + esc(x.saaja) + '</b> <span class="hall">' + esc(x.saaja_pere) + '</span></td><td class="hall">' + (x.avatud ? '' : 'avamata') + '</td></tr>';
-    }).join('') + '</tbody></table><div class="hall" style="margin-top:8px">Peidamiseks vajuta nuppu uuesti.</div>';
+    PAARID = d.paarid;
+    $('paarid').innerHTML = (A.loos.sugupuu ? '<div id="admin-puu" style="max-width:360px;margin:14px auto 0"></div>' : '')
+      + '<table style="margin-top:12px"><thead><tr><th>Kes</th><th></th><th>Kellele teeb</th><th></th></tr></thead><tbody>' + d.paarid.map(function (x, n) {
+      return '<tr data-paar="' + n + '" style="cursor:pointer"><td><b>' + esc(x.andja) + '</b> <span class="hall">' + esc(x.andja_pere) + '</span></td><td>🎁 →</td><td><b>' + esc(x.saaja) + '</b> <span class="hall">' + esc(x.saaja_pere) + '</span></td><td class="hall">' + (x.avatud ? '' : 'avamata') + '</td></tr>';
+    }).join('') + '</tbody></table><div class="hall" style="margin-top:8px">Vajuta reale, et näha seda paari sugupuul. Peidamiseks vajuta nuppu uuesti.</div>';
+    naitaPaar(0);
     return;
   }
   if (a === 'kopeeri') { try { await navigator.clipboard.writeText(b.dataset.v); teade('Link kopeeritud'); } catch (x) { prompt('Kopeeri link:', b.dataset.v); } return; }
@@ -286,6 +290,13 @@ document.addEventListener('click', async function (e) {
   if (!d) return;
   teade(d.ok ? 'Tehtud' : d.veateade); lae();
 });
+var PAARID = [];
+function naitaPaar(n) {
+  var x = PAARID[n]; if (!x || !$('admin-puu')) return;
+  joonistaSugupuu($('admin-puu'), A.loos.sugupuu, { andja:x.andja, saaja:x.saaja });
+  document.querySelectorAll('#paarid tr[data-paar]').forEach(function (tr) { tr.style.background = Number(tr.dataset.paar) === n ? '#FFF1CF' : ''; });
+}
+document.addEventListener('click', function (e) { var tr = e.target.closest('#paarid tr[data-paar]'); if (tr) naitaPaar(Number(tr.dataset.paar)); });
 document.addEventListener('submit', async function (e) {
   e.preventDefault(); var f = e.target, d;
   if (f.id === 'uus-pere') d = await api('/loosid/' + loosId + '/pered', 'POST', { nimi:f.nimi.value, osalejad:f.osalejad.value.split('\n'), luuletus:f.luuletus.value });

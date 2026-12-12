@@ -76,6 +76,8 @@
   .kaart .eelarve { margin-top:14px; display:inline-block; background:#F3E2C6; border-radius:999px; padding:5px 13px; font-size:14px; font-weight:700; }
   .kaart .saladus { margin-top:14px; font-size:14px; color:#6B4A3C; font-weight:600; }
   .kaart .meelde { margin-top:10px; font-size:12px; color:#8B6B5D; line-height:1.45; }
+  .kaart .puu { margin:18px -12px 0; padding-top:14px; border-top:1px dashed #E3D6C4; }
+  .kaart .puu .silt { margin-bottom:8px; }
   .viga { background:rgba(0,0,0,.25); border-radius:16px; padding:22px; max-width:340px; font-size:16px; line-height:1.5; }
   .viga .suur { font-size:54px; display:block; margin-bottom:8px; }
 
@@ -119,6 +121,7 @@
   <!-- Viga / juba avatud -->
   <div class="ekraan" id="e-teade"><div class="viga" id="teade"></div></div>
 </div>
+<script src="/jouluvana-sugupuu.js"></script>
 <script>
 var $ = function (i) { return document.getElementById(i); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); };
@@ -211,8 +214,10 @@ function nayta(s) {
     + '<div class="saaja">' + esc(s.saaja) + '</div><div class="pere">' + esc(s.saaja_pere) + '</div>'
     + (D.eelarve ? '<div class="eelarve">🎁 ' + esc(D.eelarve) + '</div>' : '')
     + '<div class="saladus">🤫 Hoia see saladuses kuni jõuludeni!</div>'
-    + '<div class="meelde">Jäta nimi meelde — kui lehe sulged, seda uuesti ei näe. Võid teha ka ekraanipildi.</div>';
+    + '<div class="meelde">Jäta nimi meelde — kui lehe sulged, seda uuesti ei näe. Võid teha ka ekraanipildi.</div>'
+    + (D.sugupuu && window.joonistaSugupuu ? '<div class="puu"><div class="silt">Kes on kes</div><div id="sugupuu"></div></div>' : '');
 }
+function puu(s) { if ($('sugupuu')) try { joonistaSugupuu($('sugupuu'), D.sugupuu, { andja:D.nimi, saaja:s.saaja }); } catch (e) {} }
 function juba(aeg) {
   var kp = aeg ? new Date(aeg).toLocaleString('et-EE', { day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit' }) : '';
   $('teade').innerHTML = '<span class="suur">🎁</span><b>See pakk on juba avatud</b>' + (kp ? ' (' + esc(kp) + ')' : '') + '.<br><br>Kui nimi ununes, küsi korraldajalt, et ta lubaks paki uuesti avada.';
@@ -241,7 +246,7 @@ async function avaPakk() {
   fanfaar();
   if (!vaikne) { var b = p.getBoundingClientRect(); konfetid(b.left + b.width / 2, b.top + 60, 170); setTimeout(function () { konfetid(innerWidth * .2, innerHeight * .35, 90); }, 350); setTimeout(function () { konfetid(innerWidth * .8, innerHeight * .3, 90); }, 650); }
   await oota(800);
-  nayta(vastus); ekraan('e-nimi');
+  nayta(vastus); ekraan('e-nimi'); puu(vastus);
   $('vihje').textContent = D.lasteloos ? 'Lasteloos 🧸' : 'Häid pühi! 🎄';
   requestAnimationFrame(function () { requestAnimationFrame(function () { $('kaart').classList.add('nahtav'); }); });
 }

@@ -40,6 +40,21 @@ const ALGNIMEKIRI = [
     osalejad: [['Ulvi'], ['Jan']] }
 ];
 
+// Kuidas pered on omavahel seotud (Ralfi sõnul): Liisu, Raigo ja Raido on õed-vennad; Ulvi on Raigo ja Raido ema;
+// Riho ja Ralf on vennad; Jan on naaber. Carmel on Ralfi ja Liisu peres.
+const SUGUPUU_2026 = {
+  vanemad: [{ nimi: 'Ulvi', lapsed: ['Raigo', 'Raido'] }],
+  pered: [
+    { vasak: 'Raigo', parem: 'Liisi', lapsed: ['Regon', 'Lucas'] },
+    { vasak: 'Raido', parem: 'Annika', lapsed: ['Rini-Liis', 'Anette-Liis'] },
+    { vasak: 'Liisu', parem: 'Ralf', lapsed: ['Gren', 'Lauren', 'Carmel'] },
+    { vasak: 'Merilyn', parem: 'Riho', lapsed: ['Chris', 'Chätriin'] }
+  ],
+  vasakud_oed_vennad: ['Raigo', 'Raido', 'Liisu'],
+  paremad_oed_vennad: ['Ralf', 'Riho'],
+  muud: [{ nimi: 'Jan', silt: 'naaber' }]
+};
+
 // ── TABELID ───────────────────────────────────────────────────────────────
 async function looTabelid() {
   await pool.query(`
@@ -76,6 +91,7 @@ async function looTabelid() {
     ALTER TABLE jv_osalejad ADD COLUMN IF NOT EXISTS lingi_saaja_id INTEGER;               -- NULL = link osalejale endale
     ALTER TABLE jv_osalejad ADD COLUMN IF NOT EXISTS avamisi INTEGER NOT NULL DEFAULT 0;   -- mitu korda nimi avati (koos lubatud kordustega)
     ALTER TABLE jv_osalejad ADD COLUMN IF NOT EXISTS kood VARCHAR(60) UNIQUE;               -- lühike link /j/<kood>, nt rini-liis-7kq2x
+    ALTER TABLE jv_loosid ADD COLUMN IF NOT EXISTS sugupuu JSONB;                           -- vt public/jouluvana-sugupuu.js
   `);
   const n = await pool.query('SELECT COUNT(*)::int AS n FROM jv_loosid');
   if (!n.rows[0].n) await lisaAlgnimekiri();
@@ -88,6 +104,8 @@ async function looTabelid() {
   const ilma = await pool.query('SELECT id, nimi FROM jv_osalejad WHERE voti IS NOT NULL AND kood IS NULL');
   for (const o of ilma.rows) await pool.query('UPDATE jv_osalejad SET kood=$1 WHERE id=$2', [uusKood(o.nimi), o.id]);
   await pool.query(`UPDATE jv_pered p SET nimi='Riho ja Merilyn pere' FROM jv_loosid l WHERE l.id=p.loos_id AND l.nimi='Jõulud 2026' AND p.nimi='Riho ja Merka pere'`);
+  // 2026. aasta sugupuu (Ralfi kirjeldus 12.12.2026) — ainult siis, kui seda veel pole
+  await pool.query(`UPDATE jv_loosid SET sugupuu=$1 WHERE nimi='Jõulud 2026' AND sugupuu IS NULL`, [JSON.stringify(SUGUPUU_2026)]);
 }
 async function lisaAlgnimekiri() {
   const client = await pool.connect();
@@ -217,7 +235,7 @@ function loosi(osalejad, valistaPere) {
 }
 
 async function loosiAndmed(id) {
-  const l = await pool.query(`SELECT id, nimi, valista_pere, eelarve, reziim, loositud, ise_vanus FROM jv_loosid WHERE id=$1`, [id]);
+  const l = await pool.query(`SELECT id, nimi, valista_pere, eelarve, reziim, loositud, ise_vanus, sugupuu FROM jv_loosid WHERE id=$1`, [id]);
   if (!l.rows[0]) return null;
   const p = await pool.query(`SELECT id, nimi, luuletus FROM jv_pered WHERE loos_id=$1 ORDER BY jarjekord, id`, [id]);
   const o = await pool.query(`SELECT o.id, o.pere_id, p.nimi AS pere_nimi, o.nimi, o.lasteloosis, o.vanus_kuud, o.lingi_saaja_id,
@@ -454,7 +472,7 @@ router.post('/admin/osalejad/:id(\\d+)/luba-uuesti', noudaAdmin, async (req, res
 async function lingiAndmed(voti) {
   if (!onVoti(voti)) return null;
   const r = await pool.query(`SELECT a.id, a.nimi, a.vanus_kuud, a.avatud, ls.nimi AS lingi_saaja, p.nimi AS pere, p.luuletus,
-      l.nimi AS loos, l.eelarve, l.reziim, l.ise_vanus
+      l.nimi AS loos, l.eelarve, l.reziim, l.ise_vanus, l.sugupuu
     FROM jv_osalejad a
     JOIN jv_pered p ON p.id = a.pere_id
     JOIN jv_loosid l ON l.id = a.loos_id
@@ -470,7 +488,7 @@ router.get('/pakk/:voti', async (req, res) => {
   if (!x) return res.status(404).json(EI_KEHTI);
   res.json({ ok: true, nimi: x.nimi, vanus: vanusTekst(x.vanus_kuud), vaade: vaade(x, x.ise_vanus), vanem: x.lingi_saaja || '',
     pere: x.pere, luuletus: x.luuletus, loos: x.loos, eelarve: x.eelarve, lasteloos: x.reziim === 'lapsed',
-    avatud: x.avatud });
+    avatud: x.avatud, sugupuu: x.sugupuu || null });
 });
 // Avamine: saaja nimi antakse välja AINULT üks kord (kuni korraldaja lubab uuesti).
 router.post('/pakk/:voti/ava', async (req, res) => {
