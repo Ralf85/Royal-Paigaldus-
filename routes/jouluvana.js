@@ -430,6 +430,19 @@ router.post('/admin/osalejad/:id(\\d+)/uus-link', noudaAdmin, async (req, res) =
   if (!r.rowCount) return res.status(400).json({ ok: false, veateade: 'Sellel osalejal pole loosi linki' });
   res.json({ ok: true });
 });
+// Paaride ülevaade korraldajale: „kes kellele teeb“. Lukus seni, kuni kõik pakid on avatud
+// (et korraldaja ei näeks kogemata enne teisi). ?kohe=1 avab ikkagi — admin kinnitab hoiatuse.
+router.get('/admin/loosid/:id(\\d+)/paarid', noudaAdmin, async (req, res) => {
+  const r = await pool.query(`SELECT a.nimi AS andja, ap.nimi AS andja_pere, s.nimi AS saaja, sp.nimi AS saaja_pere, a.avatud
+    FROM jv_osalejad a JOIN jv_pered ap ON ap.id=a.pere_id
+    JOIN jv_osalejad s ON s.id=a.saaja_id JOIN jv_pered sp ON sp.id=s.pere_id
+    WHERE a.loos_id=$1 ORDER BY ap.jarjekord, a.jarjekord, a.id`, [req.params.id]);
+  if (!r.rows.length) return res.status(400).json({ ok: false, veateade: 'Loos pole veel tehtud' });
+  const avamata = r.rows.filter(x => !x.avatud).length;
+  if (avamata && req.query.kohe !== '1') return res.status(423).json({ ok: false, lukus: true, avamata, kokku: r.rows.length });
+  res.json({ ok: true, avamata, paarid: r.rows });
+});
+
 // Luba nime uuesti avada (nt leht suleti kogemata). Paar ja link jäävad samaks.
 router.post('/admin/osalejad/:id(\\d+)/luba-uuesti', noudaAdmin, async (req, res) => {
   const r = await pool.query('UPDATE jv_osalejad SET avatud=NULL WHERE id=$1 AND saaja_id IS NOT NULL', [req.params.id]);

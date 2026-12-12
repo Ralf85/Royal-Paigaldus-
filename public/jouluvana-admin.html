@@ -216,6 +216,11 @@ function tulemus(d) {
         }).join('')
         + '<div class="nupud" style="margin-top:10px"><button class="pea" data-a="saada" data-r="' + i + '">Saada ' + esc(alaleytlev(kellele)) + '</button><button data-a="naita-sonum" data-r="' + i + '">Vaata sõnumit</button></div></div>';
     }).join('') + '</div>'
+    + '<div class="kaart" style="margin:18px 0 0;background:#FFFDFA"><h2>🎄 Kes kellele teeb</h2>'
+    + (avatud === sees.length
+      ? '<div class="hall" style="margin-bottom:10px">Kõik ' + sees.length + ' pakki on avatud — nüüd võid paare vaadata.</div><button class="roh" data-a="paarid">Näita, kes kellele teeb</button>'
+      : '<div class="hall" style="margin-bottom:10px">🔒 Avaneb, kui kõik pakid on avatud (' + avatud + '/' + sees.length + '). Nii ei näe sa kogemata enne teisi.</div><button class="vaike" data-a="paarid" data-kohe="1">Näita ikkagi</button>')
+    + '<div id="paarid"></div></div>'
     + (valjas.length ? '<div class="hall" style="margin-top:14px">Selles loosis ei osale: ' + valjas.map(function (o) { return esc(o.nimi); }).join(', ') + '</div>' : '')
     + '<div style="margin-top:16px"><button class="ohtlik" data-a="tyhista">Tühista loos</button> <span class="hall">— paarid ja saadetud lingid kustuvad, osalejad jäävad alles</span></div></div>';
 }
@@ -256,6 +261,17 @@ document.addEventListener('click', async function (e) {
   if (a === 'tyhista') { if (!(await kysi('Tühista loos?', 'Kõik paarid ja saadetud lingid kustuvad — need lakkavad kohe töötamast. Osalejad ja pered jäävad alles ning saad uuesti valida.', 'Tühista loos', 'pea'))) return; d = await api('/loosid/' + loosId + '/tyhista', 'POST', {}); }
   if (a === 'uus-link') { if (!(await kysi('Uus link: ' + esc(b.dataset.n) + '?', 'Vana link lakkab kohe töötamast. Paar jääb samaks. Saada uus sõnum uuesti.', 'Tee uus link'))) return; d = await api('/osalejad/' + i + '/uus-link', 'POST', {}); }
   if (a === 'luba-uuesti') { if (!(await kysi('Luba ' + esc(b.dataset.n) + ' uuesti avada?', 'Sama link hakkab uuesti tööle ja näitab sama nime veel üks kord.', 'Luba'))) return; d = await api('/osalejad/' + i + '/luba-uuesti', 'POST', {}); }
+  if (a === 'paarid') {
+    if ($('paarid').innerHTML) { $('paarid').innerHTML = ''; return; }
+    if (b.dataset.kohe && !(await kysi('Näita paare enne, kui kõik on avanud?', 'Kõik pakid pole veel avatud. Kui vaatad nüüd, tead saladust enne teisi — ja ole ettevaatlik, et keegi ekraani ei näeks.', 'Näita', 'pea'))) return;
+    d = await api('/loosid/' + loosId + '/paarid' + (b.dataset.kohe ? '?kohe=1' : ''));
+    if (!d.ok) { teade(d.veateade || 'Paarid on lukus'); return; }
+    peataUuendus();
+    $('paarid').innerHTML = '<table style="margin-top:12px"><thead><tr><th>Kes</th><th></th><th>Kellele teeb</th><th></th></tr></thead><tbody>' + d.paarid.map(function (x) {
+      return '<tr><td><b>' + esc(x.andja) + '</b> <span class="hall">' + esc(x.andja_pere) + '</span></td><td>🎁 →</td><td><b>' + esc(x.saaja) + '</b> <span class="hall">' + esc(x.saaja_pere) + '</span></td><td class="hall">' + (x.avatud ? '' : 'avamata') + '</td></tr>';
+    }).join('') + '</tbody></table><div class="hall" style="margin-top:8px">Peidamiseks vajuta nuppu uuesti.</div>';
+    return;
+  }
   if (a === 'kopeeri') { try { await navigator.clipboard.writeText(b.dataset.v); teade('Link kopeeritud'); } catch (x) { prompt('Kopeeri link:', b.dataset.v); } return; }
   if (a === 'saada' || a === 'naita-sonum') {
     var r = ryhmad(A)[b.dataset.r], txt = sonum(r);
