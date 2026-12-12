@@ -75,6 +75,7 @@ async function looTabelid() {
     ALTER TABLE jv_osalejad ADD COLUMN IF NOT EXISTS vanus_kuud INTEGER;                   -- NULL = täiskasvanu
     ALTER TABLE jv_osalejad ADD COLUMN IF NOT EXISTS lingi_saaja_id INTEGER;               -- NULL = link osalejale endale
     ALTER TABLE jv_osalejad ADD COLUMN IF NOT EXISTS avamisi INTEGER NOT NULL DEFAULT 0;   -- mitu korda nimi avati (koos lubatud kordustega)
+    ALTER TABLE jv_osalejad ADD COLUMN IF NOT EXISTS kood VARCHAR(60) UNIQUE;               -- lühike link /j/<kood>, nt rini-liis-7kq2x
   `);
   const n = await pool.query('SELECT COUNT(*)::int AS n FROM jv_loosid');
   if (!n.rows[0].n) await lisaAlgnimekiri();
@@ -83,6 +84,9 @@ async function looTabelid() {
   for (const [vana, uus] of [['Merka', 'Merilyn'], ['Rini', 'Rini-Liis'], ['Anette', 'Anette-Liis']]) {
     await pool.query(`UPDATE jv_osalejad o SET nimi=$2 FROM jv_loosid l WHERE l.id=o.loos_id AND l.nimi='Jõulud 2026' AND o.nimi=$1`, [vana, uus]);
   }
+  // Lühikoodid neile, kellel on juba loosi link, aga koodi veel pole (vanad pikad lingid jäävad ka tööle)
+  const ilma = await pool.query('SELECT id, nimi FROM jv_osalejad WHERE voti IS NOT NULL AND kood IS NULL');
+  for (const o of ilma.rows) await pool.query('UPDATE jv_osalejad SET kood=$1 WHERE id=$2', [uusKood(o.nimi), o.id]);
   await pool.query(`UPDATE jv_pered p SET nimi='Riho ja Merilyn pere' FROM jv_loosid l WHERE l.id=p.loos_id AND l.nimi='Jõulud 2026' AND p.nimi='Riho ja Merka pere'`);
 }
 async function lisaAlgnimekiri() {
@@ -119,7 +123,16 @@ router.use((req, res, next) => { valmis().then(() => next(), next); });
 const tekst = (s, n) => String(s == null ? '' : s).replace(/</g, '‹').replace(/>/g, '›').replace(/\s+/g, ' ').trim().slice(0, n);
 const mitmerealine = (s, n) => String(s == null ? '' : s).replace(/</g, '‹').replace(/>/g, '›').replace(/\r/g, '').split('\n').map(r => r.replace(/[ \t]+/g, ' ').trim()).join('\n').trim().slice(0, n);
 const jah = v => v === true || v === 'true' || v === '1' || v === 1;
-const onVoti = s => /^[a-f0-9]{32}$/.test(String(s || ''));
+// Link: kas vana pikk võti (32 hex) või lühikood (nimi + 5 juhuslikku märki, nt rini-liis-7kq2x).
+const onVoti = s => /^[a-z0-9-]{8,60}$/.test(String(s || ''));
+const KOODI_MARGID = 'abcdefghjkmnpqrstuvwxyz23456789';   // ilma segadust tekitavate i, l, o, 0, 1
+function uusKood(nimi) {
+  const alus = String(nimi || 'pakk').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'pakk';
+  let lopp = '';
+  for (let i = 0; i < 5; i++) lopp += KOODI_MARGID[crypto.randomInt(KOODI_MARGID.length)];
+  return alus + '-' + lopp;
+}
 const uusVoti = () => crypto.randomBytes(16).toString('hex');
 const htmlEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -208,7 +221,7 @@ async function loosiAndmed(id) {
   if (!l.rows[0]) return null;
   const p = await pool.query(`SELECT id, nimi, luuletus FROM jv_pered WHERE loos_id=$1 ORDER BY jarjekord, id`, [id]);
   const o = await pool.query(`SELECT o.id, o.pere_id, p.nimi AS pere_nimi, o.nimi, o.lasteloosis, o.vanus_kuud, o.lingi_saaja_id,
-      o.voti, o.avatud, o.avamisi, (o.saaja_id IS NOT NULL) AS loosis
+      o.voti, o.kood, o.avatud, o.avamisi, (o.saaja_id IS NOT NULL) AS loosis
     FROM jv_osalejad o JOIN jv_pered p ON p.id=o.pere_id
     WHERE o.loos_id=$1 ORDER BY p.jarjekord, p.id, o.jarjekord, o.id`, [id]);
   const iseVanus = l.rows[0].ise_vanus;
@@ -393,8 +406,9 @@ router.post('/admin/loosid/:id(\\d+)/kinnita', noudaAdmin, async (req, res) => {
     const k = kontroll(os, l.rows[0].valista_pere);
     if (!k.voimalik) { await client.query('ROLLBACK'); return res.status(400).json({ ok: false, veateade: k.pohjus }); }
     const paarid = loosi(os, l.rows[0].valista_pere);
-    await client.query('UPDATE jv_osalejad SET saaja_id=NULL, voti=NULL, avatud=NULL, avamisi=0 WHERE loos_id=$1', [id]);
-    for (const [andja, saaja] of paarid) await client.query('UPDATE jv_osalejad SET saaja_id=$1, voti=$2 WHERE id=$3', [saaja, uusVoti(), andja]);
+    const nimed = Object.fromEntries((await client.query('SELECT id, nimi FROM jv_osalejad WHERE loos_id=$1', [id])).rows.map(x => [x.id, x.nimi]));
+    await client.query('UPDATE jv_osalejad SET saaja_id=NULL, voti=NULL, kood=NULL, avatud=NULL, avamisi=0 WHERE loos_id=$1', [id]);
+    for (const [andja, saaja] of paarid) await client.query('UPDATE jv_osalejad SET saaja_id=$1, voti=$2, kood=$3 WHERE id=$4', [saaja, uusVoti(), uusKood(nimed[andja]), andja]);
     await client.query('UPDATE jv_loosid SET reziim=$1, loositud=NOW() WHERE id=$2', [reziim, id]);
     await client.query('COMMIT');
     res.json({ ok: true, osalejaid: os.length, pakke: os.length });
@@ -405,13 +419,14 @@ router.post('/admin/loosid/:id(\\d+)/kinnita', noudaAdmin, async (req, res) => {
 });
 // Tühista loos: paarid ja lingid kustuvad (saadetud lingid lakkavad töötamast), osalejad jäävad alles.
 router.post('/admin/loosid/:id(\\d+)/tyhista', noudaAdmin, async (req, res) => {
-  await pool.query('UPDATE jv_osalejad SET saaja_id=NULL, voti=NULL, avatud=NULL, avamisi=0 WHERE loos_id=$1', [req.params.id]);
+  await pool.query('UPDATE jv_osalejad SET saaja_id=NULL, voti=NULL, kood=NULL, avatud=NULL, avamisi=0 WHERE loos_id=$1', [req.params.id]);
   await pool.query('UPDATE jv_loosid SET reziim=NULL, loositud=NULL WHERE id=$1', [req.params.id]);
   res.json({ ok: true });
 });
 // Uus link ühele osalejale (nt saadeti valele inimesele). Paar jääb samaks.
 router.post('/admin/osalejad/:id(\\d+)/uus-link', noudaAdmin, async (req, res) => {
-  const r = await pool.query('UPDATE jv_osalejad SET voti=$1, avatud=NULL WHERE id=$2 AND saaja_id IS NOT NULL', [uusVoti(), req.params.id]);
+  const o = await pool.query('SELECT nimi FROM jv_osalejad WHERE id=$1', [req.params.id]);
+  const r = await pool.query('UPDATE jv_osalejad SET voti=$1, kood=$2, avatud=NULL WHERE id=$3 AND saaja_id IS NOT NULL', [uusVoti(), uusKood(o.rows[0] && o.rows[0].nimi), req.params.id]);
   if (!r.rowCount) return res.status(400).json({ ok: false, veateade: 'Sellel osalejal pole loosi linki' });
   res.json({ ok: true });
 });
@@ -431,7 +446,7 @@ async function lingiAndmed(voti) {
     JOIN jv_pered p ON p.id = a.pere_id
     JOIN jv_loosid l ON l.id = a.loos_id
     LEFT JOIN jv_osalejad ls ON ls.id = a.lingi_saaja_id
-    WHERE a.voti = $1 AND a.saaja_id IS NOT NULL AND l.loositud IS NOT NULL`, [voti]);
+    WHERE (a.voti = $1 OR a.kood = $1) AND a.saaja_id IS NOT NULL AND l.loositud IS NOT NULL`, [voti]);
   return r.rows[0] || null;
 }
 const EI_KEHTI = { ok: false, veateade: 'See link ei kehti enam. Küsi korraldajalt uus.' };
@@ -449,7 +464,7 @@ router.post('/pakk/:voti/ava', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   if (!onVoti(req.params.voti)) return res.status(404).json(EI_KEHTI);
   const r = await pool.query(`UPDATE jv_osalejad a SET avatud = NOW(), avamisi = avamisi + 1
-    FROM jv_loosid l WHERE a.voti = $1 AND a.saaja_id IS NOT NULL AND a.avatud IS NULL AND l.id = a.loos_id AND l.loositud IS NOT NULL
+    FROM jv_loosid l WHERE (a.voti = $1 OR a.kood = $1) AND a.saaja_id IS NOT NULL AND a.avatud IS NULL AND l.id = a.loos_id AND l.loositud IS NOT NULL
     RETURNING a.saaja_id`, [req.params.voti]);
   if (!r.rows[0]) {
     const x = await lingiAndmed(req.params.voti);

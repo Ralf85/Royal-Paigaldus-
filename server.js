@@ -172,6 +172,7 @@ const jouluvana = require('./routes/jouluvana');
 app.use('/api/jouluvana', jouluvana);
 app.get('/jouluvana-admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'jouluvana-admin.html')));
 app.get('/jouluvana/:voti', jouluvana.leht);
+app.get('/j/:voti', jouluvana.leht);   // lühike link: www.royalco.ee/j/rini-liis-7kq2x
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/tootaja', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tootaja.html')));
 app.get('/admin-login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-login.html')));

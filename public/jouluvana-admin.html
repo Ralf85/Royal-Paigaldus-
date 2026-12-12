@@ -95,7 +95,9 @@ async function api(tee, m, json) {
   } catch (e) { return { ok:false, veateade:'Ühendus puudub' }; }
 }
 var loosId = null, A = null, uuendus = null;
-var link = function (v) { return location.origin + '/jouluvana/' + v; };
+// Lingid alati lühikese aadressiga www.royalco.ee/j/<kood> (ka siis, kui admin on avatud Railway aadressilt)
+var BAAS = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? location.origin : 'https://www.royalco.ee';
+var link = function (o) { return o && o.kood ? BAAS + '/j/' + o.kood : BAAS + '/jouluvana/' + (o && o.voti || o); };
 var aeg = function (s) { return new Date(s).toLocaleString('et-EE', { dateStyle:'short', timeStyle:'short' }); };
 var alaleytlev = function (n) { return n + (/[aeiouõäöü]$/i.test(n) ? 'le' : 'ile'); };
 var VAADE = { vanem:'vanem avab', laps:'laps avab ise', ise:'' };
@@ -187,9 +189,9 @@ function ryhmad(d) {
 }
 function sonum(r) {
   var lapsed = A.loos.reziim === 'lapsed', ainultIse = r.lingid.length === 1 && r.lingid[0].id === r.kellele.id;
-  if (ainultIse) return '🎅 ' + A.loos.nimi + ' — salajane jõuluvana!\n\n' + r.kellele.nimi + ', siin on sinu pakk:\n' + link(r.lingid[0].voti) + '\n\nNime saab avada ainult ÜKS kord — vali rahulik hetk 😉';
+  if (ainultIse) return '🎅 ' + A.loos.nimi + ' — salajane jõuluvana!\n\n' + r.kellele.nimi + ', siin on sinu pakk:\n' + link(r.lingid[0]) + '\n\nNime saab avada ainult ÜKS kord — vali rahulik hetk 😉';
   return '🎅 ' + A.loos.nimi + ' — salajane jõuluvana!\n\n' + r.kellele.nimi + ', siin on teie pere ' + (lapsed ? 'lasteloosi ' : '') + 'pakid:\n\n'
-    + r.lingid.map(function (o) { return '🎁 ' + (o.id === r.kellele.id ? 'Sinu oma' : o.nimi) + ':\n' + link(o.voti); }).join('\n\n')
+    + r.lingid.map(function (o) { return '🎁 ' + (o.id === r.kellele.id ? 'Sinu oma' : o.nimi) + ':\n' + link(o); }).join('\n\n')
     + '\n\nIga nime saab avada ainult ÜKS kord — vaadake ise, kes mille avab ja kes kõrval tohib olla 😉';
 }
 function tulemus(d) {
@@ -207,7 +209,7 @@ function tulemus(d) {
       return '<div class="saaja"><h3>📨 ' + esc(kellele) + '</h3><div class="hall">' + esc(r.kellele.pere_nimi) + '</div>'
         + r.lingid.map(function (o) {
           return '<div class="link"><span class="nimi">' + esc(o.id === r.kellele.id ? o.nimi + ' (oma)' : o.nimi) + (o.vanus ? ' <span class="hall">' + esc(o.vanus) + '</span>' : '') + (o.vanus_kuud != null ? ' <span class="vsilt">' + VAADE[o.vaade] + '</span>' : '') + '</span>'
-            + '<div class="nupud"><button class="vaike" data-a="kopeeri" data-v="' + o.voti + '">Kopeeri</button><a class="nupp vaike" target="_blank" href="/jouluvana/' + o.voti + '?eelvaade" title="Ava ainult siis, kui tahad lehte näha — nime ära ava!">👁</a>'
+            + '<div class="nupud"><button class="vaike" data-a="kopeeri" data-v="' + esc(link(o)) + '">Kopeeri</button><a class="nupp vaike" target="_blank" href="' + esc(link(o).replace(BAAS, '')) + '" title="Ava ainult siis, kui tahad lehte näha — nime ära ava!">👁</a>'
             + (o.avatud ? '<button class="vaike" data-a="luba-uuesti" data-i="' + o.id + '" data-n="' + esc(o.nimi) + '">Luba uuesti avada</button>' : '')
             + '<button class="vaike ohtlik" data-a="uus-link" data-i="' + o.id + '" data-n="' + esc(o.nimi) + '">Uus link</button></div>'
             + '<div class="olek2' + (o.avatud ? ' av">🎁 avatud ' + aeg(o.avatud) : '">avamata') + '</div></div>';
@@ -254,7 +256,7 @@ document.addEventListener('click', async function (e) {
   if (a === 'tyhista') { if (!(await kysi('Tühista loos?', 'Kõik paarid ja saadetud lingid kustuvad — need lakkavad kohe töötamast. Osalejad ja pered jäävad alles ning saad uuesti valida.', 'Tühista loos', 'pea'))) return; d = await api('/loosid/' + loosId + '/tyhista', 'POST', {}); }
   if (a === 'uus-link') { if (!(await kysi('Uus link: ' + esc(b.dataset.n) + '?', 'Vana link lakkab kohe töötamast. Paar jääb samaks. Saada uus sõnum uuesti.', 'Tee uus link'))) return; d = await api('/osalejad/' + i + '/uus-link', 'POST', {}); }
   if (a === 'luba-uuesti') { if (!(await kysi('Luba ' + esc(b.dataset.n) + ' uuesti avada?', 'Sama link hakkab uuesti tööle ja näitab sama nime veel üks kord.', 'Luba'))) return; d = await api('/osalejad/' + i + '/luba-uuesti', 'POST', {}); }
-  if (a === 'kopeeri') { try { await navigator.clipboard.writeText(link(b.dataset.v)); teade('Link kopeeritud'); } catch (x) { prompt('Kopeeri link:', link(b.dataset.v)); } return; }
+  if (a === 'kopeeri') { try { await navigator.clipboard.writeText(b.dataset.v); teade('Link kopeeritud'); } catch (x) { prompt('Kopeeri link:', b.dataset.v); } return; }
   if (a === 'saada' || a === 'naita-sonum') {
     var r = ryhmad(A)[b.dataset.r], txt = sonum(r);
     if (a === 'saada' && navigator.share) { navigator.share({ text:txt }).catch(function () {}); return; }
