@@ -103,6 +103,16 @@
   .mark { display:inline-flex; align-items:center; gap:3px; color:var(--hall); font-size:13px; font-weight:500; flex:none; } .mark .ic { width:15px; height:15px; }
   .rida small { display:block; font-size:13px; color:var(--hall); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .rida .r { text-align:right; font-weight:500; white-space:nowrap; } .rida .r small { font-weight:400; }
+  /* Lennuplaan */
+  .lplaan { margin:0 20px 10px 75px; border-left:2px solid var(--joon); padding:2px 0 2px 14px; font-size:13.5px; color:var(--hall); }
+  .lplaan .ots { color:var(--ink); font-weight:600; font-size:13px; margin:8px 0 2px; } .lplaan .ots:first-child { margin-top:0; }
+  .lplaan .lend { display:flex; align-items:baseline; gap:8px; color:var(--ink); } .lplaan .lend b { font-weight:500; white-space:nowrap; } .lplaan .lend span { color:var(--hall); margin-left:auto; white-space:nowrap; } .lplaan sup { font-size:10px; }
+  .lplaan .vahe { font-size:12.5px; padding:1px 0 1px 12px; } .lplaan .kokku { font-size:12.5px; font-weight:600; color:var(--ink); margin-top:2px; }
+  .lread { display:grid; grid-template-columns:1fr 1fr 18px 1fr 1fr; gap:5px; align-items:center; background:var(--pind); border-radius:14px; padding:8px; margin-bottom:8px; }
+  .lread input, .lread select { width:100%; min-width:0; background:#fff; border:1.5px solid transparent; border-radius:9px; padding:8px 4px; font-size:15px; text-align:center; -webkit-appearance:none; appearance:none; min-height:38px; }
+  .lread input::-webkit-calendar-picker-indicator { display:none; }
+  .lread .lk { grid-column:1 / 3; } .lread .lp { grid-column:3 / 5; } .lread .lx { grid-column:5; justify-self:end; color:var(--punane); display:grid; place-items:center; width:38px; height:38px; }
+  .lread i { text-align:center; color:var(--hall); font-style:normal; }
   .tyhi { text-align:center; color:var(--hall); padding:70px 40px; line-height:1.5; }
 
   /* Kaart */
@@ -460,7 +470,7 @@ $('kate').onclick = function (e) { if (e.target === $('kate')) sulge(); };
 
 // ── LISA ──
 var L;
-function uusL() { $('l-mark').value = ''; $('l-mark').blur(); L = { s:'', kat:'', mark:'', kp:'', ette:null, foto:null, pildid:[], loen:false }; $('l-foto').value = ''; }
+function uusL() { $('l-mark').value = ''; $('l-mark').blur(); L = { s:'', kat:'', mark:'', kp:'', ette:null, foto:null, pildid:[], lennud:null, loen:false }; $('l-foto').value = ''; }
 uusL();
 var valuuta = '';
 // Vaikimisi valuuta: reisi ajal kohalik raha, enne reisi euro. Viimati valitud jääb meelde, aga enne reisi
@@ -664,6 +674,7 @@ async function loeTsekk(f) {
   if (d && d.ok) {
     L.s = String(d.summa).replace('.', ','); if (d.valuuta) valuuta = d.valuuta;
     if (d.kategooria) L.kat = d.kategooria; if (d.kirjeldus) L.mark = d.kirjeldus; if (d.kuupaev) L.kp = d.kuupaev === tana() ? '' : d.kuupaev;
+    L.lennud = d.lennud && d.lennud.length ? d.lennud : null;
     teade('Loetud. Vaata üle ja salvesta.');
   } else teade(d ? d.veateade : 'Võrku pole. Pilt jääb alles, sisesta summa ise.');
   joonistaLisa();
@@ -674,7 +685,7 @@ $('l-ok').onclick = async function () {
     L.proovis = true; joonistaLisa(); $('o-' + pu[0][0]).scrollIntoView({ block:'nearest' });
     return teade('Puudu: ' + pu.map(function (x) { return x[1]; }).join(', '));
   }
-  var l = L, v = valuuta, x = { kid:uusKid(), voti:VOTI, tyyp:'kulu', andmed:{ summa:n, valuuta:v, kategooria:l.kat, kirjeldus:l.mark.trim(), kuupaev:lKp(), ettemaks:lEtte(), aeg:new Date().toISOString() } };
+  var l = L, v = valuuta, x = { kid:uusKid(), voti:VOTI, tyyp:'kulu', andmed:{ summa:n, valuuta:v, kategooria:l.kat, kirjeldus:l.mark.trim(), kuupaev:lKp(), ettemaks:lEtte(), lennud:l.lennud ? JSON.stringify(l.lennud) : null, aeg:new Date().toISOString() } };
   x.andmed.kid = x.kid;
   var misKoht = !x.andmed.ettemaks && x.andmed.kuupaev === tana() && reisil();
   $('l-ok').disabled = true;
@@ -702,13 +713,85 @@ async function kustuta(tyyp, kid) {
   } catch (e) { teade('Kustutamiseks on vaja netti'); }
 }
 
+// ── LENNUPLAAN ──
+// Lennujaamade ajavööndid lennuaja arvutamiseks (tundmatu kood → lennuaega ei näidata)
+var LJ = { TLL:'Europe/Tallinn', HEL:'Europe/Helsinki', RIX:'Europe/Riga', VNO:'Europe/Vilnius', ARN:'Europe/Stockholm', CPH:'Europe/Copenhagen', OSL:'Europe/Oslo', WAW:'Europe/Warsaw', FRA:'Europe/Berlin', MUC:'Europe/Berlin', BER:'Europe/Berlin', AMS:'Europe/Amsterdam', CDG:'Europe/Paris', LHR:'Europe/London', LGW:'Europe/London', IST:'Europe/Istanbul', SAW:'Europe/Istanbul', DXB:'Asia/Dubai', AUH:'Asia/Dubai', DOH:'Asia/Qatar',
+  HKT:'Asia/Bangkok', BKK:'Asia/Bangkok', DMK:'Asia/Bangkok', KBV:'Asia/Bangkok', USM:'Asia/Bangkok', CNX:'Asia/Bangkok', HDY:'Asia/Bangkok', URT:'Asia/Bangkok', TST:'Asia/Bangkok',
+  KUL:'Asia/Kuala_Lumpur', SZB:'Asia/Kuala_Lumpur', LGK:'Asia/Kuala_Lumpur', PEN:'Asia/Kuala_Lumpur', JHB:'Asia/Kuala_Lumpur', MKZ:'Asia/Kuala_Lumpur', KBR:'Asia/Kuala_Lumpur', TGG:'Asia/Kuala_Lumpur', IPH:'Asia/Kuala_Lumpur', BKI:'Asia/Kuching', KCH:'Asia/Kuching', SDK:'Asia/Kuching', TWU:'Asia/Kuching', MYY:'Asia/Kuching',
+  SIN:'Asia/Singapore', CGK:'Asia/Jakarta', DPS:'Asia/Makassar', SGN:'Asia/Ho_Chi_Minh', HAN:'Asia/Bangkok', REP:'Asia/Phnom_Penh', PNH:'Asia/Phnom_Penh', HKG:'Asia/Hong_Kong', MNL:'Asia/Manila', DEL:'Asia/Kolkata', BOM:'Asia/Kolkata', CMB:'Asia/Colombo' };
+// Kohalik kuupäev ja kellaaeg antud ajavööndis → UTC millisekundid
+function utc(kp, aeg, tz, lisa) {
+  var d = kp.split('-'), t = aeg.split(':'), soov = Date.UTC(+d[0], d[1] - 1, +d[2] + (lisa || 0), +t[0], +t[1]), g = soov;
+  for (var i = 0; i < 2; i++) {
+    var o = {}; new Intl.DateTimeFormat('en-GB', { timeZone:tz, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' }).formatToParts(new Date(g)).forEach(function (x) { o[x.type] = x.value; });
+    g -= Date.UTC(+o.year, o.month - 1, +o.day, +o.hour, +o.minute) - soov;
+  }
+  return g;
+}
+var kestus = function (ms) { var m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? h + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') : m + ' min'; };
+function lennuAjad(l) { try { return l.v && l.s && LJ[l.a] && LJ[l.b] ? [utc(l.kp, l.v, LJ[l.a]), utc(l.kp, l.s, LJ[l.b], l.p)] : null; } catch (e) { return null; } }
+// Lennud teekondadeks: üle 24 h vahe = uus teekond (edasi / tagasi)
+function teekonnad(lennud) {
+  var t = [];
+  lennud.forEach(function (l, i) {
+    var a = lennuAjad(l), e = i && lennuAjad(lennud[i - 1]);
+    if (!i || (a && e ? a[0] - e[1] > 864e5 : l.kp > lennud[i - 1].kp)) t.push([]);
+    t[t.length - 1].push(l);
+  });
+  return t;
+}
+function lennuplaan(lennud) {
+  if (!lennud || !lennud.length) return '';
+  var t = teekonnad(lennud);
+  return '<div class="lplaan">' + t.map(function (g, ti) {
+    var h = '<p class="ots">' + (t.length === 2 ? (ti ? 'Tagasi' : 'Edasi') : t.length > 1 ? 'Teekond ' + (ti + 1) : 'Lend') + ' · ' + kpNimi(g[0].kp) + '</p>';
+    g.forEach(function (l, i) {
+      var a = lennuAjad(l), e = i && lennuAjad(g[i - 1]);
+      if (a && e) h += '<p class="vahe">ümberistumine ' + esc(l.a) + ' ' + kestus(a[0] - e[1]) + '</p>';
+      h += '<p class="lend"><b>' + esc(l.v) + ' ' + esc(l.a) + ' → ' + esc(l.s) + (l.p ? '<sup>+' + l.p + '</sup>' : '') + ' ' + esc(l.b) + '</b><span>' + (a ? kestus(a[1] - a[0]) : '') + '</span></p>';
+    });
+    var al = lennuAjad(g[0]), lo = lennuAjad(g[g.length - 1]);
+    if (al && lo && g.length > 1) h += '<p class="kokku">Kokku teel ' + kestus(lo[1] - al[0]) + '</p>';
+    return h;
+  }).join('') + '</div>';
+}
+// Lennuplaani muutmine (Muuda kulu aknas)
+function lennuRead(el, lennud) {
+  function j() {
+    el.innerHTML = '<p class="psilt">Lennud (kohalik aeg)</p>'
+      + lennud.map(function (l, i) { return '<div class="lread" data-i="' + i + '"><input class="lk" type="date" data-f="kp" aria-label="Väljumise kuupäev" value="' + esc(l.kp) + '"><span></span><select class="lp" data-f="p" aria-label="Saabumise päev"><option value="0">sama päev</option><option value="1"' + (l.p == 1 ? ' selected' : '') + '>+1 päev</option><option value="2"' + (l.p == 2 ? ' selected' : '') + '>+2 päeva</option></select><button class="lx" data-x="' + i + '" aria-label="Eemalda lend">' + ic('x', 's') + '</button>'
+        + '<input data-f="a" maxlength="3" autocapitalize="characters" placeholder="Kust" aria-label="Kust" value="' + esc(l.a) + '"><input type="time" data-f="v" aria-label="Väljub" value="' + esc(l.v) + '"><i>→</i><input data-f="b" maxlength="3" autocapitalize="characters" placeholder="Kuhu" aria-label="Kuhu" value="' + esc(l.b) + '"><input type="time" data-f="s" aria-label="Saabub" value="' + esc(l.s) + '"></div>'; }).join('')
+      + '<div class="kaks" style="margin:4px 0 16px"><button class="korvalnupp" data-lisa>' + ic('plus', 's') + 'Lisa lend</button><label class="korvalnupp" style="cursor:pointer">' + ic('receipt-text', 's') + '<span>Loe pildilt</span><input type="file" accept="image/*,application/pdf" hidden></label></div>';
+  }
+  el.oninput = function (e) {
+    var f = e.target.dataset.f, r = e.target.closest('.lread');
+    if (f && r) lennud[+r.dataset.i][f] = f === 'p' ? +e.target.value : (f === 'a' || f === 'b') ? e.target.value.toUpperCase() : e.target.value;
+  };
+  el.onchange = async function (e) {
+    el.oninput(e);
+    if (e.target.type !== 'file' || !e.target.files[0]) return;
+    var sp = e.target.closest('label').querySelector('span'); sp.textContent = 'Loen…';
+    try {
+      var d = await api('/loe?lennud=1', { method:'POST', body:await window.rpAiVorm(e.target.files[0]) }, 75000);
+      if (d.ok && d.lennud && d.lennud.length) { lennud.splice(0, lennud.length); d.lennud.forEach(function (x) { lennud.push(x); }); teade('Lennud loetud. Vaata üle ja salvesta.'); }
+      else teade((d && d.veateade) || 'Pildilt lende ei leitud');
+    } catch (x) { teade('Pildi lugemiseks on vaja netti'); }
+    j();
+  };
+  el.onclick = function (e) {
+    var x = e.target.closest('[data-x]'); if (x) { lennud.splice(+x.dataset.x, 1); return j(); }
+    if (e.target.closest('[data-lisa]')) { var v = lennud[lennud.length - 1]; lennud.push({ kp:v ? v.kp : tana(), a:v ? v.b : '', v:'', b:'', s:'', p:0 }); j(); }
+  };
+  j();
+}
+
 // ── KULUD ──
 function ryhmita(l) { var o = {}; l.forEach(function (x) { (o[x.kuupaev] = o[x.kuupaev] || []).push(x); }); return Object.keys(o).sort().reverse().map(function (k) { return [k, o[k]]; }); }
 function margid(x) { var n = pildidOf(x.kid).length + (x.kategooria === undefined && x.foto_url ? 1 : 0); return (x.kategooria !== undefined && x.foto_url ? '<span class="mark">' + ic('receipt-text') + '</span>' : '') + (n ? '<span class="mark">' + ic('images') + n + '</span>' : ''); }
 function kuluRida(x) {
   var k = katInfo(x.kategooria), all = [x.kirjeldus ? k[2] : '', x.koht, x.kes, x.ettemaks ? 'ettemaks' : ''].filter(Boolean).join(' · ');
   if (x.ootel) all = x.ootel.viga || 'ootab netti';
-  return '<button class="rida" data-kid="' + esc(x.kid) + '"><span class="e" style="--k:' + k[3] + '">' + ic(k[1]) + '</span><span class="k"><b><span>' + esc(x.kirjeldus || k[2]) + '</span>' + margid(x) + '</b><small>' + esc(all) + '</small></span><span class="r">' + eur(x.summa_eur) + (x.valuuta !== 'EUR' ? '<small>' + esc(raha(x.summa, x.valuuta)) + '</small>' : '') + '</span></button>';
+  return '<button class="rida" data-kid="' + esc(x.kid) + '"><span class="e" style="--k:' + k[3] + '">' + ic(k[1]) + '</span><span class="k"><b><span>' + esc(x.kirjeldus || k[2]) + '</span>' + margid(x) + '</b><small>' + esc(all) + '</small></span><span class="r">' + eur(x.summa_eur) + (x.valuuta !== 'EUR' ? '<small>' + esc(raha(x.summa, x.valuuta)) + '</small>' : '') + '</span></button>' + lennuplaan(x.lennud);
 }
 var kuluSeg = function (v) { return '<div class="seg kuluseg"><button data-kv="kulud" class="' + (v === 'kulud' ? 'on' : '') + '">Nimekiri</button><button data-kv="kokku" class="' + (v === 'kokku' ? 'on' : '') + '">Kokkuvõte</button></div>'; };
 function joonistaKulud() {
@@ -730,10 +813,13 @@ function muudaKulu(kid) {
     + '<label class="v"><span>Märkus</span><input id="m-t" maxlength="300"></label><label class="v"><span>Koht</span><input id="m-o" maxlength="200"></label>'
     + '<label class="linnuke"><input type="checkbox" id="m-p"> Ettemaks (ei lähe päeva keskmisse)</label>'
     + (httpsUrl(x.foto_url) ? '<a class="viide" href="' + esc(x.foto_url) + '" target="_blank" rel="noopener">' + ic('receipt-text') + 'Vaata tšekki</a>' : '')
-    + '<div id="m-pildid"></div><button class="peanupp">Salvesta</button><button class="korvalnupp punane">Kustuta</button>');
+    + '<div id="m-lennud"></div><div id="m-pildid"></div><button class="peanupp">Salvesta</button><button class="korvalnupp punane">Kustuta</button>');
   galerii($('m-pildid'), kid);
+  var lennud = (x.lennud || []).map(function (l) { return Object.assign({}, l); });
+  var lb = function () { if ($('m-k').value === 'lennud' || lennud.length) { if (!$('m-lennud').childNodes.length) lennuRead($('m-lennud'), lennud); } else $('m-lennud').innerHTML = ''; };
+  $('m-k').addEventListener('change', lb);
   $('m-s').value = String(x.summa).replace('.', ','); $('m-v').value = x.valuuta; $('m-e').value = x.eur_kasitsi ? String(x.summa_eur).replace('.', ',') : ''; $('m-e').placeholder = nr(x.summa_eur, 2);
-  $('m-k').value = x.kategooria; $('m-d').value = x.kuupaev; $('m-t').value = x.kirjeldus; $('m-o').value = x.koht; $('m-p').checked = x.ettemaks;
+  $('m-k').value = x.kategooria; lb(); $('m-d').value = x.kuupaev; $('m-t').value = x.kirjeldus; $('m-o').value = x.koht; $('m-p').checked = x.ettemaks;
   var eb = function () { $('m-ek').hidden = $('m-v').value === 'EUR'; }; eb();
   $('m-v').onchange = function () { $('m-e').value = ''; eb(); };
   $('m-s').oninput = function () { $('m-e').value = ''; };
@@ -741,7 +827,7 @@ function muudaKulu(kid) {
   ok.onclick = async function () {
     ok.disabled = true;
     try {
-      var d = await api('/kulud/' + kid, { method:'PUT', json:{ summa:arv($('m-s').value), valuuta:$('m-v').value, summa_eur:arv($('m-e').value), kategooria:$('m-k').value, kuupaev:$('m-d').value, kirjeldus:$('m-t').value, koht:$('m-o').value, ettemaks:$('m-p').checked } });
+      var d = await api('/kulud/' + kid, { method:'PUT', json:{ summa:arv($('m-s').value), valuuta:$('m-v').value, summa_eur:arv($('m-e').value), kategooria:$('m-k').value, kuupaev:$('m-d').value, kirjeldus:$('m-t').value, koht:$('m-o').value, ettemaks:$('m-p').checked, lennud:lennud } });
       if (d.ok) { sulge(); teade('Muudetud'); return varskenda(); }
       teade(d.veateade);
     } catch (e) { teade('Muutmiseks on vaja netti'); }

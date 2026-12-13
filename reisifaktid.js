@@ -39,5 +39,6 @@ module.exports = {
   '2027-01-14': 'Kas teadsid, et ka Tai kuulus vürtsikas krevetisupp tom yum kung on UNESCO nimekirjas? Alates aastast 2024.',
   '2027-01-15': 'Kas teadsid, et Malaisia linn George Town on UNESCO maailmapärand? Kuulus on see tänavakunsti ja tänavatoidu poolest.',
   '2027-01-16': 'Kas teadsid, et jaanuaris sajab Phuketil keskmiselt ainult 4 päeval kuus? Mütsi ja kindaid pole vaja pakkida.',
-  '2027-01-17': 'Kas teadsid, et täna on see päev? Mõnusat lendu! Phuketil ootavad 32 kraadi, soe meri ja puhkus.'
+  '2027-01-17': 'Kas teadsid, et Helsingist Phuketini lendate üle 11 tunni? Maandute kohaliku aja järgi hommikul kell 9, kui Eestis on alles öö.',
+  '2027-01-18': 'Täna on see päev! Mõnusat lendu! Phuketil ootavad 32 kraadi, soe meri ja puhkus.'
 };

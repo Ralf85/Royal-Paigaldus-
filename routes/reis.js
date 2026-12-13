@@ -133,6 +133,7 @@ async function looTabelid() {
       loodud TIMESTAMPTZ DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS reis_kohad_reis_idx ON reis_kohad(reis_id);
+    ALTER TABLE reis_kulud ADD COLUMN IF NOT EXISTS lennud JSONB;
     ALTER TABLE reis_inimesed ADD COLUMN IF NOT EXISTS faktid BOOLEAN;
     ALTER TABLE reis_inimesed ADD COLUMN IF NOT EXISTS viimane_fakt DATE;
     ALTER TABLE reis_kohad ALTER COLUMN lat DROP NOT NULL;
@@ -166,6 +167,8 @@ async function looTabelid() {
   }
   // Hommikused faktid on vaikimisi ainult Liisil; edaspidi saab seda adminis muuta.
   await pool.query(`UPDATE reis_inimesed SET faktid = (nimi ILIKE 'Liis%') WHERE faktid IS NULL`);
+  // Lennupiletite järgi (13.12.2026): välja 18.01, tagasi 17.02. Muudab ainult algselt loodud kuupäevi.
+  await pool.query(`UPDATE reis_reisid SET algus='2027-01-18', lopp='2027-02-17' WHERE nimi='Tai ja Malaisia' AND algus='2027-01-17' AND lopp='2027-02-18'`);
 }
 const uusVoti = () => crypto.randomBytes(16).toString('hex');
 async function lisaInimene(reisId, nimi) {
@@ -322,7 +325,7 @@ router.use(async (req, res, next) => {
 });
 
 const KULU_VALJAD = `k.kid, to_char(k.kuupaev,'YYYY-MM-DD') AS kuupaev, k.aeg, k.summa::float AS summa, k.valuuta, k.summa_eur::float AS summa_eur,
-  k.eur_kasitsi, k.kategooria, k.kirjeldus, k.ettemaks, k.lat, k.lng, k.koht, k.foto_url, i.nimi AS kes`;
+  k.eur_kasitsi, k.kategooria, k.kirjeldus, k.ettemaks, k.lat, k.lng, k.koht, k.foto_url, k.lennud, i.nimi AS kes`;
 const KOHA_VALJAD = `k.kid, to_char(k.kuupaev,'YYYY-MM-DD') AS kuupaev, k.aeg, k.lat, k.lng, k.koht, k.kommentaar, k.foto_url, i.nimi AS kes`;
 async function laeAndmed(reisId) {
   const [kulud, kohad, pildid] = await Promise.all([
@@ -369,8 +372,20 @@ async function kuluVorm(b, m) {
   return {
     summa, kuupaev, valuuta, eur, kasitsi,
     kategooria: KATEGOORIAD[b.kategooria] ? b.kategooria : 'muu',
-    kirjeldus: tekst(b.kirjeldus, 300), ettemaks: jah(b.ettemaks)
+    kirjeldus: tekst(b.kirjeldus, 300), ettemaks: jah(b.ettemaks), lennud: lennuVorm(b.lennud)
   };
+}
+// Lennuplaan: [{ kp:'YYYY-MM-DD', a:'TLL', v:'10:05', b:'HEL', s:'10:40', p:0, nr:'AY1016' }], p = mitu päeva hiljem saabub
+function lennuVorm(x) {
+  if (typeof x === 'string') { try { x = JSON.parse(x); } catch (e) { return null; } }
+  if (!Array.isArray(x)) return null;
+  const aeg = t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t || '') ? t : null;
+  const l = x.slice(0, 12).map(y => y && {
+    kp: puhasKuupaev(y.kp), a: String(y.a || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3), b: String(y.b || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3),
+    v: aeg(y.v), s: aeg(y.s), p: Math.max(0, Math.min(2, parseInt(y.p, 10) || 0)), nr: String(y.nr || '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 8)
+  }).filter(y => y && y.kp && y.a.length === 3 && y.b.length === 3 && y.v && y.s);
+  l.sort((a, b) => (a.kp + a.v) < (b.kp + b.v) ? -1 : 1);
+  return l.length ? JSON.stringify(l) : null;
 }
 
 async function juba(tabel, kid, reisId) {
@@ -392,19 +407,19 @@ router.post('/kulud', upload.single('foto'), async (req, res) => {
   if (req.file) { try { pilt = await laePilv(req.file); } catch (e) { piltViga = true; console.error('Reis: pilt:', (e && e.message) || e); } }
   const g = koord(b.lat, b.lng);
   const r = await pool.query(`INSERT INTO reis_kulud
-      (kid, reis_id, inimene_id, kuupaev, aeg, summa, valuuta, summa_eur, eur_kasitsi, kategooria, kirjeldus, ettemaks, lat, lng, foto_url, foto_public_id)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) ON CONFLICT (kid) DO NOTHING RETURNING id`,
+      (kid, reis_id, inimene_id, kuupaev, aeg, summa, valuuta, summa_eur, eur_kasitsi, kategooria, kirjeldus, ettemaks, lat, lng, foto_url, foto_public_id, lennud)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT (kid) DO NOTHING RETURNING id`,
     [b.kid, m.reis_id, m.id, v.kuupaev, ajaks(b.aeg), v.summa, v.valuuta, v.eur, v.kasitsi, v.kategooria, v.kirjeldus, v.ettemaks,
-      g && g.lat, g && g.lng, pilt && pilt.secure_url, pilt && pilt.public_id]);
+      g && g.lat, g && g.lng, pilt && pilt.secure_url, pilt && pilt.public_id, v.lennud]);
   if (r.rows[0] && g) taidaKoht('reis_kulud', r.rows[0].id, g.lat, g.lng);
   res.json({ ok: true, piltViga });
 });
 router.put('/kulud/:kid', async (req, res) => {
   const v = await kuluVorm(req.body, req.mina);
   if (v.viga) return res.status(400).json({ ok: false, veateade: v.viga });
-  const r = await pool.query(`UPDATE reis_kulud SET summa=$1, valuuta=$2, summa_eur=$3, eur_kasitsi=$4, kategooria=$5, kirjeldus=$6, ettemaks=$7, kuupaev=$8, koht=$9
+  const r = await pool.query(`UPDATE reis_kulud SET summa=$1, valuuta=$2, summa_eur=$3, eur_kasitsi=$4, kategooria=$5, kirjeldus=$6, ettemaks=$7, kuupaev=$8, koht=$9, lennud=$12
     WHERE kid=$10 AND reis_id=$11 AND NOT kustutatud`,
-    [v.summa, v.valuuta, v.eur, v.kasitsi, v.kategooria, v.kirjeldus, v.ettemaks, v.kuupaev, tekst(req.body.koht, 200), req.params.kid, req.mina.reis_id]);
+    [v.summa, v.valuuta, v.eur, v.kasitsi, v.kategooria, v.kirjeldus, v.ettemaks, v.kuupaev, tekst(req.body.koht, 200), req.params.kid, req.mina.reis_id, v.lennud]);
   if (!r.rowCount) return res.status(404).json({ ok: false, veateade: 'Kulu ei leitud' });
   res.json({ ok: true });
 });
@@ -497,7 +512,7 @@ router.delete('/pildid/:kid', async (req, res) => {
 // ── AI loeb tšeki või pileti ──
 const JUHIS = (m) => `Sa vaatad reisil tehtud kulu tõendit: poe- või restoranitšekk, arve, hotelli broneering või lennupilet. See võib olla tai, malai, inglise või muus keeles. Reis: ${m.reis_nimi}, ${m.algus} kuni ${m.lopp}.
 Vasta AINULT JSON-objektiga, ilma muu tekstita:
-{"summa": <tegelikult makstud LÕPPSUMMA, number>, "valuuta": "<3-täheline kood, nt THB, MYR, EUR>", "kuupaev": "YYYY-MM-DD", "kirjeldus": "<lühike eesti keeles: mis ja kus, kuni 60 märki, nt 'Lõuna, Kata Seafood'>", "kategooria": "<üks: sook, pood, transport, majutus, elamused, ostud, lennud, muu>"}
+{"summa": <tegelikult makstud LÕPPSUMMA, number>, "valuuta": "<3-täheline kood, nt THB, MYR, EUR>", "kuupaev": "YYYY-MM-DD", "kirjeldus": "<lühike eesti keeles: mis ja kus, kuni 60 märki, nt 'Lõuna, Kata Seafood'>", "kategooria": "<üks: sook, pood, transport, majutus, elamused, ostud, lennud, muu>", "lennud": [{"kp": "YYYY-MM-DD väljumise päev", "a": "väljumise lennujaama 3-täheline kood", "v": "HH:MM väljumine kohaliku aja järgi", "b": "saabumise lennujaama kood", "s": "HH:MM saabumine kohaliku aja järgi", "p": <0, või 1 kui saabub järgmisel päeval (+1)>, "nr": "lennunumber kui on, nt AY141"}]}
 Reeglid:
 - summa on see, mis päriselt maksti (koos maksude ja teenustasuga). Antud sularaha ja tagasiraha EI OLE summa.
 - Loe numbrid märk-märgilt. Ära arvuta ümber teise valuutasse.
@@ -505,6 +520,7 @@ Reeglid:
 - Tai tšekil on aasta sageli budistlik (nt 2570 või 70). Lahuta sellest 543, nii et 2570 = 2027.
 - sook = restoran, kohvik, tänavatoit; pood = supermarket, 7-Eleven; transport = takso, Grab, buss, praam, rendiauto, kütus; elamused = piletid, ekskursioonid, massaaž; lennud = lennupiletid.
 - lennupileti või broneeringu puhul on kuupaev MAKSMISE päev, kui see on kirjas, muidu tühi.
+- lennud täida AINULT lennupileti, broneeringu või lennuplaani puhul: iga lennulõik eraldi rida, ka ümberistumised ja tagasilend. Muidu tühi massiiv [].
 - Kui midagi ei leia: tekst tühjaks, summa 0.`;
 
 router.post('/loe', aiFailid(upload), async (req, res) => {
@@ -512,7 +528,7 @@ router.post('/loe', aiFailid(upload), async (req, res) => {
   const n = await pool.query(`SELECT COUNT(*)::int AS n FROM reis_ai_logi WHERE reis_id=$1 AND aeg > NOW() - INTERVAL '24 hours'`, [m.reis_id]);
   if (n.rows[0].n >= AI_PIIR_PAEVAS) return res.json({ ok: false, veateade: 'Tänane tšekkide lugemise piir on täis — sisesta summa käsitsi.' });
   await pool.query('INSERT INTO reis_ai_logi (reis_id) VALUES ($1)', [m.reis_id]);
-  const v = await loeDokument(req, JUHIS(m), { maxTokens: 500 });
+  const v = await loeDokument(req, JUHIS(m), { maxTokens: 1200 });
   if (!v.ok) return res.json(v);
   const x = v.valjad;
   let kp = String(x.kuupaev || '');
@@ -522,12 +538,13 @@ router.post('/loe', aiFailid(upload), async (req, res) => {
   // Valesti loetud kuupäev (üle 2 aasta vana või tulevikus) jäetakse tühjaks — siis jääb vormi tänane päev.
   if (kp && Math.abs(new Date(kp) - Date.now()) > 730 * 864e5) kp = '';
   if (kp && new Date(kp) - Date.now() > 2 * 864e5) kp = '';
-  const summa = r2(arv(x.summa));
+  const summa = r2(arv(x.summa)), lennud = JSON.parse(lennuVorm(x.lennud) || '[]');
+  if (req.query.lennud && lennud.length) return res.json({ ok: true, lennud });   // ainult lennuplaan olemasolevale piletile
   if (!(summa > 0)) return res.json({ ok: false, veateade: 'Summat ei õnnestunud lugeda — sisesta käsitsi.' });
   const val = String(x.valuuta || '').toUpperCase();
   res.json({
     ok: true, summa, valuuta: /^[A-Z]{3}$/.test(val) ? val : '', kuupaev: kp,
-    kirjeldus: tekst(x.kirjeldus, 100), kategooria: KATEGOORIAD[x.kategooria] ? x.kategooria : ''
+    kirjeldus: tekst(x.kirjeldus, 100), kategooria: KATEGOORIAD[x.kategooria] ? x.kategooria : '', lennud
   });
 });
 
