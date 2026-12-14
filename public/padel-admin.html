@@ -284,6 +284,8 @@ function api(url, opts) {
 }
 function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function(c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
 function fmtEur(n) { return (parseFloat(n) || 0).toFixed(2).replace('.', ',') + ' €'; }
+// Makse summa: positiivne rohelise +, miinusmakse (parandus / juurde arvestatud võlg) punase −
+function makseSumma(n) { var x = parseFloat(n) || 0; return x < 0 ? '<b style="color:var(--punane)">−' + fmtEur(-x) + '</b>' : '<b style="color:var(--roheline)">+' + fmtEur(x) + '</b>'; }
 function kpVoti(d) { var x = new Date(d); return x.getFullYear() + '-' + String(x.getMonth()+1).padStart(2,'0') + '-' + String(x.getDate()).padStart(2,'0'); }
 function fmtKp(d) { if (!d) return '—'; var x = new Date(d); return String(x.getDate()).padStart(2,'0') + '.' + String(x.getMonth()+1).padStart(2,'0') + '.' + x.getFullYear(); }
 function tanaVoti() { return kpVoti(new Date()); }
@@ -884,7 +886,7 @@ async function laadiMaksja(workerId) {
 
   html += '<div class="mt-alapealkiri">Muu summa</div>'
     + '<div class="rida-flex">'
-    + '<input type="number" step="0.01" min="0.01" id="makse-summa-' + workerId + '" placeholder="Summa €" style="width:100px">'
+    + '<input type="number" step="0.01" id="makse-summa-' + workerId + '" placeholder="Summa €" title="Miinusmärgiga summa suurendab võlga (nt parandus)" style="width:100px">'
     + '<input type="date" id="makse-kp-' + workerId + '" value="' + tana + '">'
     + '<input type="text" id="makse-kommentaar-' + workerId + '" placeholder="märkus" style="flex:1;min-width:100px">'
     + '<button class="nupp hall pisike" onclick="lisaMakse(' + workerId + ')">Lisa makse</button>'
@@ -956,8 +958,8 @@ async function laadiMakseLogi() {
   document.getElementById('logiArv').textContent = r.maksed.length + (r.maksed.length >= 100 ? '+ ' : ' ') + 'kannet';
   div.innerHTML = r.maksed.map(function(m) {
     return '<div class="logi-rida">'
-      + '<span><b>' + esc(m.nimi) + '</b>' + kylSilt(m.kylaline) + ' kandis ' + fmtKp(m.kuupaev + 'T12:00:00') + '</span>'
-      + '<b style="color:var(--roheline)">+' + fmtEur(m.summa) + '</b>'
+      + '<span><b>' + esc(m.nimi) + '</b>' + kylSilt(m.kylaline) + (parseFloat(m.summa) < 0 ? ' parandus (võlg juurde) ' : ' kandis ') + fmtKp(m.kuupaev + 'T12:00:00') + '</span>'
+      + makseSumma(m.summa)
       + '<span class="alam">' + (m.kommentaar ? esc(m.kommentaar) + ' · ' : '') + (m.loodud ? 'märgitud ' + esc(fmtAeg(m.loodud)) : '') + '</span>'
       + '</div>';
   }).join('');

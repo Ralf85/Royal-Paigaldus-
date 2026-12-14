@@ -1229,7 +1229,8 @@ router.post('/admin/maksed', noudaAdmin, async (req, res) => {
   const { worker_id, summa, kuupaev, kommentaar } = req.body;
   const summaNum = parseFloat(summa);
   const mid = parseInt(worker_id, 10);   // positiivne = kontoga mängija, negatiivne = külaline
-  if (!mid || !Number.isFinite(summaNum) || summaNum <= 0) return res.json({ ok: false, veateade: 'Sisesta töötaja ja positiivne summa' });
+  // Miinussumma on lubatud (nt parandus või juurde arvestatud võlg) — see suurendab mängija võlga. Null ei ole lubatud.
+  if (!mid || !Number.isFinite(summaNum) || Math.abs(summaNum) < 0.005) return res.json({ ok: false, veateade: 'Sisesta töötaja ja summa (ei saa olla 0)' });
   try {
     await pool.query(
       'INSERT INTO padel_maksed (worker_id, kylaline_id, summa, kuupaev, kommentaar) VALUES ($1,$2,$3,$4,$5)',

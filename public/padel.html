@@ -306,7 +306,7 @@ async function laadiSaldo() {
     var m = e.m;
     return '<div class="led-rida"><span class="kp">' + fmtKpS(m.kuupaev) + '</span>'
       + '<span>💶 Makse' + (m.kommentaar ? ' · <span style="color:var(--text3)">' + escH(m.kommentaar) + '</span>' : '') + '</span>'
-      + '<span class="summa" style="color:var(--groen)">+' + fmtEur(m.summa) + '</span>'
+      + (parseFloat(m.summa) < 0 ? '<span class="summa" style="color:#f87171">−' + fmtEur(-m.summa) + '</span>' : '<span class="summa" style="color:var(--groen)">+' + fmtEur(m.summa) + '</span>')
       + '<span class="alam">pärast: ' + saldoTekst + '</span></div>';
   }).join('');
   div.innerHTML = html;
