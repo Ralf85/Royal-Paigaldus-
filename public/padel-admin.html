@@ -646,7 +646,7 @@ function kysiTeksti(tekst, vaikimisi) {
     kast.setAttribute('aria-modal', 'true');
     kast.style.cssText = 'background:var(--bg2);border:1px solid var(--piir);border-radius:14px;padding:20px;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,0.5)';
     var p = document.createElement('div');
-    p.style.cssText = 'font-size:14px;line-height:1.5;color:var(--tekst);margin-bottom:10px';
+    p.style.cssText = 'font-size:14px;line-height:1.5;color:var(--tekst);margin-bottom:10px;white-space:pre-line';
     p.textContent = tekst;
     var vali = document.createElement('input');
     vali.type = 'text'; vali.maxLength = 100; vali.value = vaikimisi || '';
@@ -875,10 +875,13 @@ async function laadiMaksja(workerId) {
   }
 
   var html = '';
-  if (maksmata.length > 1) {
-    var summa = maksmata.reduce(function(s, t) { return s + t.summa; }, 0);
-    html += '<div class="rida-flex" style="justify-content:space-between;margin-bottom:4px"><span class="vihje">' + maksmata.length + ' trenni maksmata · ' + fmtEur(summa) + '</span>'
-      + '<button class="nupp pisike" onclick="markiKoikKandis(' + workerId + ')">Kandis kõik (' + fmtEur(summa) + ')</button></div>';
+  // "Kandis kõik" = KOGU võlg: maksmata trennid + muu võlg (nt miinusmaksega juurde arvestatud vana võlg)
+  var kk = kandisKoikArvutus(r);
+  if (kk.kokku > 0.004 && (maksmata.length > 1 || kk.lisa > 0.004)) {
+    html += '<div class="rida-flex" style="justify-content:space-between;margin-bottom:4px"><span class="vihje">'
+      + (maksmata.length ? maksmata.length + ' trenni maksmata · ' + fmtEur(kk.trennid) : '')
+      + (kk.lisa > 0.004 ? (maksmata.length ? ' + ' : '') + 'muu võlg ' + fmtEur(kk.lisa) : '') + '</span>'
+      + '<button class="nupp pisike" onclick="markiKoikKandis(' + workerId + ')">Kandis kõik (' + fmtEur(kk.kokku) + ')</button></div>';
   }
   html += '<div class="mt-alapealkiri">Trennid</div>'
     + (trennid.length ? trennid.slice(0, 30).map(rida).join('') : '<div class="vihje">Trenne pole.</div>');
@@ -918,13 +921,30 @@ async function markiKandis(kohtId, workerId) {
   await laadiMaksed();
   laadiKoikTrennid();
 }
+// Kogu võlg jagatud kaheks: maksmata trennid (märgitakse ükshaaval "kandis") + ülejäänud võlg
+// (nt miinusmaksega lisatud vana võlg), mis tasutakse ühe eraldi maksega — pärast on saldo 0.
+function kandisKoikArvutus(r) {
+  var maksmata = ((r && r.trennid) || []).filter(function(t) { return t.staatus === 'maksmata'; });
+  var trennid = maksmata.reduce(function(s, t) { return s + t.summa; }, 0);
+  var saldo = parseFloat(r && r.saldo) || 0;
+  var lisa = Math.round((saldo - trennid) * 100) / 100;
+  if (lisa < 0) lisa = 0;
+  return { maksmata: maksmata, trennid: trennid, lisa: lisa, kokku: Math.round((trennid + lisa) * 100) / 100 };
+}
 async function markiKoikKandis(workerId) {
   var r = await api('/api/padel/admin/mangija/' + workerId);
-  var maksmata = ((r && r.trennid) || []).filter(function(t) { return t.staatus === 'maksmata'; });
-  if (!maksmata.length) return;
-  if (!await kysi('Märkida kõik ' + maksmata.length + ' trenni makstuks (täna)?')) return;
-  for (var i = 0; i < maksmata.length; i++) {
-    await api('/api/padel/admin/kohad/' + maksmata[i].koht_id + '/kandis', { method: 'POST', body: JSON.stringify({ kuupaev: tanaVoti() }) });
+  var kk = kandisKoikArvutus(r);
+  if (kk.kokku <= 0.004) return;
+  var tekst = 'Märkida kandituks kokku ' + fmtEur(kk.kokku) + ' (täna)?'
+    + (kk.maksmata.length ? '\n\n• ' + kk.maksmata.length + ' trenni · ' + fmtEur(kk.trennid) : '')
+    + (kk.lisa > 0.004 ? '\n• muu võlg · ' + fmtEur(kk.lisa) : '');
+  if (!await kysi(tekst)) return;
+  for (var i = 0; i < kk.maksmata.length; i++) {
+    await api('/api/padel/admin/kohad/' + kk.maksmata[i].koht_id + '/kandis', { method: 'POST', body: JSON.stringify({ kuupaev: tanaVoti() }) });
+  }
+  if (kk.lisa > 0.004) {
+    var m = await api('/api/padel/admin/maksed', { method: 'POST', body: JSON.stringify({ worker_id: workerId, summa: kk.lisa, kuupaev: tanaVoti(), kommentaar: 'Kandis kõik — muu võlg' }) });
+    if (!m.ok) teata(m.veateade || 'Muu võla makse ei õnnestunud');
   }
   lahtineMaksja = workerId;
   await laadiMaksed();
