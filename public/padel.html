@@ -70,37 +70,8 @@
   .ava-kaart.lahti .ava-pais .nool { transform: rotate(90deg); }
   .ava-keha { display: none; border-top: 0.5px solid var(--border); padding: 16px 18px; }
   .ava-kaart.lahti .ava-keha { display: block; }
-  /* 🍺 4-PACK */
+  /* 🍺 4-PACK — ülejäänud stiilid ja kood failis /padel-4pakk.js */
   #pakiKaart { border-color: rgba(245,158,11,.35); background: linear-gradient(180deg, rgba(245,158,11,.07), var(--bg2) 120px); }
-  .pakk-pais { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
-  .pakk-pais .suur-kann { flex-shrink: 0; filter: drop-shadow(0 4px 14px rgba(245,158,11,.35)); }
-  .pakk-pais .reegel { font-size: 12px; color: var(--text3); line-height: 1.45; }
-  .pakk-pais .kokku { font-size: 20px; font-weight: 900; color: #fbbf24; }
-  .pakk-rida { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 0.5px solid var(--border); }
-  .pakk-rida:last-child { border-bottom: none; }
-  .pakk-rida .koht { font-weight: 900; color: var(--text3); text-align: center; font-size: 14px; }
-  .pakk-rida.esimene .koht { font-size: 18px; }
-  .pakk-rida .nimi { display: flex; align-items: center; min-width: 0; font-weight: 700; font-size: 14px; }
-  .pakk-rida .nimi small { display: block; font-weight: 400; color: var(--text3); font-size: 11px; }
-  .pakk-rida .kannud { display: flex; flex-wrap: wrap; gap: 1px; margin-top: 3px; }
-  .pakk-rida .arv { font-size: 22px; font-weight: 900; color: #fbbf24; text-align: right; min-width: 36px; }
-  .pakk-rida.mina .nimi > div > span:first-child { color: var(--groen); }
-  .pakk-logi { margin-top: 14px; font-size: 12px; color: var(--text3); }
-  .pakk-logi div { padding: 4px 0; border-bottom: 0.5px dashed var(--border); }
-  .pakk-logi b { color: var(--text2); }
-  .trenn-pakk { margin-top: 18px; border: 1px solid rgba(245,158,11,.35); background: rgba(245,158,11,.06); border-radius: 12px; padding: 12px 14px; }
-  .trenn-pakk .pealkiri { font-weight: 800; font-size: 14px; display: flex; align-items: center; gap: 8px; }
-  .trenn-pakk .vihje { font-size: 11px; color: var(--text3); margin: 2px 0 8px; }
-  .tp-rida { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 0.5px solid var(--border); }
-  .tp-rida:last-child { border-bottom: none; }
-  .tp-rida .nimi { flex: 1; min-width: 0; display: flex; align-items: center; font-size: 13px; font-weight: 700; }
-  .tp-rida .kannud { display: flex; gap: 1px; flex-wrap: wrap; justify-content: flex-end; max-width: 45%; }
-  .tp-nupp { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg3); color: var(--text); font-size: 18px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
-  .tp-nupp.pluss { background: #f59e0b; color: #3b2300; border-color: #f59e0b; }
-  .tp-nupp:disabled { opacity: .35; }
-  .tp-arv { min-width: 22px; text-align: center; font-weight: 900; color: #fbbf24; font-size: 16px; }
-  @keyframes kannHyppa { 0% { transform: scale(.3) rotate(-20deg); } 60% { transform: scale(1.25) rotate(8deg); } 100% { transform: none; } }
-  .kann-uus { animation: kannHyppa .5s ease-out; transform-origin: 50% 80%; }
   .pea-alam { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700; margin: 18px 0 8px; }
   .pea-alam:first-child { margin-top: 0; }
   .led-rida { display: grid; grid-template-columns: 82px 1fr auto; gap: 4px 10px; align-items: center; padding: 9px 0; border-bottom: 0.5px solid var(--border); font-size: 13px; }
@@ -156,6 +127,7 @@
   @media (max-width: 420px) { .st-ruudud { grid-template-columns: repeat(2, 1fr); } .st-kaardid { grid-template-columns: 1fr; } }
 </style>
   <script src="/dialoog.js"></script>
+  <script src="/padel-4pakk.js"></script>
   <script src="/kuupilt.js"></script>
 </head>
 <body>
@@ -592,7 +564,7 @@ async function naitaNadal(ryhmId, nadalId) {
     + '</div>'
     + '<button class="nupp pisike" onclick="salvestaTulemus(' + ryhmId + ', ' + nadalId + ')">💾 Salvesta tulemus</button>'
     + '<div id="nadal-teade-' + nadalId + '" class="teade"></div>'
-    + (kpOsa(nadal.kuupaev) <= tanaISO() ? '<div class="trenn-pakk" id="pakk-' + nadalId + '"><div class="laadimine">🍺 ...</div></div>' : '');
+    + (kpOsa(nadal.kuupaev) <= tanaISO() ? '<div class="pk-trenn" id="pakk-' + nadalId + '"><div class="laadimine">🍺 ...</div></div>' : '');
   if (kpOsa(nadal.kuupaev) <= tanaISO()) laadiTrenniPakid(nadalId);
 }
 
@@ -772,89 +744,10 @@ async function saadaSonum(ryhmId) {
 var statLaetud = false;
 var statRyhm = null;
 
-// ── 🍺 4-PACK ─────────────────────────────────────────────────────────────
-// Reegel: kui servid trennis 2x järjest võrku, oled võlgu 4-packi. Pärast trenni saab iga mängija
-// märkida endale või teistele (+ / −). Kõigi aegade tabel on avalehel.
-// Õllekann (SVG): üks kann = üks 4-pack.
-function kannSvg(suurus, uus) {
-  var k = suurus || 18;
-  return '<svg class="' + (uus ? 'kann-uus' : '') + '" width="' + k + '" height="' + Math.round(k * 1.15) + '" viewBox="0 0 40 46" aria-hidden="true">'
-    + '<path d="M29 15h4.5a5.5 5.5 0 0 1 5.5 5.5v9a5.5 5.5 0 0 1-5.5 5.5H29" fill="none" stroke="#e8edf2" stroke-width="3.2" opacity=".85"/>'
-    + '<rect x="6.5" y="13" width="20" height="29" rx="2.5" fill="#f59e0b"/>'
-    + '<rect x="9" y="17" width="3.2" height="22" rx="1.6" fill="#fde68a" opacity=".55"/>'
-    + '<circle cx="18" cy="35" r="1.3" fill="#fef3c7" opacity=".85"/><circle cx="21.5" cy="28" r="1" fill="#fef3c7" opacity=".8"/><circle cx="16" cy="23" r=".9" fill="#fef3c7" opacity=".75"/>'
-    + '<path d="M4.5 15.5c0-3.5 2.6-5.2 5-4.4c.9-3.4 4.6-4.6 7-2.4c1.9-2.6 6.4-2.2 7.6 1c3.1-.6 5.4 1.8 4.6 5.8z" fill="#fffbeb"/>'
-    + '<circle cx="9" cy="12.5" r="2.2" fill="#fff"/><circle cx="24.5" cy="11.5" r="2" fill="#fff"/>'
-    + '<rect x="4.5" y="9.5" width="24" height="34.5" rx="4" fill="none" stroke="#e8edf2" stroke-width="2.2" opacity=".9"/>'
-    + '</svg>';
-}
-function kannudHtml(arv, suurus, max, uusViimane) {
-  max = max || 10;
-  var html = '';
-  for (var i = 0; i < Math.min(arv, max); i++) html += kannSvg(suurus, uusViimane && i === Math.min(arv, max) - 1);
-  if (arv > max) html += '<span style="font-size:11px;font-weight:800;color:#fbbf24;align-self:center;margin-left:3px">+' + (arv - max) + '</span>';
-  return html;
-}
-
-async function laadiPakiTabel() {
-  var r = await api('/api/padel/4pakk');
-  var div = document.getElementById('pakiSisu');
-  if (!r.ok) { div.innerHTML = '<div class="tyhi">' + escH(r.veateade || 'Viga') + '</div>'; return; }
-  var kokku = r.tabel.reduce(function(s, t) { return s + t.kokku; }, 0);
-  document.getElementById('pakiPais').textContent = kokku ? kokku + ' × 🍺' : '';
-  var html = '<div class="pakk-pais"><span class="suur-kann">' + kannSvg(54) + '</span><div>'
-    + '<div class="kokku">' + kokku + ' 4-packi = ' + (kokku * 4) + ' õlut</div>'
-    + '<div class="reegel">Reegel: kui servid trennis <b>2× järjest võrku</b>, oled võlgu <b>4-packi</b>. Märgi pärast trenni trenni vaates 🍺 plokis.</div>'
-    + '</div></div>';
-  if (!r.tabel.length) html += '<div class="tyhi" style="padding:10px 0">Veel on kõik puhtad! 😇</div>';
-  else html += r.tabel.map(function(t, i) {
-    var koht = i === 0 ? '👑' : (i + 1);
-    var mina = r.mina && t.mid === r.mina;
-    return '<div class="pakk-rida' + (i === 0 ? ' esimene' : '') + (mina ? ' mina' : '') + '">'
-      + '<span class="koht">' + koht + '</span>'
-      + '<div class="nimi">' + avatarHtml(t.foto_url, t.nimi, 30) + '<div style="min-width:0"><span>' + escH(t.nimi) + '</span>'
-      + (i === 0 ? ' <span style="font-size:10px;color:#fbbf24;font-weight:800;letter-spacing:.5px">ÕLLEKUNINGAS</span>' : '')
-      + '<small>viimati ' + fmtKpS(t.viimati) + (t.kuu && t.kuu !== t.kokku ? ' · viimase 30 päeva jooksul ' + t.kuu : '') + '</small>'
-      + '<div class="kannud">' + kannudHtml(t.kokku, 17, 12) + '</div></div></div>'
-      + '<span class="arv">' + t.kokku + '</span></div>';
-  }).join('');
-  if (r.viimased.length) html += '<div class="pakk-logi"><div style="font-weight:800;color:var(--text2);border:none">Viimati märgitud</div>'
-    + r.viimased.slice(0, 8).map(function(v) {
-      return '<div>' + fmtKpS(v.kuupaev) + ' · <b>' + escH(v.nimi) + '</b> +1 🍺' + (v.ryhm_nimi ? ' · ' + escH(v.ryhm_nimi) : '') + (v.lisas_nimi && v.lisas_nimi !== v.nimi ? ' <span style="opacity:.7">(märkis ' + escH(v.lisas_nimi) + ')</span>' : '') + '</div>';
-    }).join('') + '</div>';
-  div.innerHTML = html;
-}
-
-// Trenni 4-PACK plokk
-var viimatiLisatud = null;
-async function laadiTrenniPakid(nadalId, r) {
-  r = r || await api('/api/padel/nadalad/' + nadalId + '/4pakk');
-  var div = document.getElementById('pakk-' + nadalId);
-  if (!div) return;
-  if (!r.ok) { div.innerHTML = '<div class="vihje">' + escH(r.veateade || 'Viga') + '</div>'; return; }
-  if (!r.mangijad.length) { div.style.display = 'none'; return; }
-  div.style.display = '';
-  div.innerHTML = '<div class="pealkiri">' + kannSvg(20) + ' 4-PACK</div>'
-    + '<div class="vihje">Servis 2× järjest võrku? Vajuta + (võid märkida ka teistele).</div>'
-    + r.mangijad.map(function(m) {
-      var uus = viimatiLisatud === m.koht_id;
-      return '<div class="tp-rida"><div class="nimi">' + avatarHtml(m.foto_url, m.nimi, 26) + '<span>' + escH(m.nimi) + (praeguneTootajaId && m.worker_id === praeguneTootajaId ? ' <span style="color:var(--groen);font-weight:400">(sina)</span>' : '') + '</span></div>'
-        + '<div class="kannud">' + kannudHtml(m.pakke, 16, 6, uus) + '</div>'
-        + '<button class="tp-nupp" ' + (m.pakke ? '' : 'disabled ') + 'onclick="muudaPakki(' + nadalId + ',' + m.koht_id + ',-1)" title="Eemalda üks">−</button>'
-        + '<span class="tp-arv">' + m.pakke + '</span>'
-        + '<button class="tp-nupp pluss" onclick="muudaPakki(' + nadalId + ',' + m.koht_id + ',1)" title="Lisa 4-pack">+</button></div>';
-    }).join('');
-  viimatiLisatud = null;
-}
-async function muudaPakki(nadalId, kohtId, muutus) {
-  var r = muutus > 0
-    ? await api('/api/padel/nadalad/' + nadalId + '/4pakk', { method: 'POST', body: JSON.stringify({ koht_id: kohtId }) })
-    : await api('/api/padel/nadalad/' + nadalId + '/4pakk/' + kohtId, { method: 'DELETE' });
-  if (!r.ok) { alert(r.veateade || 'Viga'); return; }
-  if (muutus > 0) { viimatiLisatud = kohtId; try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {} }
-  laadiTrenniPakid(nadalId, r);
-  laadiPakiTabel();
-}
+// ── 🍺 4-PACK (kood failis /padel-4pakk.js, sama mis Padeli adminis) ───────────────
+function laadiPakiTabel() { Pakk.mina = praeguneTootajaId; return Pakk.tabel('pakiSisu', 'pakiPais'); }
+function laadiTrenniPakid(nadalId) { Pakk.mina = praeguneTootajaId; return Pakk.trenn(nadalId, 'pakk-' + nadalId); }
+Pakk.peale = laadiPakiTabel;
 
 async function laadiStatistika(ryhmId) {
   statLaetud = true;

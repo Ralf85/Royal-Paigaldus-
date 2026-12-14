@@ -211,6 +211,7 @@
     <button class="tab" data-leht="maksed" onclick="naitaLehte('maksed')">Maksed</button>
     <button class="tab" data-leht="grupid" onclick="naitaLehte('grupid')">Grupid</button>
     <button class="tab" data-leht="ligipaas" onclick="naitaLehte('ligipaas')">Ligipääs</button>
+    <button class="tab" data-leht="pakk" onclick="naitaLehte('pakk')">🍺 4-pack</button>
     <a class="tab" href="/padel-americano-admin" style="text-decoration:none;text-align:center">🏆 Turniirid</a>
   </div>
 
@@ -262,11 +263,18 @@
   </div>
 
   <!-- ── LIGIPÄÄS ── -->
+  <!-- ── 🍺 4-PACK (kood failis /padel-4pakk.js, sama mis mängija lehel) ── -->
+  <div class="leht" id="leht-pakk">
+    <div class="vihje" style="margin:0 2px 10px">Märkida saad ka otse trenni juurest: <b>Trennid</b> → ava tänane või möödunud trenn → 🍺 4-PACK plokk.</div>
+    <div class="plokk"><div class="plokk-sisu" id="pakiSisuA"><div class="tyhi">Laadimine...</div></div></div>
+  </div>
+
   <div class="leht" id="leht-ligipaas">
     <div class="vihje" style="margin:0 2px 10px">Ainult siin lubatud töötajad näevad oma pealehel "Padel" kaarti.</div>
     <div class="plokk" id="lubatudSisu"><div class="tyhi">Laadimine...</div></div>
   </div>
 
+<script src="/padel-4pakk.js"></script>
 <script>
 // ═══════════════════════════════════════════════════════════════════
 //  ABI
@@ -319,12 +327,23 @@ function naitaLehte(nimi) {
   document.querySelectorAll('.tab').forEach(function(t) { t.classList.toggle('aktiivne', t.dataset.leht === nimi); });
   document.querySelectorAll('.leht').forEach(function(l) { l.classList.toggle('aktiivne', l.id === 'leht-' + nimi); });
   try { history.replaceState(null, '', '#' + nimi); } catch (e) {}
+  if (nimi === 'pakk') Pakk.tabel('pakiSisuA');
+}
+// 🍺 4-PACK: pärast +/− värskenda tabelit, kui see vaheleht on lahti
+Pakk.peale = function() { var l = document.getElementById('leht-pakk'); if (l && l.classList.contains('aktiivne')) Pakk.tabel('pakiSisuA'); };
+// Täida lahtiste trennide 4-PACK plokid (pärast trennide joonistamist)
+function taidaPakiPlokid() {
+  document.querySelectorAll('[id^="apakk-"]').forEach(function(el) {
+    if (el.dataset.laetud) return;
+    el.dataset.laetud = '1';
+    Pakk.trenn(parseInt(el.id.slice(6), 10), el.id);
+  });
 }
 
 async function init() {
   if (!TOKEN) { window.location.replace('/admin-login'); return; }
   var algus = (location.hash || '').replace('#', '');
-  naitaLehte(['trennid','maksed','grupid','ligipaas'].indexOf(algus) >= 0 ? algus : 'trennid');
+  naitaLehte(['trennid','maksed','grupid','ligipaas','pakk'].indexOf(algus) >= 0 ? algus : 'trennid');
   await laadiTootajad();
   await laadiKylalised();
   await Promise.all([laadiKoikTrennid(), laadiMaksed()]);
@@ -435,6 +454,7 @@ function renderTrennid() {
     ? moodunud.slice(0, naitaMoodunud).map(function(x) { return trenniKaart(x.n, x.ryhmId, true); }).join('')
       + (moodunud.length > naitaMoodunud ? '<button class="nupp tekst" onclick="naitaMoodunud+=10;renderTrennid()">Näita rohkem (' + (moodunud.length - naitaMoodunud) + ')</button>' : '')
     : '<div class="plokk"><div class="tyhi">Möödunud trenne pole.</div></div>';
+  taidaPakiPlokid();
 }
 
 function trenniKaart(n, ryhmId, moodas) {
@@ -559,6 +579,9 @@ function trenniKeha(n, ryhmId, moodas) {
 
   // Tulemus (möödunud trennil või kui juba sees)
   if (moodas || s.tulemus) html += tulemuseVorm(n, ryhmId);
+
+  // 🍺 4-PACK (tänane või möödunud trenn, kus on paarid)
+  if (s.paaris && String(n.kuupaev).slice(0, 10) <= tanaVoti()) html += '<div class="pk-trenn" id="apakk-' + n.id + '" style="margin-bottom:14px"><div class="vihje">🍺 ...</div></div>';
 
   html += '<div class="keha-jalus"><span class="vihje">Tasu läheb arvele kinnitatud mängijatele (ka "Ootel" olevatele). Kui keegi ei mänginud, eemalda ta ✕.</span>'
     + '<button class="nupp tekst" style="color:var(--punane)" onclick="kustutaTrenn(' + n.id + ',' + ryhmId + ')">Kustuta trenn</button></div>';
