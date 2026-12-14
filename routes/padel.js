@@ -1624,5 +1624,130 @@ async function kontrolliUksekoodiTeavitusi() {
 }
 setInterval(kontrolliUksekoodiTeavitusi, 5 * 60 * 1000);
 
+// ── 🍺 4-PACK ────────────────────────────────────────────────────────────
+// Grupi reegel (dets 2026): kui trennis servid 2x järjest võrku (topeltviga), oled võlgu 4-packi õlut.
+// Pärast trenni saab iga grupi liige märkida endale või teistele, mitu korda "õnnestus".
+// Iga märge = üks rida (nii on näha, kes märkis). Nimi, kuupäev ja grupp salvestatakse ka otse ritta,
+// et tabel jääks JÄÄDAVALT alles ka siis, kui trenn või mängija hiljem kustutatakse.
+let pakidValmis = null;
+function looPakiTabel() {
+  if (!pakidValmis) pakidValmis = pool.query(`
+    CREATE TABLE IF NOT EXISTS padel_4pakid (
+      id SERIAL PRIMARY KEY,
+      nadal_id INTEGER REFERENCES padel_nadalad(id) ON DELETE SET NULL,
+      worker_id INTEGER REFERENCES workers(id) ON DELETE SET NULL,
+      kylaline_id INTEGER REFERENCES padel_kylalised(id) ON DELETE SET NULL,
+      nimi VARCHAR(100) NOT NULL,
+      kuupaev DATE NOT NULL,
+      ryhm_nimi VARCHAR(100),
+      lisas_worker_id INTEGER REFERENCES workers(id) ON DELETE SET NULL,
+      lisas_nimi VARCHAR(100),
+      loodud TIMESTAMP DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS padel_4pakid_nadal ON padel_4pakid (nadal_id);
+  `).catch(err => { pakidValmis = null; throw err; });
+  return pakidValmis;
+}
+
+// Selle trenni mängijad (paar 1/2) koos 4-packide arvuga
+async function trenniPakid(nadalId) {
+  const r = await pool.query(
+    `SELECT pk.id AS koht_id, pl.worker_id, pl.kylaline_id, COALESCE(w.nimi, ky.nimi) AS nimi, ${fotoSql('pl')} AS foto_url,
+            (SELECT COUNT(*) FROM padel_4pakid p WHERE p.nadal_id = pk.nadal_id
+               AND ((pl.worker_id IS NOT NULL AND p.worker_id = pl.worker_id) OR (pl.kylaline_id IS NOT NULL AND p.kylaline_id = pl.kylaline_id)))::int AS pakke
+     FROM padel_kohad pk JOIN padel_liikmed pl ON pl.id = pk.liige_id
+     LEFT JOIN workers w ON w.id = pl.worker_id
+     LEFT JOIN padel_kylalised ky ON ky.id = pl.kylaline_id
+     WHERE pk.nadal_id = $1 AND pk.paar IN (1,2) AND (w.id IS NOT NULL OR ky.id IS NOT NULL)
+     ORDER BY pk.paar, pk.id`, [nadalId]);
+  return r.rows;
+}
+
+router.get('/nadalad/:id/4pakk', noudaPadelLigipaas, noudaRyhmaLiige('nadal'), async (req, res) => {
+  try {
+    await looPakiTabel();
+    res.json({ ok: true, mangijad: await trenniPakid(parseInt(req.params.id, 10)) });
+  } catch (err) {
+    res.status(500).json({ ok: false, veateade: err.message });
+  }
+});
+
+// +1 (koht_id = selle trenni mängija koht)
+router.post('/nadalad/:id/4pakk', noudaPadelLigipaas, noudaRyhmaLiige('nadal'), async (req, res) => {
+  const nadalId = parseInt(req.params.id, 10);
+  const kohtId = parseInt(req.body.koht_id, 10);
+  if (!Number.isInteger(kohtId)) return res.json({ ok: false, veateade: 'Vale päring' });
+  try {
+    await looPakiTabel();
+    const k = await pool.query(
+      `SELECT pl.worker_id, pl.kylaline_id, COALESCE(w.nimi, ky.nimi) AS nimi, to_char(pn.kuupaev,'YYYY-MM-DD') AS kuupaev, r.nimi AS ryhm_nimi,
+              pn.kuupaev > (NOW() AT TIME ZONE 'Europe/Tallinn')::date AS tulevane
+       FROM padel_kohad pk JOIN padel_liikmed pl ON pl.id = pk.liige_id
+       JOIN padel_nadalad pn ON pn.id = pk.nadal_id JOIN padel_ryhmad r ON r.id = pn.ryhm_id
+       LEFT JOIN workers w ON w.id = pl.worker_id LEFT JOIN padel_kylalised ky ON ky.id = pl.kylaline_id
+       WHERE pk.id=$1 AND pk.nadal_id=$2 AND pk.paar IN (1,2)`, [kohtId, nadalId]);
+    if (!k.rows.length) return res.json({ ok: false, veateade: 'See mängija ei mänginud selles trennis' });
+    const m = k.rows[0];
+    if (m.tulevane) return res.json({ ok: false, veateade: 'Trenn pole veel toimunud 😉' });
+    let lisasNimi = 'Admin';
+    if (req.session.workerId) {
+      const w = await pool.query('SELECT nimi FROM workers WHERE id=$1', [req.session.workerId]);
+      if (w.rows.length) lisasNimi = w.rows[0].nimi;
+    }
+    await pool.query(
+      `INSERT INTO padel_4pakid (nadal_id, worker_id, kylaline_id, nimi, kuupaev, ryhm_nimi, lisas_worker_id, lisas_nimi)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [nadalId, m.worker_id, m.kylaline_id, m.nimi, m.kuupaev, m.ryhm_nimi, req.session.workerId || null, lisasNimi]);
+    res.json({ ok: true, mangijad: await trenniPakid(nadalId) });
+  } catch (err) {
+    res.status(500).json({ ok: false, veateade: err.message });
+  }
+});
+
+// −1: eemaldab selle mängija viimase märke selles trennis (kui keegi eksis)
+router.delete('/nadalad/:id/4pakk/:kohtId', noudaPadelLigipaas, noudaRyhmaLiige('nadal'), async (req, res) => {
+  const nadalId = parseInt(req.params.id, 10);
+  const kohtId = parseInt(req.params.kohtId, 10);
+  if (!Number.isInteger(kohtId)) return res.json({ ok: false, veateade: 'Vale päring' });
+  try {
+    await looPakiTabel();
+    await pool.query(
+      `DELETE FROM padel_4pakid WHERE id = (
+         SELECT p.id FROM padel_4pakid p, padel_kohad pk JOIN padel_liikmed pl ON pl.id = pk.liige_id
+         WHERE pk.id=$1 AND pk.nadal_id=$2 AND p.nadal_id=$2
+           AND ((pl.worker_id IS NOT NULL AND p.worker_id = pl.worker_id) OR (pl.kylaline_id IS NOT NULL AND p.kylaline_id = pl.kylaline_id))
+         ORDER BY p.id DESC LIMIT 1)`, [kohtId, nadalId]);
+    res.json({ ok: true, mangijad: await trenniPakid(nadalId) });
+  } catch (err) {
+    res.status(500).json({ ok: false, veateade: err.message });
+  }
+});
+
+// Kõigi aegade 4-packi tabel + viimased märked (kõik Padeli mängijad)
+router.get('/4pakk', noudaPadelLigipaas, async (req, res) => {
+  try {
+    await looPakiTabel();
+    const t = await pool.query(
+      `SELECT COALESCE(p.worker_id, -p.kylaline_id, 0) AS mid,
+              COALESCE(MAX(w.nimi), MAX(ky.nimi), MAX(p.nimi)) AS nimi,
+              COUNT(*)::int AS kokku, to_char(MAX(p.kuupaev),'YYYY-MM-DD') AS viimati,
+              COUNT(*) FILTER (WHERE p.kuupaev >= (NOW() AT TIME ZONE 'Europe/Tallinn')::date - 30)::int AS kuu,
+              (SELECT COALESCE(
+                 (SELECT pf.foto_url FROM padel_liikmed pf WHERE pf.worker_id = MAX(p.worker_id) AND pf.foto_url IS NOT NULL ORDER BY pf.id DESC LIMIT 1),
+                 (SELECT af.foto_url FROM tootaja_admin_fotod af WHERE af.worker_id = MAX(p.worker_id) LIMIT 1))) AS foto_url
+       FROM padel_4pakid p
+       LEFT JOIN workers w ON w.id = p.worker_id
+       LEFT JOIN padel_kylalised ky ON ky.id = p.kylaline_id
+       GROUP BY COALESCE(p.worker_id, -p.kylaline_id, 0), CASE WHEN p.worker_id IS NULL AND p.kylaline_id IS NULL THEN p.nimi END
+       ORDER BY kokku DESC, viimati DESC`);
+    const v = await pool.query(
+      `SELECT p.nimi, to_char(p.kuupaev,'YYYY-MM-DD') AS kuupaev, p.ryhm_nimi, p.lisas_nimi, p.loodud
+       FROM padel_4pakid p ORDER BY p.loodud DESC, p.id DESC LIMIT 15`);
+    res.json({ ok: true, tabel: t.rows, viimased: v.rows, mina: req.session.workerId || null });
+  } catch (err) {
+    res.status(500).json({ ok: false, veateade: err.message });
+  }
+});
+
 router.rakendaKoikPysimangijad = rakendaKoikPysimangijad;
 module.exports = router;
