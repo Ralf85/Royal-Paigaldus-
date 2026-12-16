@@ -275,6 +275,7 @@
   </div>
 
 <script src="/padel-4pakk.js"></script>
+<script src="/padel-pallid.js"></script>
 <script>
 // ═══════════════════════════════════════════════════════════════════
 //  ABI
@@ -330,6 +331,8 @@ function naitaLehte(nimi) {
   if (nimi === 'pakk') Pakk.tabel('pakiSisuA');
 }
 // 🍺 4-PACK: pärast +/− värskenda tabelit, kui see vaheleht on lahti
+// 🎾 Pallid: pärast märkimist värskenda saldosid
+Pallid.peale = function() { laadiMaksed(); };
 Pakk.peale = function() { var l = document.getElementById('leht-pakk'); if (l && l.classList.contains('aktiivne')) Pakk.tabel('pakiSisuA'); };
 // Täida lahtiste trennide 4-PACK plokid (pärast trennide joonistamist)
 function taidaPakiPlokid() {
@@ -337,6 +340,11 @@ function taidaPakiPlokid() {
     if (el.dataset.laetud) return;
     el.dataset.laetud = '1';
     Pakk.trenn(parseInt(el.id.slice(6), 10), el.id);
+  });
+  document.querySelectorAll('[id^="apallid-"]').forEach(function(el) {
+    if (el.dataset.laetud) return;
+    el.dataset.laetud = '1';
+    Pallid.trenn(parseInt(el.id.slice(8), 10), el.id);
   });
 }
 
@@ -580,6 +588,8 @@ function trenniKeha(n, ryhmId, moodas) {
   // Tulemus (möödunud trennil või kui juba sees)
   if (moodas || s.tulemus) html += tulemuseVorm(n, ryhmId);
 
+  // 🎾 PALLID (nädala pallitoru — plokk peidab end, kui nädal pole alanud)
+  if (s.paaris) html += '<div id="apallid-' + n.id + '" style="display:none;margin-bottom:14px"></div>';
   // 🍺 4-PACK (tänane või möödunud trenn, kus on paarid)
   if (s.paaris && String(n.kuupaev).slice(0, 10) <= tanaVoti()) html += '<div class="pk-trenn" id="apakk-' + n.id + '" style="margin-bottom:14px"><div class="vihje">🍺 ...</div></div>';
 
@@ -922,8 +932,9 @@ async function laadiMaksja(workerId) {
     + ((r.maksed && r.maksed.length) ? r.maksed.map(function(m) {
         return '<div class="makse-ajalugu-rida"><span>' + fmtKp(m.kuupaev + 'T12:00:00') + (m.kommentaar ? ' · ' + esc(m.kommentaar) : '')
           + (m.loodud ? ' <span class="vihje">(märgitud ' + esc(fmtAeg(m.loodud)) + ')</span>' : '') + '</span>'
-          + '<span class="rida-flex" style="gap:4px"><b style="color:var(--roheline)">+' + fmtEur(m.summa) + '</b>'
-          + '<button class="nupp kustuta" title="Kustuta makse" onclick="kustutaMakse(' + m.id + ',' + workerId + ')">✕</button></span></div>';
+          + '<span class="rida-flex" style="gap:4px">' + makseSumma(m.summa)
+          + (m.pallid_id ? '<span class="vihje" title="Pallitasu arvutatakse automaatselt — muuda trenni juures (🎾 Pallid)">🎾</span>'
+                         : '<button class="nupp kustuta" title="Kustuta makse" onclick="kustutaMakse(' + m.id + ',' + workerId + ')">✕</button>') + '</span></div>';
       }).join('') : '<div class="vihje">Makseid pole veel.</div>');
   keha.innerHTML = html;
 }
@@ -1001,7 +1012,7 @@ async function laadiMakseLogi() {
   document.getElementById('logiArv').textContent = r.maksed.length + (r.maksed.length >= 100 ? '+ ' : ' ') + 'kannet';
   div.innerHTML = r.maksed.map(function(m) {
     return '<div class="logi-rida">'
-      + '<span><b>' + esc(m.nimi) + '</b>' + kylSilt(m.kylaline) + (parseFloat(m.summa) < 0 ? ' parandus (võlg juurde) ' : ' kandis ') + fmtKp(m.kuupaev + 'T12:00:00') + '</span>'
+      + '<span><b>' + esc(m.nimi) + '</b>' + kylSilt(m.kylaline) + (m.pallid_id ? (parseFloat(m.summa) < 0 ? ' pallitasu ' : ' tõi pallid ') : parseFloat(m.summa) < 0 ? ' parandus (võlg juurde) ' : ' kandis ') + fmtKp(m.kuupaev + 'T12:00:00') + '</span>'
       + makseSumma(m.summa)
       + '<span class="alam">' + (m.kommentaar ? esc(m.kommentaar) + ' · ' : '') + (m.loodud ? 'märgitud ' + esc(fmtAeg(m.loodud)) : '') + '</span>'
       + '</div>';

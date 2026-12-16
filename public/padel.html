@@ -128,6 +128,7 @@
 </style>
   <script src="/dialoog.js"></script>
   <script src="/padel-4pakk.js"></script>
+  <script src="/padel-pallid.js"></script>
   <script src="/kuupilt.js"></script>
 </head>
 <body>
@@ -317,7 +318,7 @@ async function laadiSaldo() {
     }
     var m = e.m;
     return '<div class="led-rida"><span class="kp">' + fmtKpS(m.kuupaev) + '</span>'
-      + '<span>💶 Makse' + (m.kommentaar ? ' · <span style="color:var(--text3)">' + escH(m.kommentaar) + '</span>' : '') + '</span>'
+      + '<span>' + (m.pallid_id ? '🎾 Pallid' : '💶 Makse') + (m.kommentaar ? ' · <span style="color:var(--text3)">' + escH(String(m.kommentaar).replace(/^🎾 /, '')) + '</span>' : '') + '</span>'
       + (parseFloat(m.summa) < 0 ? '<span class="summa" style="color:#f87171">−' + fmtEur(-m.summa) + '</span>' : '<span class="summa" style="color:var(--groen)">+' + fmtEur(m.summa) + '</span>')
       + '<span class="alam">pärast: ' + saldoTekst + '</span></div>';
   }).join('');
@@ -564,7 +565,9 @@ async function naitaNadal(ryhmId, nadalId) {
     + '</div>'
     + '<button class="nupp pisike" onclick="salvestaTulemus(' + ryhmId + ', ' + nadalId + ')">💾 Salvesta tulemus</button>'
     + '<div id="nadal-teade-' + nadalId + '" class="teade"></div>'
+    + '<div id="pallid-' + nadalId + '" style="display:none"></div>'
     + (kpOsa(nadal.kuupaev) <= tanaISO() ? '<div class="pk-trenn" id="pakk-' + nadalId + '"><div class="laadimine">🍺 ...</div></div>' : '');
+  Pallid.trenn(nadalId, 'pallid-' + nadalId);
   if (kpOsa(nadal.kuupaev) <= tanaISO()) laadiTrenniPakid(nadalId);
 }
 
@@ -748,6 +751,8 @@ var statRyhm = null;
 function laadiPakiTabel() { Pakk.mina = praeguneTootajaId; return Pakk.tabel('pakiSisu', 'pakiPais'); }
 function laadiTrenniPakid(nadalId) { Pakk.mina = praeguneTootajaId; return Pakk.trenn(nadalId, 'pakk-' + nadalId); }
 Pakk.peale = laadiPakiTabel;
+// 🎾 Pallid (kood failis /padel-pallid.js) — pärast märkimist värskenda saldot
+Pallid.peale = function() { laadiSaldo(); };
 
 async function laadiStatistika(ryhmId) {
   statLaetud = true;

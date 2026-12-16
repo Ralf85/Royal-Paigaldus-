@@ -1115,6 +1115,7 @@ router.put('/nadalad/:id/setid', noudaPadelLigipaas, noudaRyhmaLiige('nadal'), a
 // Kinnitamata koht (keegi teine lisas mind, ma pole kinnitanud) trennitasu arvele ei too.
 router.get('/minu-saldo', noudaPadelLigipaas, async (req, res) => {
   try {
+    await pallidAjakohaseks();
     const r = await pool.query(
       `SELECT r.nimi AS ryhm_nimi, pn.kuupaev, pk.summa
        FROM padel_kohad pk
@@ -1146,6 +1147,7 @@ router.get('/minu-saldo', noudaPadelLigipaas, async (req, res) => {
 // Trennitasu arvestatakse ainult kinnitatud kohtadelt (kinnitatud = osaleb = tasu arvel).
 router.get('/admin/saldod', noudaAdmin, async (req, res) => {
   try {
+    await pallidAjakohaseks();
     const r = await pool.query(
       `WITH mangijad AS (
          SELECT DISTINCT pl.worker_id, w.nimi, false AS kylaline
@@ -1217,6 +1219,7 @@ router.post('/admin/pane-tasu-arvele', noudaAdmin, async (req, res) => {
 // Ühe mängija makseajalugu (admin vaade)
 router.get('/admin/maksed/:workerId', noudaAdmin, async (req, res) => {
   try {
+    await pallidAjakohaseks();
     const r = await pool.query(`SELECT * FROM padel_maksed WHERE ${MAKSE_MID}=$1 ORDER BY kuupaev DESC, id DESC`, [parseInt(req.params.workerId, 10)]);
     res.json({ ok: true, maksed: r.rows });
   } catch (err) {
@@ -1244,6 +1247,9 @@ router.post('/admin/maksed', noudaAdmin, async (req, res) => {
 
 router.delete('/admin/maksed/:id', noudaAdmin, async (req, res) => {
   try {
+    await pallidTabelValmis();
+    const pr = await pool.query('SELECT pallid_id FROM padel_maksed WHERE id=$1', [req.params.id]);
+    if (pr.rows.length && pr.rows[0].pallid_id) return res.json({ ok: false, veateade: 'See on pallitasu — muuda seda trenni juures (🎾 Pallid)' });
     await pool.query('DELETE FROM padel_maksed WHERE id=$1', [req.params.id]);
     res.json({ ok: true });
   } catch (err) {
@@ -1259,6 +1265,7 @@ router.delete('/admin/maksed/:id', noudaAdmin, async (req, res) => {
 //   - maksmata     -> tasu arvel, makset pole
 async function mangijaUlevaade(workerId) {
     await maksedVeergValmis;
+    await pallidAjakohaseks();
     const trennidR = await pool.query(
       `SELECT pk.id AS koht_id, to_char(pn.kuupaev,'YYYY-MM-DD') AS kuupaev, r.nimi AS ryhm_nimi,
               COALESCE(pk.summa, r.hind)::numeric AS summa, (pk.summa IS NULL) AS hind_puudu, pk.kinnitatud, pk.osaleb, pk.makstud, pk.paar
@@ -1271,7 +1278,7 @@ async function mangijaUlevaade(workerId) {
       [workerId]
     );
     const maksedR = await pool.query(
-      `SELECT id, summa::numeric AS summa, to_char(kuupaev,'YYYY-MM-DD') AS kuupaev, kommentaar, koht_id, loodud
+      `SELECT id, summa::numeric AS summa, to_char(kuupaev,'YYYY-MM-DD') AS kuupaev, kommentaar, koht_id, pallid_id, loodud
        FROM padel_maksed WHERE ${MAKSE_MID}=$1 ORDER BY kuupaev DESC, id DESC`,
       [workerId]
     );
@@ -1344,11 +1351,12 @@ router.post('/admin/kohad/:id/kandis', noudaAdmin, async (req, res) => {
 router.get('/admin/maksed-logi', noudaAdmin, async (req, res) => {
   try {
     await maksedVeergValmis;
+    await pallidAjakohaseks();
     const r = await pool.query(
       `SELECT m.id, COALESCE(m.worker_id, -m.kylaline_id) AS worker_id, COALESCE(w.nimi, ky.nimi) AS nimi,
               (m.kylaline_id IS NOT NULL AND m.worker_id IS NULL) AS kylaline,
               m.summa::numeric AS summa, to_char(m.kuupaev,'YYYY-MM-DD') AS kuupaev,
-              m.kommentaar, m.koht_id, m.loodud
+              m.kommentaar, m.koht_id, m.pallid_id, m.loodud
        FROM padel_maksed m
        LEFT JOIN workers w ON w.id = m.worker_id
        LEFT JOIN padel_kylalised ky ON ky.id = m.kylaline_id
@@ -1744,6 +1752,200 @@ router.get('/4pakk', noudaPadelLigipaas, async (req, res) => {
       `SELECT p.nimi, to_char(p.kuupaev,'YYYY-MM-DD') AS kuupaev, p.ryhm_nimi, p.lisas_nimi, p.loodud
        FROM padel_4pakid p ORDER BY p.loodud DESC, p.id DESC LIMIT 15`);
     res.json({ ok: true, tabel: t.rows, viimased: v.rows, mina: req.session.workerId || null });
+  } catch (err) {
+    res.status(500).json({ ok: false, veateade: err.message });
+  }
+});
+
+// ── 🎾 PALLID ───────────────────────────────────────────────────────────
+// Grupi reegel (dets 2026): igal esmaspäeval avatakse uus pallitoru (5 €). Selle hind jagatakse
+// KÕIGI selle nädala trennikohtade vahel (esmaspäev + kolmapäev; 2 trenni × 4 = 8 kohta → 0,625 € kohalt).
+// Pallid toonud mängijaga tehakse tasaarveldus (+5 € tema saldole).
+// Teostus: pallitasud on read maksete tabelis (pallid_id järgi):
+//   • iga mängija: −osa (nt −0,63 €; mitu trenni samal nädalal → mitu osa kokku)
+//   • pallide tooja: +5 € (tasaarveldus)
+// Nii töötavad kõik olemasolevad saldod, "Kandis kõik", ajalugu jne ilma muutmata.
+// Kui nädala mängijad muutuvad (asendaja, keegi lisandub), arvutatakse read automaatselt ümber.
+// Senti jaotus: 500 senti / 8 = 62,5 → 4 kohta 63 s + 4 kohta 62 s = täpselt 5,00 €.
+let pallidValmis = null;
+function pallidTabelValmis() {
+  if (!pallidValmis) pallidValmis = maksedVeergValmis.then(() => pool.query(`
+    CREATE TABLE IF NOT EXISTS padel_pallid (
+      id SERIAL PRIMARY KEY,
+      nadal_algus DATE NOT NULL UNIQUE,            -- nädala esmaspäev
+      summa DECIMAL(10,2) NOT NULL DEFAULT 5,
+      tooja_worker_id INTEGER REFERENCES workers(id) ON DELETE SET NULL,
+      tooja_kylaline_id INTEGER REFERENCES padel_kylalised(id) ON DELETE SET NULL,
+      tooja_nimi VARCHAR(100) NOT NULL,
+      lisas_worker_id INTEGER REFERENCES workers(id) ON DELETE SET NULL,
+      lisas_nimi VARCHAR(100),
+      loodud TIMESTAMP DEFAULT NOW()
+    );
+    ALTER TABLE padel_maksed ADD COLUMN IF NOT EXISTS pallid_id INTEGER REFERENCES padel_pallid(id) ON DELETE CASCADE;
+  `)).catch(err => { pallidValmis = null; throw err; });
+  return pallidValmis;
+}
+const PALLI_HIND = 5;
+
+// Nädala esmaspäev (YYYY-MM-DD) trenni kuupäevast
+function nadalaAlgus(kp) {
+  const d = new Date(String(kp).slice(0, 10) + 'T12:00:00Z');
+  const p = (d.getUTCDay() + 6) % 7; // E=0 … P=6
+  d.setUTCDate(d.getUTCDate() - p);
+  return d.toISOString().slice(0, 10);
+}
+function kpEesti(iso) { const o = String(iso).slice(0, 10).split('-'); return o[2] + '.' + o[1]; }
+
+// Selle nädala trennikohad (kõik grupid E–P), kes mängivad (paar 1/2)
+async function nadalaKohad(db, algus) {
+  const r = await db.query(
+    `SELECT pk.id AS koht_id, pl.worker_id, pl.kylaline_id, ${midSql('pl')} AS mid, COALESCE(w.nimi, ky.nimi) AS nimi,
+            to_char(pn.kuupaev,'YYYY-MM-DD') AS kuupaev, r.nimi AS ryhm_nimi, ${fotoSql('pl')} AS foto_url
+     FROM padel_kohad pk
+     JOIN padel_liikmed pl ON pl.id = pk.liige_id
+     JOIN padel_nadalad pn ON pn.id = pk.nadal_id
+     JOIN padel_ryhmad r ON r.id = pn.ryhm_id
+     LEFT JOIN workers w ON w.id = pl.worker_id
+     LEFT JOIN padel_kylalised ky ON ky.id = pl.kylaline_id
+     WHERE pn.kuupaev BETWEEN $1::date AND $1::date + 6 AND pk.paar IN (1,2) AND pk.osaleb = true
+       AND (w.id IS NOT NULL OR ky.id IS NOT NULL)
+     ORDER BY pn.kuupaev, pk.paar, pk.id`, [algus]);
+  return r.rows;
+}
+
+// Arvuta ühe nädala pallitasu read ümber (muudab ainult siis, kui midagi on muutunud)
+async function arvutaPallid(db, pallidId) {
+  const pr = await db.query(`SELECT *, to_char(nadal_algus,'YYYY-MM-DD') AS algus FROM padel_pallid WHERE id=$1`, [pallidId]);
+  if (!pr.rows.length) return;
+  const p = pr.rows[0];
+  const kohad = await nadalaKohad(db, p.algus);
+  const soovitud = [];
+  if (kohad.length) {
+    const senti = Math.round(parseFloat(p.summa) * 100);
+    const baas = Math.floor(senti / kohad.length), jaak = senti - baas * kohad.length;
+    const inimesed = new Map();
+    kohad.forEach((k, i) => {
+      const osa = baas + (i < jaak ? 1 : 0);
+      const o = inimesed.get(k.mid) || { worker_id: k.worker_id, kylaline_id: k.worker_id ? null : k.kylaline_id, senti: 0, trenne: 0 };
+      o.senti += osa; o.trenne++;
+      inimesed.set(k.mid, o);
+    });
+    const vahemik = kpEesti(p.algus);
+    inimesed.forEach(o => soovitud.push({
+      worker_id: o.worker_id, kylaline_id: o.kylaline_id, summa: -(o.senti / 100),
+      kommentaar: `🎾 Pallid ${vahemik} nädal (tõi ${p.tooja_nimi})` + (o.trenne > 1 ? ` · ${o.trenne} trenni` : '')
+    }));
+    soovitud.push({
+      worker_id: p.tooja_worker_id, kylaline_id: p.tooja_worker_id ? null : p.tooja_kylaline_id, summa: parseFloat(p.summa),
+      kommentaar: `🎾 Tõi pallid ${vahemik} nädal — tasaarveldus (${kohad.length} kohta)`
+    });
+  }
+  const olemas = await db.query('SELECT worker_id, kylaline_id, summa::numeric AS summa, kommentaar FROM padel_maksed WHERE pallid_id=$1', [pallidId]);
+  const voti = x => [x.worker_id || '', x.kylaline_id || '', (+x.summa).toFixed(2), x.kommentaar].join('|');
+  const a = olemas.rows.map(voti).sort().join('\n'), b = soovitud.filter(x => x.worker_id || x.kylaline_id).map(voti).sort().join('\n');
+  if (a === b) return;
+  await db.query('DELETE FROM padel_maksed WHERE pallid_id=$1', [pallidId]);
+  for (const x of soovitud) {
+    if (!x.worker_id && !x.kylaline_id) continue;
+    await db.query('INSERT INTO padel_maksed (worker_id, kylaline_id, summa, kuupaev, kommentaar, pallid_id) VALUES ($1,$2,$3,$4,$5,$6)',
+      [x.worker_id, x.kylaline_id, x.summa, p.algus, x.kommentaar, pallidId]);
+  }
+}
+
+// Viimaste nädalate pallitasud ajakohaseks (kutsutakse enne saldode lugemist; max kord 15 s jooksul)
+let pallidKontrollitud = 0;
+async function pallidAjakohaseks(sundida) {
+  try {
+    await pallidTabelValmis();
+    if (!sundida && Date.now() - pallidKontrollitud < 15000) return;
+    pallidKontrollitud = Date.now();
+    const r = await pool.query("SELECT id FROM padel_pallid WHERE nadal_algus >= CURRENT_DATE - 90 ORDER BY nadal_algus");
+    for (const row of r.rows) await arvutaPallid(pool, row.id);
+  } catch (err) {
+    console.error('Pallitasude arvutus ebaõnnestus:', err.message);
+  }
+}
+
+// Selle trenni nädala pallide info
+async function pallidInfo(nadalId, req) {
+  const n = await pool.query("SELECT to_char(kuupaev,'YYYY-MM-DD') AS kuupaev FROM padel_nadalad WHERE id=$1", [nadalId]);
+  if (!n.rows.length) return null;
+  const algus = nadalaAlgus(n.rows[0].kuupaev);
+  const p = await pool.query(`SELECT id, summa::numeric AS summa, tooja_worker_id, tooja_kylaline_id, tooja_nimi, lisas_worker_id, lisas_nimi,
+      to_char(loodud,'YYYY-MM-DD') AS lisatud FROM padel_pallid WHERE nadal_algus=$1`, [algus]);
+  const kohad = await nadalaKohad(pool, algus);
+  const tana = (await pool.query("SELECT to_char((NOW() AT TIME ZONE 'Europe/Tallinn')::date,'YYYY-MM-DD') AS t")).rows[0].t;
+  const minaMangib = !!req.session.workerId && kohad.some(k => k.worker_id === req.session.workerId);
+  const rec = p.rows[0] || null;
+  return {
+    nadal_algus: algus, nadal_lopp: (() => { const d = new Date(algus + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 6); return d.toISOString().slice(0, 10); })(),
+    alanud: algus <= tana,
+    hind: rec ? parseFloat(rec.summa) : PALLI_HIND,
+    pallid: rec ? { ...rec, summa: parseFloat(rec.summa) } : null,
+    kohti: kohad.length,
+    kohad: kohad.map(k => ({ mid: k.mid, nimi: k.nimi, kuupaev: k.kuupaev, ryhm_nimi: k.ryhm_nimi, foto_url: k.foto_url })),
+    saab_markida: !!req.session.isAdmin || minaMangib,
+    saab_tyhistada: !!rec && (!!req.session.isAdmin || (req.session.workerId && (rec.lisas_worker_id === req.session.workerId || rec.tooja_worker_id === req.session.workerId))),
+    mina: req.session.workerId || null
+  };
+}
+
+router.get('/nadalad/:id/pallid', noudaPadelLigipaas, noudaRyhmaLiige('nadal'), async (req, res) => {
+  try {
+    await pallidTabelValmis();
+    const info = await pallidInfo(parseInt(req.params.id, 10), req);
+    if (!info) return res.json({ ok: false, veateade: 'Trenni ei leitud' });
+    res.json({ ok: true, ...info });
+  } catch (err) {
+    res.status(500).json({ ok: false, veateade: err.message });
+  }
+});
+
+// Märgi: "selle nädala pallid tõi X" (X = selle nädala mängija). Topelt märkida ei saa (üks kord nädalas).
+router.post('/nadalad/:id/pallid', noudaPadelLigipaas, noudaRyhmaLiige('nadal'), async (req, res) => {
+  const nadalId = parseInt(req.params.id, 10);
+  const toojaMid = parseInt(req.body.tooja_mid, 10);
+  try {
+    await pallidTabelValmis();
+    const info = await pallidInfo(nadalId, req);
+    if (!info) return res.json({ ok: false, veateade: 'Trenni ei leitud' });
+    if (!info.alanud) return res.json({ ok: false, veateade: 'See nädal pole veel alanud' });
+    if (info.pallid) return res.json({ ok: false, veateade: 'Selle nädala pallid on juba märgitud — tõi ' + info.pallid.tooja_nimi });
+    if (!info.saab_markida) return res.json({ ok: false, veateade: 'Märkida saavad selle nädala trennides mängijad' });
+    const k = info.kohad.find(x => x.mid === toojaMid);
+    if (!k) return res.json({ ok: false, veateade: 'Pallide tooja peab olema selle nädala mängija' });
+    let lisasNimi = 'Admin';
+    if (req.session.workerId) {
+      const w = await pool.query('SELECT nimi FROM workers WHERE id=$1', [req.session.workerId]);
+      if (w.rows.length) lisasNimi = w.rows[0].nimi;
+    }
+    let p;
+    try {
+      p = await pool.query(
+        `INSERT INTO padel_pallid (nadal_algus, summa, tooja_worker_id, tooja_kylaline_id, tooja_nimi, lisas_worker_id, lisas_nimi)
+         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+        [info.nadal_algus, PALLI_HIND, toojaMid > 0 ? toojaMid : null, toojaMid < 0 ? -toojaMid : null, k.nimi, req.session.workerId || null, lisasNimi]);
+    } catch (e) {
+      if (e.code === '23505') return res.json({ ok: false, veateade: 'Selle nädala pallid jõudis keegi just märkida' });
+      throw e;
+    }
+    await arvutaPallid(pool, p.rows[0].id);
+    res.json({ ok: true, ...(await pallidInfo(nadalId, req)) });
+  } catch (err) {
+    res.status(500).json({ ok: false, veateade: err.message });
+  }
+});
+
+// Tühista (eksimuse korral): admin, märkija või pallide tooja ise. Pallitasu read kaovad kaasa.
+router.delete('/nadalad/:id/pallid', noudaPadelLigipaas, noudaRyhmaLiige('nadal'), async (req, res) => {
+  const nadalId = parseInt(req.params.id, 10);
+  try {
+    await pallidTabelValmis();
+    const info = await pallidInfo(nadalId, req);
+    if (!info || !info.pallid) return res.json({ ok: false, veateade: 'Selle nädala pallid pole märgitud' });
+    if (!info.saab_tyhistada) return res.json({ ok: false, veateade: 'Tühistada saab märkija, pallide tooja või admin' });
+    await pool.query('DELETE FROM padel_pallid WHERE id=$1', [info.pallid.id]);
+    res.json({ ok: true, ...(await pallidInfo(nadalId, req)) });
   } catch (err) {
     res.status(500).json({ ok: false, veateade: err.message });
   }
