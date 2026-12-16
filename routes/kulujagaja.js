@@ -197,6 +197,8 @@ async function looTabelid() {
     CREATE TABLE IF NOT EXISTS kj_ai_logi (id SERIAL PRIMARY KEY, yritus_id INTEGER NOT NULL, aeg TIMESTAMPTZ DEFAULT NOW());
     -- Kustutamine on pehme: üritus kaob nimekirjast ja lingid lakkavad töötamast, aga andmed jäävad ja selle saab taastada.
     ALTER TABLE kj_yritused ADD COLUMN IF NOT EXISTS kustutatud TIMESTAMPTZ;
+    ALTER TABLE kj_rahakotid ADD COLUMN IF NOT EXISTS pilt_url TEXT;
+    ALTER TABLE kj_rahakotid ADD COLUMN IF NOT EXISTS pilt_public_id TEXT;
   `);
 }
 let valmisLubadus = null;
@@ -282,7 +284,7 @@ async function laeToorandmed(yid, db) {
   db = db || pool;
   const [y, rk, inim, kulud, osad, plaanid, maksed] = await Promise.all([
     db.query(`SELECT id, nimi, to_char(algus,'YYYY-MM-DD') AS algus, to_char(lopp,'YYYY-MM-DD') AS lopp, reziim, teema, kaas_url, valuuta, olek, admin_inimene_id FROM kj_yritused WHERE id=$1`, [yid]),
-    db.query('SELECT id, nimi, tyyp, lubab_liitumist, varv, jarjekord FROM kj_rahakotid WHERE yritus_id=$1 ORDER BY jarjekord, id', [yid]),
+    db.query('SELECT id, nimi, tyyp, lubab_liitumist, varv, jarjekord, pilt_url FROM kj_rahakotid WHERE yritus_id=$1 ORDER BY jarjekord, id', [yid]),
     db.query('SELECT id, nimi, rahakott_id, email, iban, iban_saaja, jarjekord FROM kj_inimesed WHERE yritus_id=$1 ORDER BY jarjekord, id', [yid]),
     db.query(`SELECT k.id, k.kid, k.nimetus, k.summa, k.valuuta, to_char(k.kuupaev,'YYYY-MM-DD') AS kuupaev, k.maksja_inimene_id, k.maksja_rahakott_id,
         k.lisaja_inimene_id, k.lisaja_admin, k.viis, k.kaupmees, k.tsekk_url, k.tyhistatud, k.loodud, k.muudetud
@@ -553,6 +555,10 @@ router.put('/admin/yritused/:id(\\d+)', noudaAdmin, async (req, res) => {
   await pool.query('UPDATE kj_yritused SET nimi=$1, algus=$2, lopp=$3, reziim=$4, teema=$5, admin_inimene_id=$6 WHERE id=$7', [v.nimi, v.algus, v.lopp, v.reziim, v.teema, mina, yid]);
   res.json({ ok: true });
 });
+router.delete('/admin/yritused/:id(\\d+)/kaas', noudaAdmin, async (req, res) => {
+  await pool.query('UPDATE kj_yritused SET kaas_url=NULL, kaas_public_id=NULL WHERE id=$1', [Number(req.params.id)]);
+  res.json({ ok: true });
+});
 router.post('/admin/yritused/:id(\\d+)/kaas', noudaAdmin, upload.single('foto'), async (req, res) => {
   if (!req.file || !req.file.mimetype.startsWith('image/')) return res.json({ ok: false, veateade: 'Vali pilt' });
   if (!pilvOlemas()) return res.json({ ok: false, veateade: 'Pildihoidla (Cloudinary) pole seadistatud — kaanepilti ei saa salvestada.' });
@@ -659,6 +665,20 @@ router.post('/admin/yritused/:id(\\d+)/rahakotid', noudaAdmin, async (req, res) 
   if (!nimi) return res.json({ ok: false, veateade: 'Sisesta nimi' });
   const id = await tehing(c => uusRahakott(c, yid, nimi, 'leibkond', req.body.lubab_liitumist !== false));
   res.json({ ok: true, id });
+});
+// Rahakoti (leibkonna) pilt — näidatakse ringis nime kõrval kõikjal ürituse lehel
+router.post('/admin/rahakotid/:id(\\d+)/pilt', noudaAdmin, upload.single('foto'), async (req, res) => {
+  if (!req.file || !req.file.mimetype.startsWith('image/')) return res.json({ ok: false, veateade: 'Vali pilt' });
+  if (!pilvOlemas()) return res.json({ ok: false, veateade: 'Pildihoidla (Cloudinary) pole seadistatud — pilti ei saa salvestada.' });
+  const r0 = (await pool.query('SELECT id, yritus_id, nimi FROM kj_rahakotid WHERE id=$1', [Number(req.params.id)])).rows[0];
+  if (!r0) return res.status(404).json({ ok: false, veateade: 'Rahakotti ei leitud' });
+  const p = await laePilv(req.file, 'kulujagaja');
+  await pool.query('UPDATE kj_rahakotid SET pilt_url=$1, pilt_public_id=$2 WHERE id=$3', [p.secure_url, p.public_id, r0.id]);
+  res.json({ ok: true, url: p.secure_url });
+});
+router.delete('/admin/rahakotid/:id(\\d+)/pilt', noudaAdmin, async (req, res) => {
+  await pool.query('UPDATE kj_rahakotid SET pilt_url=NULL, pilt_public_id=NULL WHERE id=$1', [Number(req.params.id)]);
+  res.json({ ok: true });
 });
 router.put('/admin/rahakotid/:id(\\d+)', noudaAdmin, async (req, res) => {
   const nimi = tekst(req.body.nimi, 80);
@@ -882,6 +902,27 @@ router.post('/kulud', upload.single('tsekk'), async (req, res) => {
   } catch (e) {
     console.error('Kulujagaja: tšeki üleslaadimine:', e.message);
     res.json(Object.assign(r, { hoiatus: 'Kulu salvestati, aga tšekipilti ei õnnestunud üles laadida.' }));
+  }
+});
+
+// Tšekipilt eraldi päringuga PÄRAST kulu salvestamist: aeglase mobiilse ühenduse korral ei jää kulu pildi taha ootama.
+router.post('/kulud/:id(\\d+)/tsekk', upload.single('tsekk'), async (req, res) => {
+  const kj = req.kj;
+  if (!req.file) return res.json({ ok: false, veateade: 'Pilti ei leitud' });
+  const k = (await pool.query('SELECT id, lisaja_inimene_id, tsekk_public_id FROM kj_kulud WHERE id=$1 AND yritus_id=$2', [Number(req.params.id), kj.yid])).rows[0];
+  if (!k) return res.status(404).json({ ok: false, veateade: 'Kulu ei leitud' });
+  if (!kj.admin && !(kj.inimene && k.lisaja_inimene_id === kj.inimene.id)) return res.json({ ok: false, veateade: 'Tšeki saab lisada ainult kulu lisaja' });
+  const rasi = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+  await pool.query('UPDATE kj_kulud SET tsekk_rasi=$1 WHERE id=$2', [rasi, k.id]);
+  if (!pilvOlemas()) return res.json({ ok: false, veateade: 'Pildihoidla pole seadistatud — tšekipilti ei saanud hoiustada.' });
+  try {
+    const p = await laePilv(req.file, 'kulujagaja-tsekid');
+    await pool.query('UPDATE kj_kulud SET tsekk_url=$1, tsekk_public_id=$2 WHERE id=$3', [p.secure_url, p.public_id, k.id]);
+    await logi(pool, kj.yid, kj.nimi, 'tsekk', 'Lisas tšekipildi', null, k.id);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('Kulujagaja: tšeki üleslaadimine:', e.message);
+    res.json({ ok: false, veateade: 'Tšekipilti ei õnnestunud üles laadida — proovi kulu juurest uuesti.' });
   }
 });
 
