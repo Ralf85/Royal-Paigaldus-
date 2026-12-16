@@ -280,8 +280,9 @@ async function tehing(f) {
 }
 function avalikUrl(req) {
   if (process.env.AVALIK_URL) return process.env.AVALIK_URL.replace(/\/$/, '');
-  const host = req.get('host') || 'www.royalco.ee';
-  return (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host;
+  // Kutselingid on alati royalco.ee kujul, ka siis, kui admin avas lehe Railway aadressilt. Ainult arendusarvutis localhost.
+  const host = req.get('host') || '';
+  return /^(localhost|127\.)/.test(host) ? 'http://' + host : 'https://www.royalco.ee';
 }
 
 // ── KES PÄRIB? ────────────────────────────────────────────────────────────
