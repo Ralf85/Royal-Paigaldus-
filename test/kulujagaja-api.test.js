@@ -366,6 +366,19 @@ const kpt = new Date().toISOString().slice(0, 10);
   assert.strictEqual(saldoInim('Riho') + saldoInim('Merka'), -22000);
   ok('leibkonna lahutamine taastab eraldi arvestuse');
 
+  // ── Kategooriad ──
+  x = await Y6('POST', '/kulud', { kid: kid(), nimetus: 'Vein', summa: '30', kuupaev: '2026-12-11', maksja_inimene_id: i6('Raul'), viis: 'koik_rahakotid' }); assert.ok(x.ok, x.veateade);
+  const kVein = x.id;
+  x = await Y6('POST', '/kulud', { kid: kid(), nimetus: 'Asjad', summa: '20', kuupaev: '2026-12-12', maksja_inimene_id: i6('Raul'), viis: 'koik_rahakotid', kategooria: 'kingid' }); assert.ok(x.ok);
+  v6 = await Y6('GET', '/yritus');
+  const kv = v6.kulud.find(k => k.id === kVein), ka = v6.kulud.find(k => k.nimetus === 'Asjad');
+  assert.strictEqual(kv.kategooria, 'jook'); assert.ok(kv.kategooria_auto);
+  assert.strictEqual(ka.kategooria, 'kingid'); assert.ok(!ka.kategooria_auto);
+  x = await Y6('PUT', `/kulud/${kVein}/kategooria`, { kategooria: 'toit' }); assert.ok(x.ok);
+  v6 = await Y6('GET', '/yritus');
+  assert.strictEqual(v6.kulud.find(k => k.id === kVein).kategooria, 'toit');
+  ok('kategooria: valitud, automaatne arvamine nimetusest, hilisem parandus');
+
   // Kontrollnäite andmed ekraanitestideks
   console.log('\nTESTI_ANDMED ' + JSON.stringify({ yid, ralf_voti: null }));
   console.log(`\n${n} kontrolli läbitud`);

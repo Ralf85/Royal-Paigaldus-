@@ -167,6 +167,35 @@
     return read;
   }
 
-  return { sentideks: sentideks, eur: eur, protsendiks: protsendiks, jaotaKaaludega: jaotaKaaludega, jaotaVordselt: jaotaVordselt,
+  // ── Kategooriad ─────────────────────────────────────────────────────────
+  // Kui kasutaja kategooriat ei vali, arvatakse see nimetuse/kaupmehe järgi (märksõnad, ilma AI-ta).
+  var KATEGOORIAD = [
+    { id: 'toit', nimi: 'Toit', ik: '🍖', poed: ['rimi', 'selver', 'prisma', 'maxima', 'coop', 'lidl', 'konsum', 'grossi', 'toidupood', 'pood'], sonad: ['toit', 'liha', 'kala', 'kana', 'sink', 'vorst', 'verivorst', 'juust', 'leib', 'sai', 'kartul', 'salat', 'kapsas', 'piparkoo', 'kook', 'tort', 'magus', 'komm', 'šokolaad', 'sokolaad', 'puuvil', 'köögivil', 'koogivil', 'söök', 'sook', 'lõuna', 'louna', 'õhtusöök', 'ohtusook', 'hommikusöök', 'restoran', 'pizza', 'burger', 'grill', 'šašlõk', 'saslok', 'toidu', 'snäkk', 'snakk', 'krõps', 'krops', 'muna', 'piim', 'või ', 'jahu', 'suhkur', 'kaste', 'vürts', 'vurts', 'sushi', 'wolt'] },
+    { id: 'jook', nimi: 'Jook', ik: '🍷', sonad: ['jook', 'joogid', 'vein', 'õlu', 'olu', 'alko', 'viin', 'šampus', 'sampus', 'vahuvein', 'prosecco', 'siider', 'gin', 'rumm', 'viski', 'konjak', 'liköör', 'likoor', 'mahl', 'limonaad', 'karastus', 'vesi', 'mineraalvesi', 'kohv', 'glögi', 'glogi', 'kokteil', 'jää', 'jaa ', 'jäätük', 'baar', 'pubi'] },
+    { id: 'transport', nimi: 'Transport', ik: '🚗', poed: ['circle k', 'neste', 'olerex', 'alexela'], sonad: ['transport', 'kütus', 'kutus', 'bensiin', 'diisel', 'takso', 'bolt', 'uber', 'buss', 'rong', 'praam', 'parkimi', 'terminal', 'auto', 'rendiauto', 'lennu', 'lend', 'pilet tallinn', 'sõit', 'soit', 'tankla'] },
+    { id: 'majutus', nimi: 'Majutus', ik: '🏠', sonad: ['majutus', 'hotell', 'hostel', 'airbnb', 'booking', 'üür', 'yyr', 'öö ', 'ööbimi', 'oobimi', 'talu', 'villa', 'maja rent', 'ruumi rent', 'saalirent'] },
+    { id: 'kingid', nimi: 'Kingid', ik: '🎁', sonad: ['kink', 'kingitus', 'kingid', 'kinkekaart', 'jõuluvana', 'jouluvana', 'pakk', 'mänguasi', 'manguasi', 'lego'] },
+    { id: 'tarvikud', nimi: 'Tarvikud', ik: '🕯️', poed: ['bauhof', 'k-rauta', 'ehituse abc', 'jysk', 'pepco', 'action', 'tiger', 'ikea', 'hortes', 'kodumaailm'], sonad: ['tarvik', 'küünal', 'kuunal', 'kaunistus', 'ehe', 'kuusk', 'kuuse', 'jõulupuu', 'joulupuu', 'tuled', 'tulede', 'nõud', 'noud', 'ühekordne', 'uhekordne', 'salvrätik', 'salvratik', 'taldrik', 'topsid', 'pabertopsid', 'süsi', 'susi', 'grillsüsi', 'puud', 'küttepuud', 'kuttepuud', 'materjal', 'jää material'] },
+    { id: 'tegevused', nimi: 'Tegevused', ik: '🎉', sonad: ['tegevus', 'pilet', 'kino', 'teater', 'kontsert', 'saun', 'spaa', 'spa ', 'mäng', 'mang', 'ilutulestik', 'rakett', 'raketid', 'bowling', 'keegel', 'kelgu', 'suusa', 'uisu', 'muuseum', 'meelelahutus', 'esineja', 'õhtujuht', 'ohtujuht', 'dj'] },
+    { id: 'muu', nimi: 'Muu', ik: '📦', sonad: [] }
+  ];
+  function arvaKategooria(tekst) {
+    var t = ' ' + String(tekst || '').toLowerCase().replace(/\s+/g, ' ') + ' ';
+    var parim = null, pikkus = 0, i, j, s;
+    // Ostetud asja nimi on tähtsam kui poe nimi ("Selver joogid" -> Jook), pood on ainult varuvõimalus.
+    for (i = 0; i < KATEGOORIAD.length; i++) {
+      for (j = 0; j < KATEGOORIAD[i].sonad.length; j++) {
+        s = KATEGOORIAD[i].sonad[j];
+        if (t.indexOf(s) >= 0 && s.length > pikkus) { parim = KATEGOORIAD[i].id; pikkus = s.length; }   // pikim vaste võidab
+      }
+    }
+    for (i = 0; !parim && i < KATEGOORIAD.length; i++) {
+      for (j = 0; j < (KATEGOORIAD[i].poed || []).length; j++) if (t.indexOf(KATEGOORIAD[i].poed[j]) >= 0) { parim = KATEGOORIAD[i].id; break; }
+    }
+    return parim || 'muu';
+  }
+  function kategooria(id) { for (var i = 0; i < KATEGOORIAD.length; i++) if (KATEGOORIAD[i].id === id) return KATEGOORIAD[i]; return KATEGOORIAD[KATEGOORIAD.length - 1]; }
+
+  return { KATEGOORIAD: KATEGOORIAD, arvaKategooria: arvaKategooria, kategooria: kategooria, sentideks: sentideks, eur: eur, protsendiks: protsendiks, jaotaKaaludega: jaotaKaaludega, jaotaVordselt: jaotaVordselt,
     arvutaJaotus: arvutaJaotus, saldod: saldod, makseplaan: makseplaan };
 });
