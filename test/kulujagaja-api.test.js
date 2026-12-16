@@ -324,6 +324,22 @@ const kpt = new Date().toISOString().slice(0, 10);
   assert.ok((await A('GET', '/yritus?yritus=' + y4.id)).inimesed.every(i => i.rahakott_id));
   ok('segarežiimis saab igaüks vaikimisi kohe oma rahakoti');
 
+  // ── Ürituse kustutamine ja taastamine ──
+  const y5 = await A('POST', '/admin/yritused', { nimi: 'Kustutatav', reziim: 'eraldi', nimed: 'Kalle' });
+  const v5 = await A('GET', '/yritus?yritus=' + y5.id);
+  const k5 = await A('POST', `/admin/inimesed/${v5.inimesed[0].id}/kutse`, {});
+  const s5 = G((await req('POST', `/kutse/${k5.voti}/ava`, {})).token);
+  assert.ok((await s5('GET', '/yritus')).ok);
+  x = await A('DELETE', '/admin/yritused/' + y5.id, { nimi: 'vale' }); assert.ok(!x.ok);
+  x = await A('DELETE', '/admin/yritused/' + y5.id, { nimi: 'Kustutatav' }); assert.ok(x.ok);
+  assert.ok(!(await A('GET', '/admin/yritused')).yritused.some(z => z.id === y5.id));
+  assert.strictEqual((await s5('GET', '/yritus'))._s, 401);
+  assert.ok((await req('GET', '/kutse/' + k5.voti)).aegunud);
+  assert.strictEqual((await A('GET', '/yritus?yritus=' + y5.id))._s, 404);
+  x = await A('POST', `/admin/yritused/${y5.id}/taasta`, {}); assert.ok(x.ok);
+  assert.ok((await s5('GET', '/yritus')).ok);
+  ok('ürituse kustutamine (nime kinnitusega) peatab lingid; taastamine toob tagasi');
+
   // Kontrollnäite andmed ekraanitestideks
   console.log('\nTESTI_ANDMED ' + JSON.stringify({ yid, ralf_voti: null }));
   console.log(`\n${n} kontrolli läbitud`);

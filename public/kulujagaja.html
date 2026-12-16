@@ -274,6 +274,11 @@ function nimekiri() {
       h += '<a class="e" href="/kulujagaja/' + y.id + '"><div class="pilt" style="' + (y.kaas_url ? 'background-image:url(' + esc(y.kaas_url) + ')' : '') + '"></div><div style="flex:1;min-width:0"><b style="font-size:17px">' + esc(y.nimi) + '</b><div class="hall">' +
         esc((y.algus ? lyhikp(y.algus) + (y.lopp ? ' – ' + lyhikp(y.lopp) : '') + ' · ' : '') + y.inimesi + ' osalejat · ' + eur(y.kokku)) + '</div></div><span class="silt-olek ' + (y.olek === 'avatud' ? 'roh' : 'kuld') + '">' + (y.olek === 'avatud' ? 'Avatud' : 'Lõpetatud') + '</span></a>';
     });
+    if (d.kustutatud && d.kustutatud.length) {
+      h += '<details class="haldus" style="margin-top:6px"><summary>Kustutatud üritused (' + d.kustutatud.length + ')</summary><div class="sisu">';
+      d.kustutatud.forEach(function (y) { h += '<div class="inim"><div class="r1"><span class="n">' + esc(y.nimi) + '</span><span class="hall">' + esc(aegTekst(y.kustutatud)) + '</span><button class="nupp vaike" data-taasta="' + y.id + '">Taasta</button></div></div>'; });
+      h += '</div></details>';
+    }
     h += '</div></div></div><div><div class="sektsioon"><h2>Uus üritus</h2><div class="kaart"><form id="uus">' +
       '<div class="vali"><label>Nimi</label><input name="nimi" required maxlength="80" placeholder="nt Jõulud 26"></div>' +
       '<div class="kaks"><div class="vali"><label>Algus (soovi korral)</label><input type="date" name="algus"></div><div class="vali"><label>Lõpp</label><input type="date" name="lopp"></div></div>' +
@@ -284,6 +289,7 @@ function nimekiri() {
       '<div class="vali"><label>Värviteema</label><select name="teema"><option value="mets">Metsaroheline ja messing (jõulud)</option><option value="meri">Meresinine</option><option value="liiv">Liiv ja türkiis</option><option value="oo">Öösinine ja kuld</option></select></div>' +
       '<div id="uus-viga"></div><button class="nupp pea lai" type="submit">Loo üritus</button></form></div></div></div></div></div>';
     app.innerHTML = h;
+    $$('[data-taasta]').forEach(function (b) { b.onclick = function () { b.disabled = true; api('/admin/yritused/' + b.dataset.taasta + '/taasta', { json: {} }).then(function () { toast('Üritus taastatud'); nimekiri(); }); }; });
     $('#uus').onsubmit = function (e) {
       e.preventDefault();
       var f = e.target, b = f.querySelector('button'); b.disabled = true;
@@ -576,6 +582,7 @@ function haldusHtml() {
     '<div style="margin-top:14px;border-top:1px solid var(--hele);padding-top:12px"><b>Kaanepilt</b><div class="hall" style="margin:4px 0 8px">Lai pilt sobib kõige paremini (nt 1600×600).' + (hd.pilv_seadistatud ? '' : ' Pildihoidla pole seadistatud.') + '</div><input type="file" id="kaas-fail" accept="image/*"' + (hd.pilv_seadistatud ? '' : ' disabled') + '></div>' +
     (y.admin_inimene_id && minuRk() ? '<div style="margin-top:14px;border-top:1px solid var(--hele);padding-top:12px">' + minaHtml().replace('<div class="kaart">', '<div>') + '</div>' : '') +
     '</div></details>';
+  h += '<button class="nupp ohtlik lai" id="kustuta-yritus" style="margin-top:4px">Kustuta üritus…</button>';
   return h;
 }
 
@@ -622,6 +629,19 @@ function seoHaldus() {
     });
   };
   $('#teated-nupp').onclick = teatedAdmin;
+  $('#kustuta-yritus').onclick = function () {
+    var l = lehtAva('<h3>Kustuta „' + esc(d.yritus.nimi) + '“?</h3>', '<p>Üritus kaob nimekirjast ja kõigi osalejate lingid lakkavad töötamast.</p><p class="hall" style="margin-top:8px">Andmed jäävad alles — vajadusel saad ürituse taastada ürituste nimekirja alt „Kustutatud üritused“.</p>' +
+      '<div class="vali" style="margin-top:14px"><label>Kinnituseks kirjuta ürituse nimi: <b>' + esc(d.yritus.nimi) + '</b></label><input id="ku-nimi" autocomplete="off"></div><div id="ku-viga"></div><button class="nupp lai" id="ku-ok" style="background:var(--miinus);border-color:var(--miinus);color:#fff" disabled>Kustuta üritus</button>');
+    var sisend = $('#ku-nimi', l), nupp = $('#ku-ok', l);
+    sisend.oninput = function () { nupp.disabled = sisend.value.trim() !== d.yritus.nimi; };
+    nupp.onclick = function () {
+      nupp.disabled = true;
+      api('/admin/yritused/' + d.yritus.id, { meetod: 'DELETE', json: { nimi: sisend.value.trim() } }).then(function (r) {
+        if (!r.ok) { nupp.disabled = false; $('#ku-viga', l).innerHTML = '<div class="viga">' + esc(r.veateade) + '</div>'; return; }
+        location = '/kulujagaja-admin';
+      });
+    };
+  };
   $$('[data-tosta]').forEach(function (s) {
     s.onchange = function () {
       var iid = Number(s.dataset.tosta), v = s.value, i = inim(iid);

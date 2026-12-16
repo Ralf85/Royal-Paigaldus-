@@ -195,6 +195,8 @@ async function looTabelid() {
     );
     CREATE INDEX IF NOT EXISTS kj_ajalugu_yritus ON kj_ajalugu(yritus_id);
     CREATE TABLE IF NOT EXISTS kj_ai_logi (id SERIAL PRIMARY KEY, yritus_id INTEGER NOT NULL, aeg TIMESTAMPTZ DEFAULT NOW());
+    -- Kustutamine on pehme: üritus kaob nimekirjast ja lingid lakkavad töötamast, aga andmed jäävad ja selle saab taastada.
+    ALTER TABLE kj_yritused ADD COLUMN IF NOT EXISTS kustutatud TIMESTAMPTZ;
   `);
 }
 let valmisLubadus = null;
@@ -245,6 +247,7 @@ async function tuvasta(req, res, next) {
     const r = await pool.query(`SELECT s.id AS seanss_id, s.kinnitatud, s.tagasi_lykatud, s.yritus_id, i.id, i.nimi, i.rahakott_id
       FROM kj_seansid s JOIN kj_inimesed i ON i.id=s.inimene_id
       LEFT JOIN kj_kutsed k ON k.id=s.kutse_id
+      JOIN kj_yritused yy ON yy.id=s.yritus_id AND yy.kustutatud IS NULL
       WHERE s.token=$1 AND s.loodud > NOW() - INTERVAL '${SEANSS_PAEVI} days' AND (s.kutse_id IS NULL OR k.aktiivne)`, [tok]);
     if (!r.rows.length) return res.status(401).json({ ok: false, aegunud: true, veateade: 'See ligipääs ei kehti enam. Küsi korraldajalt uus kutse.' });
     const s = r.rows[0];
@@ -257,7 +260,7 @@ async function tuvasta(req, res, next) {
   if (req.session && req.session.isAdmin) {
     const yid = int(req.query.yritus || (req.body && req.body.yritus_id));
     if (!yid) return res.status(400).json({ ok: false, veateade: 'Üritus puudub' });
-    const y = await pool.query('SELECT admin_inimene_id FROM kj_yritused WHERE id=$1', [yid]);
+    const y = await pool.query('SELECT admin_inimene_id FROM kj_yritused WHERE id=$1 AND kustutatud IS NULL', [yid]);
     if (!y.rows.length) return res.status(404).json({ ok: false, veateade: 'Üritust ei leitud' });
     let inimene = null;
     if (y.rows[0].admin_inimene_id) {
@@ -396,7 +399,7 @@ async function vaade(yid, kj, req) {
 // ══ AVALIK: KUTSE AVAMINE ═════════════════════════════════════════════════
 router.get('/kutse/:voti', async (req, res) => {
   if (!onVoti(req.params.voti)) return res.json({ ok: false, aegunud: true });
-  const k = (await pool.query(`SELECT k.*, y.nimi AS yritus_nimi, y.kaas_url, y.teema, y.reziim, y.olek FROM kj_kutsed k JOIN kj_yritused y ON y.id=k.yritus_id WHERE k.voti=$1`, [req.params.voti])).rows[0];
+  const k = (await pool.query(`SELECT k.*, y.nimi AS yritus_nimi, y.kaas_url, y.teema, y.reziim, y.olek FROM kj_kutsed k JOIN kj_yritused y ON y.id=k.yritus_id AND y.kustutatud IS NULL WHERE k.voti=$1`, [req.params.voti])).rows[0];
   if (!k || !k.aktiivne) return res.json({ ok: false, aegunud: true });
   const v = { ok: true, tyyp: k.tyyp, yritus: { nimi: k.yritus_nimi, kaas_url: k.kaas_url, teema: k.teema, olek: k.olek } };
   if (k.tyyp === 'isik') {
@@ -422,7 +425,7 @@ router.get('/kutse/:voti', async (req, res) => {
 router.post('/kutse/:voti/ava', async (req, res) => {
   if (!onVoti(req.params.voti)) return res.json({ ok: false, aegunud: true, veateade: 'Kutse ei kehti' });
   const tulemus = await tehing(async (c) => {
-    const k = (await c.query(`SELECT k.*, y.reziim, y.nimi AS yritus_nimi FROM kj_kutsed k JOIN kj_yritused y ON y.id=k.yritus_id WHERE k.voti=$1 FOR UPDATE OF k`, [req.params.voti])).rows[0];
+    const k = (await c.query(`SELECT k.*, y.reziim, y.nimi AS yritus_nimi FROM kj_kutsed k JOIN kj_yritused y ON y.id=k.yritus_id AND y.kustutatud IS NULL WHERE k.voti=$1 FOR UPDATE OF k`, [req.params.voti])).rows[0];
     if (!k || !k.aktiivne) return { ok: false, aegunud: true, veateade: 'See kutse on aegunud või tühistatud. Küsi korraldajalt uus.' };
     const token = crypto.randomBytes(32).toString('hex');
     if (k.tyyp === 'pere') {
@@ -467,7 +470,7 @@ router.get('/seanss', async (req, res) => {
   const tok = String(req.headers['x-kj-seanss'] || '');
   if (!/^[a-f0-9]{64}$/.test(tok)) return res.json({ ok: false, aegunud: true });
   const s = (await pool.query(`SELECT s.kinnitatud, s.tagasi_lykatud, k.aktiivne, i.nimi FROM kj_seansid s JOIN kj_inimesed i ON i.id=s.inimene_id
-    LEFT JOIN kj_kutsed k ON k.id=s.kutse_id WHERE s.token=$1`, [tok])).rows[0];
+    LEFT JOIN kj_kutsed k ON k.id=s.kutse_id JOIN kj_yritused y ON y.id=s.yritus_id AND y.kustutatud IS NULL WHERE s.token=$1`, [tok])).rows[0];
   if (!s || s.aktiivne === false) return res.json({ ok: false, aegunud: true });
   res.json({ ok: true, kinnitatud: s.kinnitatud, tagasi: s.tagasi_lykatud, nimi: s.nimi });
 });
@@ -484,8 +487,24 @@ router.get('/admin/yritused', noudaAdmin, async (req, res) => {
   const r = await pool.query(`SELECT y.id, y.nimi, to_char(y.algus,'YYYY-MM-DD') AS algus, to_char(y.lopp,'YYYY-MM-DD') AS lopp, y.reziim, y.olek, y.kaas_url, y.teema,
       (SELECT COUNT(*)::int FROM kj_inimesed WHERE yritus_id=y.id) AS inimesi,
       (SELECT COALESCE(SUM(summa),0)::int FROM kj_kulud WHERE yritus_id=y.id AND NOT tyhistatud) AS kokku
-    FROM kj_yritused y ORDER BY y.id DESC`);
-  res.json({ ok: true, yritused: r.rows, reziimid: REZIIMID });
+    FROM kj_yritused y WHERE y.kustutatud IS NULL ORDER BY y.id DESC`);
+  const k = await pool.query(`SELECT id, nimi, kustutatud FROM kj_yritused WHERE kustutatud IS NOT NULL ORDER BY kustutatud DESC`);
+  res.json({ ok: true, yritused: r.rows, kustutatud: k.rows, reziimid: REZIIMID });
+});
+// Ürituse kustutamine (pehme). Kinnituseks tuleb saata ürituse täpne nimi.
+router.delete('/admin/yritused/:id(\\d+)', noudaAdmin, async (req, res) => {
+  const yid = Number(req.params.id);
+  const y = (await pool.query('SELECT nimi FROM kj_yritused WHERE id=$1 AND kustutatud IS NULL', [yid])).rows[0];
+  if (!y) return res.status(404).json({ ok: false, veateade: 'Üritust ei leitud' });
+  if (String(req.body && req.body.nimi || '').trim() !== y.nimi) return res.json({ ok: false, veateade: 'Kirjuta kinnituseks ürituse nimi täpselt: ' + y.nimi });
+  await pool.query('UPDATE kj_yritused SET kustutatud=NOW() WHERE id=$1', [yid]);
+  await logi(pool, yid, 'Admin', 'kustutatud', `Üritus „${y.nimi}“ kustutati (lingid ei tööta, andmed jäid alles)`);
+  res.json({ ok: true });
+});
+router.post('/admin/yritused/:id(\\d+)/taasta', noudaAdmin, async (req, res) => {
+  const r = await pool.query('UPDATE kj_yritused SET kustutatud=NULL WHERE id=$1 AND kustutatud IS NOT NULL RETURNING id, nimi', [Number(req.params.id)]);
+  if (r.rowCount) await logi(pool, r.rows[0].id, 'Admin', 'taastatud', `Üritus „${r.rows[0].nimi}“ taastati`);
+  res.json({ ok: !!r.rowCount });
 });
 function yrituseVorm(b) {
   const nimi = tekst(b.nimi, 80);
