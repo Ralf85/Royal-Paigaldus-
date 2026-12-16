@@ -198,6 +198,7 @@ async function looTabelid() {
     -- Kustutamine on pehme: üritus kaob nimekirjast ja lingid lakkavad töötamast, aga andmed jäävad ja selle saab taastada.
     ALTER TABLE kj_yritused ADD COLUMN IF NOT EXISTS kustutatud TIMESTAMPTZ;
     ALTER TABLE kj_rahakotid ADD COLUMN IF NOT EXISTS pilt_url TEXT;
+    ALTER TABLE kj_yritused ADD COLUMN IF NOT EXISTS kaas_y INTEGER NOT NULL DEFAULT 55;   -- kaanepildi fookus ülalt alla, %
     ALTER TABLE kj_rahakotid ADD COLUMN IF NOT EXISTS pilt_public_id TEXT;
   `);
 }
@@ -283,7 +284,7 @@ function noudaAdmin(req, res, next) {
 async function laeToorandmed(yid, db) {
   db = db || pool;
   const [y, rk, inim, kulud, osad, plaanid, maksed] = await Promise.all([
-    db.query(`SELECT id, nimi, to_char(algus,'YYYY-MM-DD') AS algus, to_char(lopp,'YYYY-MM-DD') AS lopp, reziim, teema, kaas_url, valuuta, olek, admin_inimene_id FROM kj_yritused WHERE id=$1`, [yid]),
+    db.query(`SELECT id, nimi, to_char(algus,'YYYY-MM-DD') AS algus, to_char(lopp,'YYYY-MM-DD') AS lopp, reziim, teema, kaas_url, kaas_y, valuuta, olek, admin_inimene_id FROM kj_yritused WHERE id=$1`, [yid]),
     db.query('SELECT id, nimi, tyyp, lubab_liitumist, varv, jarjekord, pilt_url FROM kj_rahakotid WHERE yritus_id=$1 ORDER BY jarjekord, id', [yid]),
     db.query('SELECT id, nimi, rahakott_id, email, iban, iban_saaja, jarjekord FROM kj_inimesed WHERE yritus_id=$1 ORDER BY jarjekord, id', [yid]),
     db.query(`SELECT k.id, k.kid, k.nimetus, k.summa, k.valuuta, to_char(k.kuupaev,'YYYY-MM-DD') AS kuupaev, k.maksja_inimene_id, k.maksja_rahakott_id,
@@ -374,7 +375,7 @@ async function vaade(yid, kj, req) {
 
   const v = {
     ok: true, admin: kj.admin, avalik_url: avalikUrl(req),
-    yritus: { id: y.id, nimi: y.nimi, algus: y.algus, lopp: y.lopp, reziim: y.reziim, reziim_nimi: REZIIMID[y.reziim], teema: y.teema, kaas_url: y.kaas_url, olek: y.olek, valuuta: y.valuuta, admin_inimene_id: kj.admin ? y.admin_inimene_id : undefined },
+    yritus: { id: y.id, nimi: y.nimi, algus: y.algus, lopp: y.lopp, reziim: y.reziim, reziim_nimi: REZIIMID[y.reziim], teema: y.teema, kaas_url: y.kaas_url, kaas_y: y.kaas_y, olek: y.olek, valuuta: y.valuuta, admin_inimene_id: kj.admin ? y.admin_inimene_id : undefined },
     mina: minu ? { id: minu.id, nimi: minu.nimi, rahakott_id: minuRk, email: minu.email, iban: minu.iban, iban_saaja: minu.iban_saaja } : null,
     rahakotid: t.rahakotid.map(r => Object.assign({}, r, { liikmed: t.inimesed.filter(i => i.rahakott_id === r.id).map(i => i.id), saldo: seis.saldod[r.id] })),
     inimesed: t.inimesed.map(i => ({ id: i.id, nimi: i.nimi, rahakott_id: i.rahakott_id, iban_jagatud: !!i.iban })),
@@ -401,9 +402,9 @@ async function vaade(yid, kj, req) {
 // ══ AVALIK: KUTSE AVAMINE ═════════════════════════════════════════════════
 router.get('/kutse/:voti', async (req, res) => {
   if (!onVoti(req.params.voti)) return res.json({ ok: false, aegunud: true });
-  const k = (await pool.query(`SELECT k.*, y.nimi AS yritus_nimi, y.kaas_url, y.teema, y.reziim, y.olek FROM kj_kutsed k JOIN kj_yritused y ON y.id=k.yritus_id AND y.kustutatud IS NULL WHERE k.voti=$1`, [req.params.voti])).rows[0];
+  const k = (await pool.query(`SELECT k.*, y.nimi AS yritus_nimi, y.kaas_url, y.kaas_y, y.teema, y.reziim, y.olek FROM kj_kutsed k JOIN kj_yritused y ON y.id=k.yritus_id AND y.kustutatud IS NULL WHERE k.voti=$1`, [req.params.voti])).rows[0];
   if (!k || !k.aktiivne) return res.json({ ok: false, aegunud: true });
-  const v = { ok: true, tyyp: k.tyyp, yritus: { nimi: k.yritus_nimi, kaas_url: k.kaas_url, teema: k.teema, olek: k.olek } };
+  const v = { ok: true, tyyp: k.tyyp, yritus: { nimi: k.yritus_nimi, kaas_url: k.kaas_url, kaas_y: k.kaas_y, teema: k.teema, olek: k.olek } };
   if (k.tyyp === 'isik') {
     const i = (await pool.query('SELECT id, nimi, rahakott_id FROM kj_inimesed WHERE id=$1', [k.inimene_id])).rows[0];
     if (!i) return res.json({ ok: false, aegunud: true });
@@ -486,7 +487,7 @@ async function uusRahakott(c, yid, nimi, tyyp, lubab) {
 
 // ══ ADMIN: ÜRITUSED, INIMESED, RAHAKOTID, KUTSED ══════════════════════════
 router.get('/admin/yritused', noudaAdmin, async (req, res) => {
-  const r = await pool.query(`SELECT y.id, y.nimi, to_char(y.algus,'YYYY-MM-DD') AS algus, to_char(y.lopp,'YYYY-MM-DD') AS lopp, y.reziim, y.olek, y.kaas_url, y.teema,
+  const r = await pool.query(`SELECT y.id, y.nimi, to_char(y.algus,'YYYY-MM-DD') AS algus, to_char(y.lopp,'YYYY-MM-DD') AS lopp, y.reziim, y.olek, y.kaas_url, y.kaas_y, y.teema,
       (SELECT COUNT(*)::int FROM kj_inimesed WHERE yritus_id=y.id) AS inimesi,
       (SELECT COALESCE(SUM(summa),0)::int FROM kj_kulud WHERE yritus_id=y.id AND NOT tyhistatud) AS kokku
     FROM kj_yritused y WHERE y.kustutatud IS NULL ORDER BY y.id DESC`);
@@ -553,6 +554,12 @@ router.put('/admin/yritused/:id(\\d+)', noudaAdmin, async (req, res) => {
   const mina = req.body.admin_inimene_id === null || req.body.admin_inimene_id === '' ? null : int(req.body.admin_inimene_id);
   if (mina) { const ok = await pool.query('SELECT 1 FROM kj_inimesed WHERE id=$1 AND yritus_id=$2', [mina, yid]); if (!ok.rowCount) return res.json({ ok: false, veateade: 'Vale inimene' }); }
   await pool.query('UPDATE kj_yritused SET nimi=$1, algus=$2, lopp=$3, reziim=$4, teema=$5, admin_inimene_id=$6 WHERE id=$7', [v.nimi, v.algus, v.lopp, v.reziim, v.teema, mina, yid]);
+  res.json({ ok: true });
+});
+router.put('/admin/yritused/:id(\\d+)/kaas-fookus', noudaAdmin, async (req, res) => {
+  const y = Math.max(0, Math.min(100, Math.round(Number(req.body.y))));
+  if (!Number.isFinite(y)) return res.json({ ok: false });
+  await pool.query('UPDATE kj_yritused SET kaas_y=$1 WHERE id=$2', [y, Number(req.params.id)]);
   res.json({ ok: true });
 });
 router.delete('/admin/yritused/:id(\\d+)/kaas', noudaAdmin, async (req, res) => {

@@ -29,6 +29,11 @@
   .kaas { position:relative; height:210px; background:var(--p); background-size:cover; background-position:center; color:#fff; overflow:hidden; }
   .kaas.muster { background-image:radial-gradient(circle at 18% 120%, rgba(255,255,255,.10) 0 90px, transparent 91px), radial-gradient(circle at 85% -20%, rgba(255,255,255,.08) 0 140px, transparent 141px), linear-gradient(135deg, var(--p) 0%, var(--p2) 100%); }
   .kaas::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.05) 30%, rgba(0,0,0,.55) 100%); }
+  /* Pildiga kaas: kõrgem, et pilt (nt talu) mahuks ära; tume ainult ülaserv (nupud) ja alaserv (nimi) */
+  .kaas.foto { height:clamp(310px, 82vw, 420px); }
+  .kaas.foto::after { background:linear-gradient(180deg, rgba(0,0,0,.28) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 52%, rgba(0,0,0,.6) 100%); }
+  .kaas.foto h1 { text-shadow:0 2px 14px rgba(0,0,0,.45); }
+  .kaas.foto + .lai .saldo { margin-top:-22px; }
   .kaas .sisu { position:absolute; left:0; right:0; bottom:0; z-index:1; padding:0 16px 50px; max-width:1040px; margin:0 auto; }
   .kaas .ylal { position:absolute; top:calc(12px + env(safe-area-inset-top)); left:16px; right:16px; z-index:3; display:flex; justify-content:space-between; gap:8px; }
   .kaas label.kiip { cursor:pointer; }
@@ -61,6 +66,7 @@
     .vahelehed { display:none; }
     .sektsioon[data-osa] { display:block !important; }
     .kaas { height:260px; } .kaas h1 { font-size:40px; }
+    .kaas.foto { height:min(46vw, 560px); }
   }
   .sektsioon { margin-bottom:16px; }
   .sektsioon > h2 { font-size:18px; margin:4px 2px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
@@ -413,9 +419,9 @@ function ava(r, v, lisa) {
   return '<span class="ava' + (v ? ' v' : '') + (lisa || '') + pilt + '"' + (lisa && r.id ? ' data-rkpilt="' + r.id + '" title="Muuda pilti"' : '') + '>' + esc(initsiaalid(r.nimi)) + '</span>';
 }
 function kaasHtml(y, lisa) {
-  var stiil = y.kaas_url ? ' style="background-image:url(' + esc(cl(y.kaas_url, 'c_limit,w_2000,q_auto,f_auto')) + ')"' : '';
+  var stiil = y.kaas_url ? ' style="background-image:url(' + esc(cl(y.kaas_url, 'c_limit,w_2400,q_auto,f_auto')) + ');background-position:50% ' + (y.kaas_y == null ? 55 : y.kaas_y) + '%"' : '';
   var orn = y.teema === 'mets' || !y.teema ? '❄' : y.teema === 'meri' ? '⚓' : y.teema === 'liiv' ? '☀' : '✦';
-  return '<div class="kaas' + (y.kaas_url ? '' : ' muster') + '"' + stiil + '>' + (y.kaas_url ? '' : '<div class="ornament">' + orn + '</div>') + (lisa || '') +
+  return '<div class="kaas' + (y.kaas_url ? ' foto' : ' muster') + '"' + stiil + '>' + (y.kaas_url ? '' : '<div class="ornament">' + orn + '</div>') + (lisa || '') +
     '<div class="sisu"><h1>' + esc(y.nimi) + '</h1><div class="meta">' + (y.algus ? '<span>' + esc(lyhikp(y.algus) + (y.lopp ? ' – ' + lyhikp(y.lopp) : '')) + '</span>' : '') +
     (y.olek ? '<span class="kiip' + (y.olek === 'lopetatud' ? ' kuld' : '') + '">' + (y.olek === 'avatud' ? '● Avatud' : '✓ Lõpetatud') + '</span>' : '') + '</div></div></div>';
 }
@@ -425,7 +431,7 @@ function joonista() {
   var d = S.data, y = d.yritus, mr = minuRk();
   var scroll = window.scrollY;
   var ylal = '<div class="ylal">' + (ADMIN ? '<a class="kiip" href="/kulujagaja-admin">← Üritused</a>' : '<span></span>') +
-    (d.admin ? '<label class="kiip">📷 ' + (y.kaas_url ? 'Vaheta kaanepilti' : 'Lisa kaanepilt') + '<input type="file" id="kaas-yles" accept="image/*" hidden></label>' : '') + '</div>';
+    (d.admin ? (y.kaas_url ? '<button class="kiip" id="kaas-seaded" style="cursor:pointer">📷 Kaanepilt</button>' : '<label class="kiip">📷 Lisa kaanepilt<input type="file" id="kaas-yles" accept="image/*" hidden></label>') : '') + '</div>';
   var h = kaasHtml(y, ylal) + '<div class="lai">';
 
   // Suur isiklik saldokaart
@@ -630,6 +636,23 @@ function seo() {
     var f = ky.files[0]; if (!f) return; toast('Laen kaanepilti üles…', 60000);
     vahendaPilt(f, 2400).then(function (v) { var fd = new FormData(); fd.append('foto', v, 'kaas.jpg'); return api('/admin/yritused/' + S.data.yritus.id + '/kaas', { keha: fd }); })
       .then(function (r) { toast(r.ok ? 'Kaanepilt uuendatud' : r.veateade, r.ok ? 2200 : 6000); laadi(true); });
+  };
+  var ks = $('#kaas-seaded'); if (ks) ks.onclick = function () {
+    var y = S.data.yritus, algne = y.kaas_y == null ? 55 : y.kaas_y;
+    var l = lehtAva('<h3>Kaanepilt</h3>', '<div class="vali"><label>Nihuta pilti, et oluline osa jääks näha (vaata kaant taustal)</label>' +
+      '<input type="range" id="ky" min="0" max="100" value="' + algne + '" style="padding:0;border:none;accent-color:var(--p)"><div style="display:flex;justify-content:space-between" class="hall"><span>↑ Ülemine osa</span><span>Alumine osa ↓</span></div></div>' +
+      '<button class="nupp pea lai" id="ky-ok">Salvesta asend</button><label class="nupp lai" style="margin-top:8px">📷 Vali uus pilt<input type="file" id="ky-fail" accept="image/*" hidden></label>' +
+      '<button class="nupp ohtlik lai" id="ky-eemalda" style="margin-top:8px">Eemalda kaanepilt</button>', function () { $('.kaas').style.backgroundPosition = '50% ' + algne + '%'; });
+    l.style.alignItems = 'flex-end'; l.style.background = 'rgba(20,26,22,.15)';
+    var ky = $('#ky', l);
+    ky.oninput = function () { $('.kaas').style.backgroundPosition = '50% ' + ky.value + '%'; };
+    $('#ky-ok', l).onclick = function () { api('/admin/yritused/' + y.id + '/kaas-fookus', { meetod: 'PUT', json: { y: Number(ky.value) } }).then(function (r) { algne = Number(ky.value); lehtSulge(true); toast(r.ok ? 'Salvestatud' : 'Viga'); laadi(true); }); };
+    $('#ky-fail', l).onchange = function () {
+      var f = this.files[0]; if (!f) return; lehtSulge(true); toast('Laen kaanepilti üles…', 60000);
+      vahendaPilt(f, 2400).then(function (v) { var fd = new FormData(); fd.append('foto', v, 'kaas.jpg'); return api('/admin/yritused/' + y.id + '/kaas', { keha: fd }); })
+        .then(function (r) { toast(r.ok ? 'Kaanepilt uuendatud' : r.veateade, r.ok ? 2200 : 6000); laadi(true); });
+    };
+    $('#ky-eemalda', l).onclick = function () { api('/admin/yritused/' + y.id + '/kaas', { meetod: 'DELETE' }).then(function () { lehtSulge(true); laadi(true); }); };
   };
   $$('[data-rkpilt]').forEach(function (el) {
     el.onclick = function () {
