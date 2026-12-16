@@ -8,9 +8,24 @@
   <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-  <link rel="manifest" href="/manifest.json">
+  <link rel="manifest" id="admin-manifest" href="/admin-manifest.json">
   <meta name="theme-color" content="#0d0f13">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" id="admin-app-nimi" content="Admin">
+  <script>
+    // Telefoni kiirlingid: /admin?leht=arved ja /admin?leht=lidl — avakuvale lisatud ikoon saab
+    // õige nime ja avab otse selle lehe.
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var leht = (q.get('leht') || '').toLowerCase();
+      var lisa = q.get('lisa') || '';
+      var nimed = { arved: 'Arved', lidl: 'Lidl' };
+      if (!nimed[leht]) return;
+      document.getElementById('admin-manifest').href = '/admin-manifest.json?leht=' + leht + (lisa ? '&lisa=' + encodeURIComponent(lisa) : '');
+      document.getElementById('admin-app-nimi').content = nimed[leht];
+      document.title = nimed[leht] + ' — Royal Paigaldus';
+    })();
+  </script>
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

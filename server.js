@@ -77,7 +77,13 @@ app.use(async (req, res, next) => {
         FROM graafik_admin_sessions WHERE token=$1 AND loodud > NOW() - INTERVAL '${GRAAFIK_ADMIN_SESSIOON_PAEVI} days'
       `, [token]);
       for (const row of r.rows) {
-        if (row.tyyp === 'admin') req.session.isAdmin = true;
+        if (row.tyyp === 'admin') {
+          req.session.isAdmin = true;
+          // "Libisev" admini sessioon: iga kasutamine pikendab kehtivust uuesti 14 päeva peale.
+          // Nii ei küsi telefoni kiirlingid (Arved, Lidl) PIN-i, kui neid vähemalt korra 2 nädala jooksul avad.
+          // Uuendame kõige rohkem kord päevas, et iga päring ei kirjutaks andmebaasi.
+          pool.query(`UPDATE admin_sessions SET loodud = NOW() WHERE token=$1 AND loodud < NOW() - INTERVAL '1 day'`, [token]).catch(() => {});
+        }
         if (row.tyyp === 'worker') {
           req.session.workerId = row.worker_id;
           req.session.workerNimi = row.worker_nimi;
@@ -177,6 +183,34 @@ app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.ht
 app.get('/tootaja', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tootaja.html')));
 app.get('/admin-login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-login.html')));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+// Telefoni avakuva kiirlingid: iga link saab oma manifesti (nimi + avatav leht), et avakuvale lisatud
+// ikoon avaks otse õige lehe (nt /admin?leht=arved), mitte töötaja lehe.
+const ADMIN_KIIRLINGID = {
+  arved: { name: 'Royal Arved', short_name: 'Arved' },
+  lidl: { name: 'Royal Lidl', short_name: 'Lidl' }
+};
+app.get('/admin-manifest.json', (req, res) => {
+  const leht = String(req.query.leht || '').toLowerCase();
+  const k = ADMIN_KIIRLINGID[leht];
+  const lisa = ['kulu', 'arve'].includes(String(req.query.lisa || '')) ? '&lisa=' + req.query.lisa : '';
+  res.type('application/manifest+json').json({
+    name: k ? k.name : 'Royal Admin',
+    short_name: k ? k.short_name : 'Admin',
+    id: k ? '/admin?leht=' + leht + lisa : '/admin',
+    start_url: k ? '/admin?leht=' + leht + lisa : '/admin',
+    scope: '/',
+    display: 'standalone',
+    background_color: '#0d0f13',
+    theme_color: '#0d0f13',
+    orientation: 'portrait',
+    icons: [
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icons/icon-192-maskable.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+      { src: '/icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+    ]
+  });
+});
 app.get('/tootaja-tood', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tootaja-tood.html')));
 app.get('/graafik-admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'graafik-admin.html')));
 app.get('/graafik-admin-login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'graafik-admin-login.html')));

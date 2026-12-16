@@ -234,7 +234,7 @@ async function api(url, opts = {}) {
     if (!window.__adminSessioonAegunud) {
       window.__adminSessioonAegunud = true;
       localStorage.removeItem('adminToken');
-      window.location = '/admin-login?aegunud=1';
+      window.location = '/admin-login?aegunud=1&tagasi=' + encodeURIComponent(location.pathname + location.search);
     }
     return { ok: false, veateade: 'Sessioon on aegunud. Palun logi uuesti sisse.' };
   }
@@ -1058,7 +1058,7 @@ function avatTab(i, ettevoteFilter) {
 
 async function init() {
   kõikEttevotted = await api('/api/admin/ettevotted');
-  if (!Array.isArray(kõikEttevotted)) { window.location='/admin-login'; return; }
+  if (!Array.isArray(kõikEttevotted)) { window.location='/admin-login?tagasi=' + encodeURIComponent(location.pathname + location.search); return; }
   const t = new Date();
   const kvKuu = document.getElementById('kv-kuu');
   KUUD.forEach((k,i) => { const o = document.createElement('option'); o.value=i+1; o.textContent=k; if(i===t.getMonth()) o.selected=true; kvKuu.appendChild(o); });
@@ -1083,6 +1083,25 @@ async function init() {
   laadiKokkuvote();
   kkUuendaArv();
   laadiViimasedTegevused();
+  avaKiirlink();
+}
+
+// ── TELEFONI KIIRLINGID ──────────────────────────────────────────
+// /admin?leht=arved            → Arved
+// /admin?leht=arved&lisa=kulu  → Arved + kohe "Lisa kulu" (tšekk/ostuarve) vorm
+// /admin?leht=arved&lisa=arve  → Arved + kohe "Uus arve" (müügiarve) vorm
+// /admin?leht=lidl             → Lidli leht (projektid, objektid, tulevased tööd jm)
+function avaKiirlink() {
+  const q = new URLSearchParams(location.search);
+  const leht = (q.get('leht') || '').toLowerCase();
+  const lisa = (q.get('lisa') || '').toLowerCase();
+  if (leht === 'arved') {
+    avatTab(12);
+    if (lisa === 'kulu') setTimeout(() => avAvaLisaKuluModal(), 300);
+    if (lisa === 'arve') setTimeout(() => avAvaUusArveModal(), 300);
+  } else if (leht === 'lidl') {
+    avEttevoteHub('grupp-lidl', 'LIDL');
+  }
 }
 
 // ── TÖÖTAJA DETAILRAPORT (Excel) ────────────────────────────────

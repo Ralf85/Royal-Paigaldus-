@@ -168,9 +168,15 @@
         jatkaAdminisse();
       }
     }
+    // Kuhu pärast sisselogimist minna: kiirlingilt tulles (nt /admin?leht=arved) sinna tagasi.
+    // Lubame ainult /admin aadresse, et keegi ei saaks lingiga võõrale lehele suunata.
+    function sihtLeht() {
+      var t = new URLSearchParams(location.search).get('tagasi') || '';
+      return /^\/admin(\?[^\/\\]*)?$/.test(t) ? t : '/admin';
+    }
     function jatkaAdminisse() {
       localStorage.setItem('adminFaceIdKysitud', '1');
-      window.location = '/admin';
+      window.location = sihtLeht();
     }
 
     // ── Face ID seadistamine (vajab kehtivat admini sessiooni) ────────
@@ -265,7 +271,7 @@
         if (r.ok) {
           localStorage.setItem('adminToken', r.token);
           localStorage.setItem('adminFaceIdKysitud', '1');
-          window.location = '/admin';
+          window.location = sihtLeht();
         } else {
           naitaViga(r.veateade || 'Face ID sisselogimine ebaõnnestus');
         }
