@@ -582,6 +582,24 @@ function haldusHtml() {
   else h += '<div class="ok">Üritus on lõpetatud (makseplaan v' + d.plaan.versioon + ').</div><button class="nupp lai" id="taasava">Ava uuesti parandamiseks…</button>';
   h += '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="nupp vaike" id="csv">⬇ CSV eksport</button><button class="nupp vaike" id="teated-nupp">Teated ja kopeeritavad tekstid</button></div></div>';
 
+  // Leibkonnad arvelduseks
+  var leib = d.rahakotid.filter(function (r) { return r.tyyp === 'leibkond' && r.liikmed.length; });
+  var vabad = d.inimesed.filter(function (i) { return !i.rahakott_id || rk(i.rahakott_id).tyyp !== 'leibkond'; });
+  h += '<details class="haldus"' + (y.olek === 'avatud' && !leib.length ? ' open' : '') + '><summary>Leibkonnad arvelduseks' + (leib.length ? ' (' + leib.length + ')' : '') + '</summary><div class="sisu">' +
+    '<div class="hall" style="margin-bottom:10px">Ürituse ajal on igaüks eraldi ja kulud jagatakse inimeste kaupa. <b>Enne lõpetamist pane pered kokku</b> — siis maksab pere ühe maksena. Summad ei muutu, ainult ülekandeid jääb vähemaks.</div>';
+  leib.forEach(function (r) {
+    var s0 = r.saldo.saldo;
+    h += '<div class="inim"><div class="r1">' + ava(r, true) + '<span class="n">' + esc(r.nimi) + '</span><span class="' + (s0 > 0 ? 'pluss' : s0 < 0 ? 'miinus' : 'hall') + '" style="font-weight:700;font-size:13px">' + (s0 > 0 ? 'saab ' : s0 < 0 ? 'maksab ' : '') + eur(Math.abs(s0)) + '</span></div>' +
+      '<div class="hall">' + esc(r.liikmed.map(function (i) { return inim(i).nimi; }).join(', ')) + '</div>' +
+      (y.olek === 'avatud' ? '<div class="r2"><button class="nupp vaike" data-lahuta="' + r.id + '">Lahuta</button></div>' : '') + '</div>';
+  });
+  if (y.olek === 'avatud' && vabad.length >= 2) {
+    h += '<div style="margin-top:12px;border-top:1px solid var(--hele);padding-top:12px"><b>Uus leibkond</b><div class="kiibid" style="margin:8px 0" id="lk-valik">' +
+      vabad.map(function (i) { var r = i.rahakott_id ? rk(i.rahakott_id) : { nimi: i.nimi, varv: '#999' }; return '<button type="button" data-lk="' + i.id + '">' + ava({ nimi: i.nimi, varv: r.varv, pilt_url: r.pilt_url }, true) + esc(i.nimi) + '</button>'; }).join('') +
+      '</div><div class="vali"><input id="lk-nimi" placeholder="Nimi (nt Liisu ja Ralf) — täitub ise" maxlength="80"></div><div id="lk-eel"></div><button class="nupp pea" id="lk-ok" disabled>Moodusta leibkond</button></div>';
+  } else if (y.olek !== 'avatud') h += '<div class="hall">Leibkondade muutmiseks ava üritus uuesti.</div>';
+  h += '</div></details>';
+
   // Inimesed ja kutsed
   h += '<details class="haldus" open><summary>Inimesed ja kutselingid</summary><div class="sisu">';
   d.inimesed.forEach(function (i) {
@@ -711,6 +729,34 @@ function seoHaldus() {
     });
   };
   $('#teated-nupp').onclick = teatedAdmin;
+  var lkValitud = [];
+  $$('[data-lk]').forEach(function (b) {
+    b.onclick = function () {
+      var id = Number(b.dataset.lk), i = lkValitud.indexOf(id);
+      if (i >= 0) lkValitud.splice(i, 1); else lkValitud.push(id);
+      b.classList.toggle('valitud');
+      var nimed = lkValitud.map(function (x) { return inim(x).nimi; });
+      $('#lk-nimi').placeholder = nimed.length ? nimed.join(' ja ') : 'Nimi (nt Liisu ja Ralf) — täitub ise';
+      var kokku = lkValitud.reduce(function (a, x) { var ii = inim(x); return a + (ii.rahakott_id ? rk(ii.rahakott_id).saldo.saldo : 0); }, 0);
+      $('#lk-eel').innerHTML = lkValitud.length >= 2 ? '<div class="rahakotti" style="margin:0 0 10px">Koos: ' + (kokku > 0 ? 'saavad tagasi ' : kokku < 0 ? 'maksavad ' : 'tasakaalus ') + (kokku ? eur(Math.abs(kokku)) : '') + '</div>' : '';
+      $('#lk-ok').disabled = lkValitud.length < 2;
+    };
+  });
+  var lko = $('#lk-ok'); if (lko) lko.onclick = function () {
+    lko.disabled = true;
+    api('/admin/yritused/' + d.yritus.id + '/leibkond', { json: { inimesed: lkValitud, nimi: $('#lk-nimi').value } }).then(function (r) {
+      if (!r.ok) { lko.disabled = false; return toast(r.veateade, 5000); }
+      toast('Leibkond moodustatud — summad jäid samaks'); laadi(true);
+    });
+  };
+  $$('[data-lahuta]').forEach(function (b) {
+    b.onclick = function () {
+      kysi('Lahutad leibkonna „' + rk(Number(b.dataset.lahuta)).nimi + '“? Liikmeid arvestatakse jälle eraldi.', 'Lahuta').then(function (ok) {
+        if (!ok) return;
+        api('/admin/rahakotid/' + b.dataset.lahuta + '/lahuta', { json: {} }).then(function (r) { toast(r.ok ? 'Lahutatud' : r.veateade, r.ok ? 2200 : 6000); laadi(true); });
+      });
+    };
+  });
   $('#kustuta-yritus').onclick = function () {
     var l = lehtAva('<h3>Kustuta „' + esc(d.yritus.nimi) + '“?</h3>', '<p>Üritus kaob nimekirjast ja kõigi osalejate lingid lakkavad töötamast.</p><p class="hall" style="margin-top:8px">Andmed jäävad alles — vajadusel saad ürituse taastada ürituste nimekirja alt „Kustutatud üritused“.</p>' +
       '<div class="vali" style="margin-top:14px"><label>Kinnituseks kirjuta ürituse nimi: <b>' + esc(d.yritus.nimi) + '</b></label><input id="ku-nimi" autocomplete="off"></div><div id="ku-viga"></div><button class="nupp lai" id="ku-ok" style="background:var(--miinus);border-color:var(--miinus);color:#fff" disabled>Kustuta üritus</button>');
@@ -1085,6 +1131,7 @@ function lopeta() {
   api('/lopeta/eelvaade').then(function (e) {
     if (!e.ok) return toast(e.veateade);
     var h = '<p class="hall" style="margin-bottom:10px">Kontrolli lõpparvestus üle. Kinnitamine lukustab kulud, salvestab makseplaani ja saadab igale osalejale teate.</p>';
+    if (!S.data.rahakotid.some(function (r) { return r.tyyp === 'leibkond' && r.liikmed.length; })) h += '<div class="hoiatus">Leibkondi pole moodustatud — iga inimene maksab ja saab eraldi. Kui pered peaksid maksma ühe maksena, sulge see aken ja vali Haldus → „Leibkonnad arvelduseks“.</div>';
     if (e.ilma_rahakotita.length) h += '<div class="hoiatus">Rahakott valimata: ' + esc(e.ilma_rahakotita.join(', ')) + ' — nemad teadet ei saa.</div>';
     h += '<div class="kaart"><div class="detail-r"><span>Kulud kokku</span><b>' + eur(e.kogukulu) + '</b></div>';
     e.saldod.forEach(function (s) { h += '<div class="detail-r"><span>' + esc(s.nimi) + '</span><b class="' + (s.saldo > 0 ? 'pluss' : s.saldo < 0 ? 'miinus' : '') + '">' + (s.saldo > 0 ? 'saab ' : s.saldo < 0 ? 'maksab ' : '') + eur(Math.abs(s.saldo)) + '</b></div>'; });

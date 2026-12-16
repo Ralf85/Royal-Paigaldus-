@@ -340,6 +340,32 @@ const kpt = new Date().toISOString().slice(0, 10);
   assert.ok((await s5('GET', '/yritus')).ok);
   ok('ürituse kustutamine (nime kinnitusega) peatab lingid; taastamine toob tagasi');
 
+  // ── Ralfi plaan (17.12): kõik 9 eraldi, enne lõpetamist leibkonnad ──
+  const y6 = await A('POST', '/admin/yritused', { nimi: 'Jõulud 9 inimest', reziim: 'eraldi', mina: 'Ralf', nimed: 'Liisu\nRaido\nAnnika\nRiho\nMerka\nRaigo\nLiis\nRaul' });
+  const Y6 = (m, t, k) => A(m, t + (t.includes('?') ? '&' : '?') + 'yritus=' + y6.id, k);
+  let v6 = await Y6('GET', '/yritus');
+  const i6 = n => v6.inimesed.find(i => i.nimi === n).id;
+  x = await Y6('POST', '/kulud', { kid: kid(), nimetus: 'Jää', summa: '900', kuupaev: kpt, maksja_inimene_id: i6('Ralf'), viis: 'koik_rahakotid' }); assert.ok(x.ok, x.veateade);
+  x = await Y6('POST', '/kulud', { kid: kid(), nimetus: 'Liha', summa: '90', kuupaev: '2026-12-10', maksja_inimene_id: i6('Annika'), viis: 'koik_rahakotid' }); assert.ok(x.ok, x.veateade);
+  v6 = await Y6('GET', '/yritus');
+  const saldoInim = n => v6.rahakotid.find(r => r.id === v6.inimesed.find(i => i.nimi === n).rahakott_id).saldo.saldo;
+  assert.strictEqual(saldoInim('Raul'), -11000); assert.strictEqual(saldoInim('Ralf'), 90000 - 11000);
+  const enne6 = { RL: saldoInim('Ralf') + saldoInim('Liisu'), RA: saldoInim('Raido') + saldoInim('Annika') };
+  for (const [a, b] of [['Ralf', 'Liisu'], ['Raido', 'Annika'], ['Riho', 'Merka'], ['Raigo', 'Liis']]) {
+    x = await Y6('POST', `/admin/yritused/${y6.id}/leibkond`, { inimesed: [i6(a), i6(b)] }); assert.ok(x.ok, x.veateade);
+  }
+  v6 = await Y6('GET', '/yritus');
+  const lk = n => v6.rahakotid.find(r => r.nimi === n);
+  assert.strictEqual(lk('Ralf ja Liisu').saldo.saldo, enne6.RL); assert.strictEqual(lk("Raido ja Annika").saldo.saldo, enne6.RA);
+  assert.strictEqual(v6.plaan.read.length, 4, JSON.stringify(v6.plaan.read));   // 3 peret + Raul maksavad Ralfile/Liisule
+  assert.ok(v6.plaan.read.every(r => r.kellele === lk('Ralf ja Liisu').id));
+  assert.strictEqual(v6.plaan.read.find(r => r.kellelt === v6.inimesed.find(i => i.nimi === 'Raul').rahakott_id).summa, 11000);
+  ok('9 inimest eraldi (Raul 1/9 = 110 €), leibkonnad enne lõpetamist: summad samad, pere maksab ühe maksena');
+  x = await Y6('POST', `/admin/rahakotid/${lk('Riho ja Merka').id}/lahuta`, {}); assert.ok(x.ok, x.veateade);
+  v6 = await Y6('GET', '/yritus');
+  assert.strictEqual(saldoInim('Riho') + saldoInim('Merka'), -22000);
+  ok('leibkonna lahutamine taastab eraldi arvestuse');
+
   // Kontrollnäite andmed ekraanitestideks
   console.log('\nTESTI_ANDMED ' + JSON.stringify({ yid, ralf_voti: null }));
   console.log(`\n${n} kontrolli läbitud`);

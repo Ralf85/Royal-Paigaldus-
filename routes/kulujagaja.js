@@ -199,6 +199,11 @@ async function looTabelid() {
     ALTER TABLE kj_yritused ADD COLUMN IF NOT EXISTS kustutatud TIMESTAMPTZ;
     ALTER TABLE kj_rahakotid ADD COLUMN IF NOT EXISTS pilt_url TEXT;
     ALTER TABLE kj_yritused ADD COLUMN IF NOT EXISTS kaas_y INTEGER NOT NULL DEFAULT 55;   -- kaanepildi fookus ülalt alla, %
+    -- Vanad isikliku rahakoti osad (ilma inimeseta) seotakse rahakoti ainsa liikmega
+    UPDATE kj_osad o SET inimene_id = x.inimene_id FROM (
+      SELECT r.id AS rahakott_id, MIN(i.id) AS inimene_id FROM kj_rahakotid r JOIN kj_inimesed i ON i.rahakott_id = r.id
+      WHERE r.tyyp = 'isiklik' GROUP BY r.id HAVING COUNT(*) = 1) x
+    WHERE o.inimene_id IS NULL AND o.rahakott_id = x.rahakott_id;
     ALTER TABLE kj_rahakotid ADD COLUMN IF NOT EXISTS pilt_public_id TEXT;
   `);
 }
@@ -649,6 +654,52 @@ router.post('/admin/inimesed/:id(\\d+)/tosta', noudaAdmin, async (req, res) => {
   res.json(r);
 });
 // Kõigile rahakotita inimestele oma rahakott korraga
+// ── LEIBKONNAD ARVELDUSEKS ──
+// Ürituse ajal võib igaüks olla eraldi (kulud jagatakse inimeste kaupa). Enne lõpetamist paneb admin pered kokku:
+// iga liikme maksed ja osad tõstetakse leibkonna rahakotti, nii et leibkond maksab/saab ühe maksena.
+// Summad ei muutu: leibkonna saldo = liikmete saldode summa. Toiming on ajaloos nähtav ja selle saab tagasi võtta.
+async function tostaKoosAjalooga(c, yid, i, uus, kes) {
+  const vana = i.rahakott_id;
+  await c.query('UPDATE kj_inimesed SET rahakott_id=$1 WHERE id=$2', [uus, i.id]);
+  if (!vana || vana === uus) return 0;
+  const k1 = await c.query(`UPDATE kj_kulud SET maksja_rahakott_id=$1 WHERE maksja_inimene_id=$2 AND maksja_rahakott_id=$3 RETURNING id`, [uus, i.id, vana]);
+  const k2 = await c.query(`UPDATE kj_osad SET rahakott_id=$1 WHERE inimene_id=$2 AND rahakott_id=$3 RETURNING kulu_id`, [uus, i.id, vana]);
+  return new Set(k1.rows.map(x => x.id).concat(k2.rows.map(x => x.kulu_id))).size;
+}
+router.post('/admin/yritused/:id(\\d+)/leibkond', noudaAdmin, async (req, res) => {
+  const yid = Number(req.params.id);
+  const ids = [...new Set((Array.isArray(req.body.inimesed) ? req.body.inimesed : []).map(int).filter(Boolean))];
+  if (ids.length < 2) return res.json({ ok: false, veateade: 'Vali vähemalt 2 inimest' });
+  const r = await tehing(async (c) => {
+    const y = (await c.query('SELECT olek FROM kj_yritused WHERE id=$1 FOR UPDATE', [yid])).rows[0];
+    if (!y) return { ok: false, veateade: 'Üritust ei leitud' };
+    if (y.olek !== 'avatud') return { ok: false, veateade: 'Leibkondi saab moodustada avatud üritusel — ava üritus uuesti' };
+    const inim = (await c.query('SELECT id, nimi, rahakott_id FROM kj_inimesed WHERE yritus_id=$1 AND id = ANY($2::int[]) ORDER BY jarjekord, id', [yid, ids])).rows;
+    if (inim.length !== ids.length) return { ok: false, veateade: 'Vale inimene' };
+    const nimi = tekst(req.body.nimi, 80) || inim.map(i => i.nimi).join(' ja ');
+    await c.query(`UPDATE kj_yritused SET reziim='segatud' WHERE id=$1`, [yid]);
+    const uus = await uusRahakott(c, yid, nimi, 'leibkond', false);
+    let kulusid = 0;
+    for (const i of inim) kulusid += await tostaKoosAjalooga(c, yid, i, uus);
+    await logi(c, yid, 'Admin', 'leibkond', `Leibkond „${nimi}“ moodustati: ${inim.map(i => i.nimi).join(', ')}. Nende maksed ja osad (${kulusid} kulu) arvestatakse nüüd koos — summad ei muutunud.`);
+    return { ok: true, id: uus };
+  });
+  res.json(r);
+});
+router.post('/admin/rahakotid/:id(\\d+)/lahuta', noudaAdmin, async (req, res) => {
+  const r = await tehing(async (c) => {
+    const rk0 = (await c.query(`SELECT r.*, y.olek FROM kj_rahakotid r JOIN kj_yritused y ON y.id=r.yritus_id WHERE r.id=$1 FOR UPDATE OF y`, [Number(req.params.id)])).rows[0];
+    if (!rk0 || rk0.tyyp !== 'leibkond') return { ok: false, veateade: 'Leibkonda ei leitud' };
+    if (rk0.olek !== 'avatud') return { ok: false, veateade: 'Ava üritus enne uuesti' };
+    const yhine = await c.query(`SELECT 1 FROM kj_osad o JOIN kj_kulud k ON k.id=o.kulu_id WHERE o.rahakott_id=$1 AND o.inimene_id IS NULL AND NOT k.tyhistatud LIMIT 1`, [rk0.id]);
+    if (yhine.rowCount) return { ok: false, veateade: 'Leibkonnal on kulusid, mis on jagatud tervele leibkonnale (mitte inimestele) — neid ei saa liikmete vahel ära jagada. Muuda need kulud enne ära.' };
+    const inim = (await c.query('SELECT id, nimi, rahakott_id FROM kj_inimesed WHERE rahakott_id=$1 ORDER BY jarjekord, id', [rk0.id])).rows;
+    for (const i of inim) await tostaKoosAjalooga(c, rk0.yritus_id, i, await uusRahakott(c, rk0.yritus_id, i.nimi, 'isiklik'));
+    await logi(c, rk0.yritus_id, 'Admin', 'leibkond', `Leibkond „${rk0.nimi}“ lahutati — ${inim.map(i => i.nimi).join(', ')} arvestatakse jälle eraldi`);
+    return { ok: true };
+  });
+  res.json(r);
+});
 router.post('/admin/yritused/:id(\\d+)/anna-rahakotid', noudaAdmin, async (req, res) => {
   const yid = Number(req.params.id);
   const n = await tehing(async (c) => {
@@ -784,7 +835,7 @@ async function kuluVorm(c, kj, b, olemasolev) {
   if (summa > 10000000) return { viga: 'Summa on liiga suur' };
   const kuupaev = onKp(b.kuupaev) ? b.kuupaev : new Date().toISOString().slice(0, 10);
   const inim = (await c.query('SELECT id, nimi, rahakott_id FROM kj_inimesed WHERE yritus_id=$1', [kj.yid])).rows;
-  const rk = (await c.query('SELECT id, nimi FROM kj_rahakotid WHERE yritus_id=$1 ORDER BY jarjekord, id', [kj.yid])).rows;
+  const rk = (await c.query('SELECT id, nimi, tyyp FROM kj_rahakotid WHERE yritus_id=$1 ORDER BY jarjekord, id', [kj.yid])).rows;
   const maksja = inim.find(i => i.id === int(b.maksja_inimene_id));
   if (!maksja) return { viga: 'Vali, kes maksis' };
   // Maksja rahakott: uuel kulul maksja praegune rahakott; muutmisel jääb salvestatu (kui maksja ei muutu).
@@ -840,6 +891,13 @@ async function kuluVorm(c, kj, b, olemasolev) {
   }
   const j = KJ.arvutaJaotus({ summa, viis, osalised });
   if (!j.ok) return { viga: j.viga };
+  // Isikliku rahakoti osa märgitakse ka inimesega — siis saab admin hiljem inimesi leibkondadeks kokku panna
+  // nii, et tema varasemad osad liiguvad kaasa (vt leibkonnaks()).
+  j.osad.forEach(o => {
+    if (o.inimene_id) return;
+    const r0 = rk.find(x => x.id === o.rahakott_id), liikmed = inim.filter(i => i.rahakott_id === o.rahakott_id);
+    if (r0 && r0.tyyp === 'isiklik' && liikmed.length === 1) o.inimene_id = liikmed[0].id;
+  });
   return {
     andmed: { nimetus, summa, kuupaev, maksja_inimene_id: maksja.id, maksja_rahakott_id: maksjaRk, viis, kaupmees: tekst(b.kaupmees, 80) },
     osad: j.osad.map((o, i) => Object.assign(o, { protsent: viis === 'protsendid' ? osalised[i].protsent : null })),
