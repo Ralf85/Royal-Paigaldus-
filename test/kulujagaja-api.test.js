@@ -25,7 +25,7 @@ const kpt = new Date().toISOString().slice(0, 10);
   assert.ok(ADMIN, 'admini sisselogimine');
 
   // ── Üritus segarežiimis ──
-  const y = await A('POST', '/admin/yritused', { nimi: 'Jõulud 26 (TEST)', reziim: 'segatud', mina: 'Ralf', nimed: 'Annika\nRaido\nMari', teema: 'mets' });
+  const y = await A('POST', '/admin/yritused', { nimi: 'Jõulud 26 (TEST)', reziim: 'segatud', mina: 'Ralf', nimed: 'Annika\nRaido\nMari', teema: 'mets', lase_valida: true });
   assert.ok(y.ok); const yid = y.id;
   const Y = (m, t, k) => A(m, t + (t.includes('?') ? '&' : '?') + 'yritus=' + yid, k);
   let v = await Y('GET', '/yritus');
@@ -302,6 +302,27 @@ const kpt = new Date().toISOString().slice(0, 10);
   x = await annika('GET', '/yritus'); assert.strictEqual(x._s, 401);
   x = await req('GET', '/kutse/' + kA.voti); assert.ok(x.aegunud);
   ok('tühistatud kutse: link aegunud ja seadmed välja logitud');
+
+  // ── Ralfi juhtum (16.12): segarežiim, teised rahakotita, kulu läks ainult Ralfile ──
+  const y3 = await A('POST', '/admin/yritused', { nimi: 'Jõulud (Ralfi juhtum)', reziim: 'segatud', mina: 'Liisu/Ralf', nimed: 'Annika/Raido\nLiis/Raigo\nMerka/Riho', lase_valida: true });
+  const Y3 = (m, t, k) => A(m, t + (t.includes('?') ? '&' : '?') + 'yritus=' + y3.id, k);
+  let v3 = await Y3('GET', '/yritus');
+  const ralf3 = v3.inimesed.find(i => i.nimi === 'Liisu/Ralf');
+  await A('POST', `/admin/inimesed/${ralf3.id}/tosta`, { rahakott: 'oma' });
+  const jaa = await Y3('POST', '/kulud', { kid: kid(), nimetus: 'Jää materjal', summa: '421', kuupaev: kpt, maksja_inimene_id: ralf3.id, viis: 'koik_rahakotid' });
+  assert.ok(jaa.ok, jaa.veateade);
+  x = await A('POST', `/admin/yritused/${y3.id}/anna-rahakotid`, {}); assert.strictEqual(x.n, 3);
+  v3 = await Y3('GET', '/yritus');
+  assert.strictEqual(v3.kulud[0].osad.length, 1, 'vana kanne ei muutunud vaikselt');
+  x = await Y3('PUT', '/kulud/' + jaa.id, { nimetus: 'Jää materjal', summa: '421', kuupaev: kpt, maksja_inimene_id: ralf3.id, viis: 'koik_rahakotid', uuesti_koik: true });
+  assert.ok(x.ok, x.veateade);
+  v3 = await Y3('GET', '/yritus');
+  assert.deepStrictEqual(v3.kulud[0].osad.map(o => o.summa), [10525, 10525, 10525, 10525]);
+  assert.strictEqual(v3.plaan.read.length, 3); assert.ok(v3.plaan.read.every(r => r.summa === 10525));
+  ok('„Anna kõigile oma rahakott“ + kulu ümberjagamine kõigi praeguste vahel: 421 € / 4 = 105,25 €');
+  const y4 = await A('POST', '/admin/yritused', { nimi: 'Vaikimisi rahakotid', reziim: 'segatud', mina: 'A', nimed: 'B' });
+  assert.ok((await A('GET', '/yritus?yritus=' + y4.id)).inimesed.every(i => i.rahakott_id));
+  ok('segarežiimis saab igaüks vaikimisi kohe oma rahakoti');
 
   // Kontrollnäite andmed ekraanitestideks
   console.log('\nTESTI_ANDMED ' + JSON.stringify({ yid, ralf_voti: null }));

@@ -507,7 +507,9 @@ router.post('/admin/yritused', noudaAdmin, async (req, res) => {
     let j = 0;
     for (const n of [...new Set(koik)]) {
       // "Ainult eraldi": igaüks saab kohe oma rahakoti. Segarežiimis valib inimene kutset avades (või admin määrab hiljem).
-      const rk = v.reziim === 'eraldi' ? await uusRahakott(c, y, n, 'isiklik') : null;
+      // Vaikimisi saab igaüks kohe oma rahakoti (ka segarežiimis) — muidu jääks ta kuludest välja.
+      // Ainult märkega „lase valida“ jääb rahakott tühjaks ja inimene valib kutset avades ise.
+      const rk = v.reziim === 'eraldi' || !jah(req.body.lase_valida) ? await uusRahakott(c, y, n, 'isiklik') : null;
       const i = (await c.query('INSERT INTO kj_inimesed (yritus_id, nimi, rahakott_id, jarjekord) VALUES ($1,$2,$3,$4) RETURNING id', [y, n, rk, ++j])).rows[0].id;
       if (mina && n.toLowerCase() === mina.toLowerCase()) await c.query('UPDATE kj_yritused SET admin_inimene_id=$1 WHERE id=$2', [i, y]);
     }
@@ -550,7 +552,7 @@ router.post('/admin/yritused/:id(\\d+)/inimesed', noudaAdmin, async (req, res) =
   const email = tekst(req.body.email, 120);
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.json({ ok: false, veateade: 'E-posti aadress pole korrektne' });
   const r = await tehing(async (c) => {
-    const valik = String(req.body.rahakott || (y.reziim === 'eraldi' ? 'oma' : 'vali_ise'));
+    const valik = String(req.body.rahakott || 'oma');
     let rk = null;
     if (y.reziim === 'eraldi' || valik === 'oma') rk = await uusRahakott(c, yid, nimi, 'isiklik');
     else if (valik.startsWith('uus:')) rk = await uusRahakott(c, yid, valik.slice(4) || nimi, 'leibkond', true);
@@ -613,6 +615,21 @@ router.post('/admin/inimesed/:id(\\d+)/tosta', noudaAdmin, async (req, res) => {
     return { ok: true, parandatud };
   });
   res.json(r);
+});
+// Kõigile rahakotita inimestele oma rahakott korraga
+router.post('/admin/yritused/:id(\\d+)/anna-rahakotid', noudaAdmin, async (req, res) => {
+  const yid = Number(req.params.id);
+  const n = await tehing(async (c) => {
+    const ilma = (await c.query('SELECT id, nimi FROM kj_inimesed WHERE yritus_id=$1 AND rahakott_id IS NULL ORDER BY jarjekord, id FOR UPDATE', [yid])).rows;
+    for (const i of ilma) {
+      const r = await uusRahakott(c, yid, i.nimi, 'isiklik');
+      await c.query('UPDATE kj_inimesed SET rahakott_id=$1 WHERE id=$2', [r, i.id]);
+      await c.query(`UPDATE kj_liitumised SET olek='tagasi', otsustas='admin andis oma rahakoti' WHERE inimene_id=$1 AND olek='ootel'`, [i.id]);
+    }
+    if (ilma.length) await logi(c, yid, 'Admin', 'rahakott', 'Oma rahakoti said: ' + ilma.map(i => i.nimi).join(', '));
+    return ilma.length;
+  });
+  res.json({ ok: true, n });
 });
 router.post('/admin/yritused/:id(\\d+)/rahakotid', noudaAdmin, async (req, res) => {
   const yid = Number(req.params.id);
@@ -735,7 +752,8 @@ async function kuluVorm(c, kj, b, olemasolev) {
   let osalised;
   if (viis === 'koik_rahakotid') {
     // Uuel kulul: kõik praegused rahakotid (millel on liikmeid). Muutmisel: salvestamise hetke rahakotid jäävad.
-    if (olemasolev && olemasolev.viis === 'koik_rahakotid') osalised = olemasolev.osad.map(o => ({ rahakott_id: o.rahakott_id }));
+    // Muutmisel jäävad salvestamise hetke rahakotid — kui kasutaja just ei vali uuesti „kõigi praeguste vahel“.
+    if (olemasolev && olemasolev.viis === 'koik_rahakotid' && !jah(b.uuesti_koik)) osalised = olemasolev.osad.map(o => ({ rahakott_id: o.rahakott_id }));
     else {
       const liikmetega = new Set(inim.map(i => i.rahakott_id).filter(Boolean));
       osalised = rk.filter(r => liikmetega.has(r.id)).map(r => ({ rahakott_id: r.id }));

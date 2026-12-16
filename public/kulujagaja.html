@@ -278,6 +278,7 @@ function nimekiri() {
       '<div class="vali"><label>Nimi</label><input name="nimi" required maxlength="80" placeholder="nt Jõulud 26"></div>' +
       '<div class="kaks"><div class="vali"><label>Algus (soovi korral)</label><input type="date" name="algus"></div><div class="vali"><label>Lõpp</label><input type="date" name="lopp"></div></div>' +
       '<div class="vali"><label>Rahakotid</label><select name="reziim"><option value="eraldi">Ainult eraldi — igal osalejal oma rahakott</option><option value="segatud">Ühised ja eraldi rahakotid — pered saavad jagada üht rahakotti</option></select></div>' +
+      '<label class="hall" style="display:flex;gap:8px;align-items:flex-start;margin:-4px 0 12px"><input type="checkbox" name="lase_valida" style="width:auto;margin-top:3px"> Ühiste rahakottidega: las inimesed valivad kutset avades ise, kas oma rahakott või liituda perega (muidu saab igaüks kohe oma rahakoti)</label>' +
       '<div class="vali"><label>Sinu nimi (sina oled ka osaleja)</label><input name="mina" maxlength="60" placeholder="nt Ralf"></div>' +
       '<div class="vali"><label>Teised osalejad (iga nimi eraldi real)</label><textarea name="nimed" rows="4" placeholder="Annika&#10;Raido"></textarea><div class="markus">Inimesi saab ka hiljem lisada. Ühiseid rahakotte saad luua ürituse seadetes.</div></div>' +
       '<div class="vali"><label>Värviteema</label><select name="teema"><option value="mets">Metsaroheline ja messing (jõulud)</option><option value="meri">Meresinine</option><option value="liiv">Liiv ja türkiis</option><option value="oo">Öösinine ja kuld</option></select></div>' +
@@ -286,7 +287,7 @@ function nimekiri() {
     $('#uus').onsubmit = function (e) {
       e.preventDefault();
       var f = e.target, b = f.querySelector('button'); b.disabled = true;
-      var j = { nimi: f.nimi.value, algus: f.algus.value, lopp: f.lopp.value, reziim: f.reziim.value, mina: f.mina.value, nimed: f.nimed.value, teema: f.teema.value };
+      var j = { nimi: f.nimi.value, algus: f.algus.value, lopp: f.lopp.value, reziim: f.reziim.value, mina: f.mina.value, nimed: f.nimed.value, teema: f.teema.value, lase_valida: f.lase_valida.checked };
       api('/admin/yritused', { json: j }).then(function (r) {
         b.disabled = false;
         if (r.ok) location = '/kulujagaja/' + r.id;
@@ -500,7 +501,10 @@ function osalejadHtml() {
       '<div class="sal"><b class="' + (s > 0 ? 'pluss' : s < 0 ? 'miinus' : '') + '">' + eur(Math.abs(s)) + '</b><span class="' + (s > 0 ? 'pluss' : s < 0 ? 'miinus' : 'hall') + '">' + (s > 0 ? 'saab tagasi' : s < 0 ? 'maksab' : 'tasakaalus') + '</span></div></div>';
   });
   var ilma = d.inimesed.filter(function (i) { return !i.rahakott_id; });
-  if (ilma.length) h += '<div class="hall" style="margin-top:8px">Rahakott valimata: ' + esc(ilma.map(function (i) { return i.nimi; }).join(', ')) + '</div>';
+  if (ilma.length) {
+    h += '<div class="hoiatus" style="margin-bottom:0"><b>Rahakott valimata: ' + esc(ilma.map(function (i) { return i.nimi; }).join(', ')) + '.</b> Nemad ei osale kulude jagamises enne, kui neil on rahakott.' +
+      (d.admin ? '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button class="nupp vaike pea" id="anna-rahakotid">Anna kõigile oma rahakott</button></div><div class="hall" style="margin-top:6px">Pere ühise rahakoti saad määrata „Haldus“ all inimese juurest.</div>' : '') + '</div>';
+  }
   return h + '</div>';
 }
 function ajaluguHtml(list) {
@@ -541,7 +545,7 @@ function haldusHtml() {
     h += '<button class="nupp vaike" data-muuda-inim="' + i.id + '">Muuda</button></div></div>';
   });
   h += '<form id="lisa-inim" style="margin-top:12px;border-top:1px solid var(--hele);padding-top:12px"><b>Lisa inimene</b><div class="kaks" style="margin-top:8px"><div class="vali"><input name="nimi" placeholder="Nimi" maxlength="60" required></div><div class="vali"><input name="email" type="email" placeholder="E-post (soovi korral)"></div></div>';
-  if (y.reziim === 'segatud') h += '<div class="vali"><select name="rahakott"><option value="vali_ise">Las valib kutset avades ise</option><option value="oma">Oma rahakott</option>' +
+  if (y.reziim === 'segatud') h += '<div class="vali"><select name="rahakott"><option value="oma">Oma rahakott</option><option value="vali_ise">Las valib kutset avades ise</option>' +
     d.rahakotid.filter(function (r) { return r.tyyp === 'leibkond'; }).map(function (r) { return '<option value="' + r.id + '">Liida: ' + esc(r.nimi) + '</option>'; }).join('') + '</select></div>';
   h += '<button class="nupp pea" type="submit">Lisa</button></form></div></details>';
 
@@ -581,6 +585,12 @@ function seo() {
   $$('[data-kop]').forEach(function (b) { b.onclick = function () { kopeeri(b.dataset.kop); }; });
   $$('[data-kulu]').forEach(function (b) { b.onclick = function () { kuluDetail(Number(b.dataset.kulu)); }; });
   var fab = $('#fab'); if (fab) fab.onclick = function () { kuluVorm(); };
+  var ar = $('#anna-rahakotid'); if (ar) ar.onclick = function () {
+    ar.disabled = true;
+    api('/admin/yritused/' + S.data.yritus.id + '/anna-rahakotid', { json: {} }).then(function (r) {
+      toast(r.ok ? r.n + ' inimest said oma rahakoti. Varasemaid kulusid see ei muuda — vajadusel ava kulu ja vali „Muuda“.' : r.veateade, 6000); laadi(true);
+    });
+  };
   var tl = $('#tyh-luliti'); if (tl) tl.onclick = function () { S.naitaTyhistatuid = !S.naitaTyhistatuid; joonista(); };
   var ka = $('#kogu-ajalugu'); if (ka) ka.onclick = function () { var l = lehtAva('<h3>Ajalugu</h3>', '<div class="ajalugu">' + ajaluguHtml(S.data.ajalugu) + '</div>'); };
   $$('[data-loetud]').forEach(function (b) { b.onclick = function () { api('/teated/' + b.dataset.loetud + '/loetud', { json: {} }).then(function () { laadi(true); }); }; });
@@ -738,14 +748,19 @@ function kuluVorm(kulu) {
     '<button type="button" class="suurnupp" id="kv-koik" data-viis="koik_rahakotid"><span class="lk">⚖</span><span>Jaga võrdselt kõigi rahakottide vahel<br><span class="hall" style="font-weight:600" id="kv-koik-alam"></span></span></button>' +
     '<div class="viisid">' + (segatud ? '<button type="button" data-viis="rahakotid">Valitud rahakotid</button><button type="button" data-viis="inimesed">Valitud inimesed</button>' : '<button type="button" data-viis="rahakotid">Valitud osalejad</button>') +
     '<button type="button" data-viis="protsendid">Protsentidega</button><button type="button" data-viis="summad">Summadega</button></div>' +
-    '<div id="kv-osalised"></div></div>' +
+    '<div id="kv-osalised"></div><div id="kv-ilma"></div></div>' +
     '<div id="kv-eelvaade"></div><div id="kv-viga"></div>' +
     '<div class="salvesta"><button type="submit" class="nupp pea lai" id="kv-salvesta" style="min-height:54px;font-size:17px">' + (kulu ? 'Salvesta muudatus' : 'Salvesta kulu') + '</button></div></form>';
   var l = lehtAva('<h3>' + (kulu ? 'Muuda kulu' : 'Lisa kulu') + '</h3>', sisu, function () { if (!kulu) salvestaMustand(); });
   var must2 = !kulu && must && must.kid;
   if (must2) $('#kv-tyhjenda', l).onclick = function () { sessionStorage.removeItem(mustandiVoti()); lehtSulge(true); kuluVorm(); };
   ['#kv-summa', '#kv-nimetus', '#kv-kp', '#kv-maksja'].forEach(function (s) { $(s, l).addEventListener('input', uuenda); $(s, l).addEventListener('change', uuenda); });
-  $$('[data-viis]', l).forEach(function (b) { b.onclick = function () { F.viis = b.dataset.viis; joonistaOsalised(); uuenda(); }; });
+  $$('[data-viis]', l).forEach(function (b) { b.onclick = function () {
+    // Muutmisel: „kõigi rahakottide vahel“ uuesti vajutamine jagab kõigi PRAEGUSTE rahakottide vahel
+    if (F.id && b.dataset.viis === 'koik_rahakotid' && F.viis === 'koik_rahakotid') F.uuesti = true;
+    F.viis = b.dataset.viis; joonistaOsalised(); uuenda(); }; });
+  var ilma = d.inimesed.filter(function (i) { return !i.rahakott_id; });
+  if (ilma.length) $('#kv-ilma', l).innerHTML = '<div class="hoiatus">Rahakott valimata: <b>' + esc(ilma.map(function (i) { return i.nimi; }).join(', ')) + '</b> — nemad jäävad sellest jagamisest välja.' + (d.admin ? ' Anna neile rahakott „Osalejad“ all.' : '') + '</div>';
   $('#kv-tsekk', l).onchange = function () { loeTsekk(this.files[0]); };
   $('#kv').onsubmit = function (e) { e.preventDefault(); salvestaKulu(false); };
   joonistaOsalised(); uuenda();
@@ -765,13 +780,14 @@ function joonistaOsalised() {
   var F = S.F, d = S.data, h = '';
   $$('[data-viis]').forEach(function (b) { b.classList.toggle('valitud', b.dataset.viis === F.viis); });
   var rkL = liikmetegaRk();
-  if (F.id && F.vana.viis === 'koik_rahakotid') {
+  if (F.id && F.vana.viis === 'koik_rahakotid' && !F.uuesti) {
     var vanad = F.vana.osad.map(function (o) { return o.rahakott_id; });
     rkL = d.rahakotid.filter(function (r) { return r.liikmed.length || vanad.indexOf(r.id) >= 0; });
   }
   if (F.viis === 'koik_rahakotid') {
-    var nimed = (F.id && F.vana.viis === 'koik_rahakotid' ? F.vana.osad.map(function (o) { return rk(o.rahakott_id).nimi; }) : rkL.map(function (r) { return r.nimi; }));
-    $('#kv-koik-alam').textContent = nimed.join(', ') + (F.id && F.vana.viis === 'koik_rahakotid' ? ' (salvestamise hetkel)' : '');
+    var vanaKoik = F.id && F.vana.viis === 'koik_rahakotid' && !F.uuesti;
+    var nimed = (vanaKoik ? F.vana.osad.map(function (o) { return rk(o.rahakott_id).nimi; }) : rkL.map(function (r) { return r.nimi; }));
+    $('#kv-koik-alam').textContent = nimed.join(', ') + (vanaKoik ? ' (salvestamise hetkel — vajuta uuesti, et jagada kõigi praeguste vahel)' : '');
   } else $('#kv-koik-alam').textContent = rkL.length + ' rahakotti';
   if (F.viis === 'rahakotid') {
     h = '<div class="markus" style="margin-bottom:6px">' + (d.yritus.reziim === 'segatud' ? '<b>Jagatakse rahakottide vahel</b> — iga valitud rahakott maksab võrdse osa.' : 'Vali, kelle vahel jagada.') + '</div><div class="kiibid">' +
@@ -800,7 +816,7 @@ function joonistaOsalised() {
 function jaotus() {
   var F = S.F, d = S.data, summa = KJ.sentideks(F.summa), os;
   var rkL = liikmetegaRk();
-  if (F.viis === 'koik_rahakotid') os = (F.id && F.vana.viis === 'koik_rahakotid' ? F.vana.osad.map(function (o) { return { rahakott_id: o.rahakott_id }; }) : rkL.map(function (r) { return { rahakott_id: r.id }; }));
+  if (F.viis === 'koik_rahakotid') os = (F.id && F.vana.viis === 'koik_rahakotid' && !F.uuesti ? F.vana.osad.map(function (o) { return { rahakott_id: o.rahakott_id }; }) : rkL.map(function (r) { return { rahakott_id: r.id }; }));
   else if (F.viis === 'rahakotid') os = rkL.filter(function (r) { return F.rk.indexOf(r.id) >= 0; }).map(function (r) { return { rahakott_id: r.id }; });
   else if (F.viis === 'inimesed') os = d.inimesed.filter(function (i) { return F.inim.indexOf(i.id) >= 0 && i.rahakott_id; }).map(function (i) {
     var vana = F.id && F.vana.osad.find(function (o) { return o.inimene_id === i.id; });
@@ -860,7 +876,7 @@ function salvestaKulu(kinnitaDuplikaat) {
   var F = S.F, j = jaotus(), nupp = $('#kv-salvesta');
   if (!j.tulemus.ok) return;
   nupp.disabled = true; nupp.textContent = 'Salvestan…';
-  var andmed = { kid: F.kid, nimetus: F.nimetus, summa: j.summa, kuupaev: F.kuupaev, maksja_inimene_id: F.maksja, viis: F.viis, osalised: j.osalised, kaupmees: F.kaupmees || '', kinnita_duplikaat: !!kinnitaDuplikaat, tsekk_rasi: F.tsekk_rasi || '' };
+  var andmed = { kid: F.kid, nimetus: F.nimetus, summa: j.summa, kuupaev: F.kuupaev, maksja_inimene_id: F.maksja, viis: F.viis, osalised: j.osalised, kaupmees: F.kaupmees || '', kinnita_duplikaat: !!kinnitaDuplikaat, tsekk_rasi: F.tsekk_rasi || '', uuesti_koik: !!F.uuesti };
   var p;
   if (F.id) p = api('/kulud/' + F.id, { meetod: 'PUT', json: andmed });
   else {
