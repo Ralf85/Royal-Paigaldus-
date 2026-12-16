@@ -182,7 +182,7 @@ app.get('/j/:voti', jouluvana.leht);   // lühike link: www.royalco.ee/j/rini-li
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/tootaja', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tootaja.html')));
 app.get('/admin-login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-login.html')));
-app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+
 // Telefoni avakuva kiirlingid: iga link saab oma manifesti (nimi + avatav leht), et avakuvale lisatud
 // ikoon avaks otse õige lehe (nt /admin?leht=arved), mitte töötaja lehe.
 const ADMIN_KIIRLINGID = {
@@ -210,6 +210,26 @@ app.get('/admin-manifest.json', (req, res) => {
       { src: '/icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
     ]
   });
+});
+// /admin — kiirlinkide (?leht=arved / ?leht=lidl) jaoks pannakse õige manifest ja nimi otse HTML-i sisse.
+// iPhone loeb manifesti lehe laadimisel kohe sisse; JavaScriptiga hiljem vahetamine ei mõju — siis avas
+// avakuva ikoon tavalise admini avalehe, mitte Arveid.
+let adminHtmlMall = null;
+app.get('/admin', (req, res) => {
+  const leht = String(req.query.leht || '').toLowerCase();
+  const k = ADMIN_KIIRLINGID[leht];
+  if (!k) return res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+  try {
+    if (!adminHtmlMall) adminHtmlMall = require('fs').readFileSync(path.join(__dirname, 'public', 'admin.html'), 'utf8');
+    const lisa = ['kulu', 'arve'].includes(String(req.query.lisa || '')) ? '&amp;lisa=' + req.query.lisa : '';
+    const html = adminHtmlMall
+      .replace('href="/admin-manifest.json"', `href="/admin-manifest.json?leht=${leht}${lisa}"`)
+      .replace('id="admin-app-nimi" content="Admin"', `id="admin-app-nimi" content="${k.short_name}"`)
+      .replace('<title>Admin — Royal Paigaldus</title>', `<title>${k.short_name} — Royal Paigaldus</title>`);
+    res.set('Cache-Control', 'no-cache').type('html').send(html);
+  } catch (e) {
+    res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+  }
 });
 app.get('/tootaja-tood', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tootaja-tood.html')));
 app.get('/graafik-admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'graafik-admin.html')));
