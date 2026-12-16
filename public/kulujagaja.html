@@ -106,6 +106,11 @@
   .rk .ava.muuda { cursor:pointer; position:relative; }
   .rk .ava.muuda::after { content:'📷'; position:absolute; right:-4px; bottom:-4px; font-size:13px; background:#fff; border-radius:50%; width:20px; height:20px; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,.25); color:initial; }
   .rk .ava { width:48px; height:48px; flex-basis:48px; font-size:16px; }
+  .ava[data-suur] { cursor:zoom-in; }
+  .suurpilt { position:fixed; inset:0; z-index:95; background:rgba(10,12,11,.92); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); animation:tule .15s ease; cursor:zoom-out; }
+  .suurpilt img { max-width:100%; max-height:calc(100% - 50px); object-fit:contain; border-radius:16px; box-shadow:0 20px 60px rgba(0,0,0,.5); }
+  .suurpilt .allkiri { color:#fff; font-weight:700; font-size:17px; margin-top:14px; text-align:center; }
+  .suurpilt .x { position:absolute; top:calc(14px + env(safe-area-inset-top)); right:16px; width:40px; height:40px; border-radius:50%; border:none; background:rgba(255,255,255,.15); color:#fff; font-size:20px; }
   .ava.v { width:26px; height:26px; flex-basis:26px; font-size:11px; }
   .ikoon { font-size:12px; color:var(--aktsent); }
 
@@ -416,7 +421,8 @@ function inim(id) { return (S.data.inimesed.find(function (i) { return i.id === 
 function cl(url, t) { return url && url.indexOf('/image/upload/') > 0 ? url.replace('/image/upload/', '/image/upload/' + t + '/') : url; }
 function ava(r, v, lisa) {
   var pilt = r.pilt_url ? ' pilt" style="--c:' + esc(r.varv) + ';background-image:url(' + esc(cl(r.pilt_url, 'c_fill,g_auto,w_160,h_160,q_auto,f_auto')) + ')' : '" style="--c:' + esc(r.varv);
-  return '<span class="ava' + (v ? ' v' : '') + (lisa || '') + pilt + '"' + (lisa && r.id ? ' data-rkpilt="' + r.id + '" title="Muuda pilti"' : '') + '>' + esc(initsiaalid(r.nimi)) + '</span>';
+  var suur = r.pilt_url && r.id && !lisa ? ' data-suur="' + r.id + '"' : '';
+  return '<span class="ava' + (v ? ' v' : '') + (lisa || '') + pilt + '"' + (lisa && r.id ? ' data-rkpilt="' + r.id + '" title="Muuda pilti"' : '') + suur + '>' + esc(initsiaalid(r.nimi)) + '</span>';
 }
 function kaasHtml(y, lisa) {
   var stiil = y.kaas_url ? ' style="background-image:url(' + esc(cl(y.kaas_url, 'c_limit,w_2400,q_auto,f_auto')) + ');background-position:50% ' + (y.kaas_y == null ? 55 : y.kaas_y) + '%"' : '';
@@ -657,7 +663,7 @@ function seo() {
   $$('[data-rkpilt]').forEach(function (el) {
     el.onclick = function () {
       var r0 = rk(Number(el.dataset.rkpilt));
-      var l = lehtAva('<h3>Pilt: ' + esc(r0.nimi) + '</h3>', '<div style="display:flex;justify-content:center;margin:6px 0 14px">' + '<span class="ava' + (r0.pilt_url ? ' pilt' : '') + '" style="width:120px;height:120px;flex-basis:120px;font-size:34px;--c:' + esc(r0.varv) + (r0.pilt_url ? ';background-image:url(' + esc(cl(r0.pilt_url, 'c_fill,g_auto,w_320,h_320,q_auto,f_auto')) + ')' : '') + '">' + esc(initsiaalid(r0.nimi)) + '</span>' + '</div>' +
+      var l = lehtAva('<h3>Pilt: ' + esc(r0.nimi) + '</h3>', '<div style="display:flex;justify-content:center;margin:6px 0 14px">' + '<span class="ava' + (r0.pilt_url ? ' pilt" data-suur="' + r0.id : '') + '" style="width:120px;height:120px;flex-basis:120px;font-size:34px;--c:' + esc(r0.varv) + (r0.pilt_url ? ';background-image:url(' + esc(cl(r0.pilt_url, 'c_fill,g_auto,w_320,h_320,q_auto,f_auto')) + ')' : '') + '">' + esc(initsiaalid(r0.nimi)) + '</span>' + '</div>' +
         '<label class="nupp pea lai">📷 ' + (r0.pilt_url ? 'Vaheta pilti' : 'Vali pilt') + '<input type="file" id="rp-fail" accept="image/*" hidden></label>' +
         (r0.pilt_url ? '<button class="nupp ohtlik lai" id="rp-eemalda" style="margin-top:8px">Eemalda pilt</button>' : '') + '<div class="hall" style="margin-top:8px">Pilt näidatakse ringis nime kõrval — kulude, maksete ja osalejate juures.</div>');
       $('#rp-fail', l).onchange = function () {
@@ -777,6 +783,24 @@ function seoHaldus() {
     vahendaPilt(kf.files[0], 2400).then(function (v) { var fd = new FormData(); fd.append('foto', v, 'kaas.jpg'); return api('/admin/yritused/' + d.yritus.id + '/kaas', { keha: fd }); }).then(function (r) { toast(r.ok ? 'Kaanepilt uuendatud' : r.veateade); laadi(true); });
   };
 }
+
+// Leibkonna pilt suurelt (kõigile osalejatele)
+function naitaSuurelt(rid) {
+  var r0 = rk(Number(rid)); if (!r0.pilt_url) return;
+  var k = document.createElement('div'); k.className = 'suurpilt';
+  k.innerHTML = '<button class="x" aria-label="Sulge">✕</button><img alt="" src="' + esc(cl(r0.pilt_url, 'c_limit,w_1600,q_auto,f_auto')) + '"><div class="allkiri">' + esc(r0.nimi) +
+    (r0.liikmed && r0.liikmed.length > 1 ? '<div style="font-weight:500;font-size:14px;opacity:.75;margin-top:2px">' + esc(r0.liikmed.map(function (i) { return inim(i).nimi; }).join(', ')) + '</div>' : '') + '</div>';
+  var sulge = function () { k.remove(); document.removeEventListener('keydown', esc2); };
+  var esc2 = function (e) { if (e.key === 'Escape') sulge(); };
+  k.onclick = sulge; document.addEventListener('keydown', esc2);
+  document.body.appendChild(k);
+}
+document.addEventListener('click', function (e) {
+  var el = e.target.closest && e.target.closest('[data-suur]');
+  if (!el || el.closest('.kulu')) return;   // kulu real avaneb kulu ise
+  e.preventDefault(); e.stopPropagation();
+  naitaSuurelt(el.dataset.suur);
+}, true);
 
 // ── Lehed ja dialoogid ─────────────────────────────────────────────────────
 var lehtSulgeja = null;
