@@ -578,13 +578,14 @@ function laudHtml() {
       h += '<div class="laud-asi"><span class="ik">' + KJ.kategooria(KJ.arvaKategooria(a.nimi)).ik + '</span><div class="info"><div class="nm">' + esc(a.nimi) + '</div>' +
         (a.markus ? '<div class="hall">' + esc(a.markus) + '</div>' : '') + (a.soovitas ? '<div class="hall">soovitas ' + esc(a.soovitas) + '</div>' : '') +
         (a.toojad.length ? '<div class="toojad">' + a.toojad.map(function (t) {
+          if (t.muu) return '<span class="tooja" style="background:#F6EEDD;color:#80632F">' + ava({ nimi: t.nimi, varv: 'var(--aktsent)' }, true) + esc(t.nimi) + (d.admin ? ' <span data-muux="' + a.id + '" style="cursor:pointer;opacity:.7">✕</span>' : '') + '</span>';
           var r0 = rk((d.inimesed.find(function (i) { return i.id === t.inimene_id; }) || {}).rahakott_id);
           return '<span class="tooja' + (mina && t.inimene_id === mina.id ? ' mina' : '') + '">' + ava({ nimi: t.nimi, varv: r0.varv, pilt_url: r0.pilt_url }, true) + esc(t.nimi) + (t.markus ? ' · ' + esc(t.markus) : '') + '</span>';
         }).join('') + '</div>' : '<span class="vaja">Veel vaja</span>') +
         (minaToon ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="nupp vaike" data-toomarkus="' + a.id + '">✎ Märkus</button>' + (d.yritus.olek === 'avatud' && mina.rahakott_id ? '<button class="nupp vaike" data-toolkulu="' + a.id + '">+ Lisa kuluna</button>' : '') + '<button class="nupp vaike ohtlik" data-eitoo="' + a.id + '">Ma ei too</button></div>' : '') +
         '</div><div class="tegevus">';
       if (mina && !minaToon) h += '<button class="nupp vaike pea" data-toon="' + a.id + '">Mina toon</button>';
-      if (d.admin) h += '<select class="nupp vaike" data-maara="' + a.id + '" style="padding:4px 6px;max-width:120px"><option value="">Määra…</option>' + d.inimesed.filter(function (i) { return !a.toojad.some(function (t) { return t.inimene_id === i.id; }); }).map(function (i) { return '<option value="' + i.id + '">' + esc(i.nimi) + '</option>'; }).join('') + '</select>';
+      if (d.admin) h += '<select class="nupp vaike" data-maara="' + a.id + '" style="padding:4px 6px;max-width:120px"><option value="">Määra…</option>' + d.inimesed.filter(function (i) { return !a.toojad.some(function (t) { return t.inimene_id === i.id; }); }).map(function (i) { return '<option value="' + i.id + '">' + esc(i.nimi) + '</option>'; }).join('') + '<option value="muu">Keegi teine… (nt vanaema)</option></select>';
       if (a.saab_kustutada) h += '<button class="nupp vaike ohtlik" data-laudx="' + a.id + '" title="Eemalda">✕</button>';
       h += '</div></div>';
     });
@@ -775,7 +776,10 @@ function seo() {
     };
   });
   $$('[data-toolkulu]').forEach(function (b) { b.onclick = function () { var a = S.data.laud.find(function (x) { return x.id === Number(b.dataset.toolkulu); }); kuluVorm(null, { nimetus: a.nimi }); }; });
-  $$('[data-maara]').forEach(function (s0) { s0.onchange = function () { if (!s0.value) return; api('/laud/' + s0.dataset.maara + '/toon', { json: { inimene_id: Number(s0.value) } }).then(function () { laadi(true); }); }; });
+  $$('[data-muux]').forEach(function (x) { x.onclick = function () { api('/laud/' + x.dataset.muux + '/muu-tooja', { meetod: 'PUT', json: { nimi: '' } }).then(function () { laadi(true); }); }; });
+  $$('[data-maara]').forEach(function (s0) { s0.onchange = function () { if (!s0.value) return;
+    if (s0.value === 'muu') { s0.value = ''; kysiTeksti('Kes toob? (keegi, kes pole osaleja)', 'Vanaema', 'Salvesta').then(function (n) { if (n) api('/laud/' + s0.dataset.maara + '/muu-tooja', { meetod: 'PUT', json: { nimi: n } }).then(function () { toast(n + ' märgitud ❤️'); laadi(true); }); }); return; }
+    api('/laud/' + s0.dataset.maara + '/toon', { json: { inimene_id: Number(s0.value) } }).then(function () { laadi(true); }); }; });
   $$('[data-laudx]').forEach(function (b) { b.onclick = function () { var a = S.data.laud.find(function (x) { return x.id === Number(b.dataset.laudx); }); kysi('Eemaldad „' + a.nimi + '“ nimekirjast?', 'Eemalda').then(function (ok) { if (ok) api('/laud/' + a.id, { meetod: 'DELETE' }).then(function (r) { if (!r.ok) toast(r.veateade); laadi(true); }); }); }; });
   var ar = $('#anna-rahakotid'); if (ar) ar.onclick = function () {
     ar.disabled = true;

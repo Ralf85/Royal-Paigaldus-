@@ -212,6 +212,7 @@ async function looTabelid() {
       loodud TIMESTAMPTZ DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS kj_laud_yritus ON kj_laud(yritus_id);
+    ALTER TABLE kj_laud ADD COLUMN IF NOT EXISTS muu_tooja VARCHAR(60) NOT NULL DEFAULT '';   -- tooja, kes pole osaleja (nt vanaema)
     CREATE TABLE IF NOT EXISTS kj_laud_toojad (
       id SERIAL PRIMARY KEY,
       asi_id INTEGER NOT NULL REFERENCES kj_laud(id) ON DELETE CASCADE,
@@ -816,13 +817,14 @@ router.get('/yritus', async (req, res) => {
 // Minu andmed: IBAN (näeb ainult see, kes peab mulle maksma), e-post teadete jaoks
 // ── KES MIDA TOOB ─────────────────────────────────────────────────────────
 async function laeLaud(yid, kj) {
-  const a = (await pool.query(`SELECT l.id, l.nimi, l.markus, l.lisaja_inimene_id, l.lisaja_admin, i.nimi AS lisaja_nimi FROM kj_laud l LEFT JOIN kj_inimesed i ON i.id=l.lisaja_inimene_id
+  const a = (await pool.query(`SELECT l.id, l.nimi, l.markus, l.muu_tooja, l.lisaja_inimene_id, l.lisaja_admin, i.nimi AS lisaja_nimi FROM kj_laud l LEFT JOIN kj_inimesed i ON i.id=l.lisaja_inimene_id
     WHERE l.yritus_id=$1 AND NOT l.kustutatud ORDER BY l.jarjekord, l.id`, [yid])).rows;
   const t = (await pool.query(`SELECT t.asi_id, t.inimene_id, t.markus, i.nimi FROM kj_laud_toojad t JOIN kj_inimesed i ON i.id=t.inimene_id JOIN kj_laud l ON l.id=t.asi_id
     WHERE l.yritus_id=$1 ORDER BY t.id`, [yid])).rows;
   return a.map(x => {
     const toojad = t.filter(y => y.asi_id === x.id).map(y => ({ inimene_id: y.inimene_id, nimi: y.nimi, markus: y.markus }));
     const oma = kj.inimene && x.lisaja_inimene_id === kj.inimene.id && !x.lisaja_admin;
+    if (x.muu_tooja) toojad.unshift({ inimene_id: null, nimi: x.muu_tooja, markus: '', muu: true });
     return { id: x.id, nimi: x.nimi, markus: x.markus, toojad, soovitas: x.lisaja_admin ? null : x.lisaja_nimi,
       saab_kustutada: kj.admin || (oma && !toojad.some(y => !kj.inimene || y.inimene_id !== kj.inimene.id)) };
   });
@@ -841,6 +843,13 @@ router.post('/laud', async (req, res) => {
     await logi(c, kj.yid, kj.nimi, 'laud', `„Kes mida toob“ nimekirja lisati: ${read.join(', ')}`);
   });
   res.json({ ok: true, n: read.length });
+});
+// Admin: tooja, kes pole ürituse osaleja (nt vanaema). Tühi tekst eemaldab.
+router.put('/laud/:id(\\d+)/muu-tooja', noudaAdmin, async (req, res) => {
+  const nimi = tekst(req.body.nimi, 60);
+  const r0 = await pool.query('UPDATE kj_laud SET muu_tooja=$1 WHERE id=$2 AND yritus_id=$3 RETURNING nimi', [nimi, Number(req.params.id), req.kj.yid]);
+  if (r0.rowCount) await logi(pool, req.kj.yid, req.kj.nimi, 'laud', nimi ? `${nimi} toob: ${r0.rows[0].nimi}` : `„${r0.rows[0].nimi}“: muu tooja eemaldati`);
+  res.json({ ok: !!r0.rowCount });
 });
 router.put('/laud/:id(\\d+)', noudaAdmin, async (req, res) => {
   const nimi = tekst(req.body.nimi, 100);
