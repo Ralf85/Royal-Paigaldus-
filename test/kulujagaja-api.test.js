@@ -397,6 +397,18 @@ const kpt = new Date().toISOString().slice(0, 10);
   x = await RAUL('POST', '/laud', { nimed: 'a\nb\nc\nd\ne\nf' }); assert.ok(!x.ok);
   ok('„Kes mida toob“: admin teeb nimekirja, osaleja märgib/loobub, soovitab, admin määrab teise eest');
 
+  // ── Lühikesed lingid ──
+  const kL = await A('POST', `/admin/inimesed/${i6('Raul')}/kutse`, {});
+  assert.ok(/^raul-[a-z0-9]{6}$/.test(kL.kood), kL.kood);
+  let rr = await fetch(BASE + '/k/' + kL.kood, { redirect: 'manual' });
+  assert.strictEqual(rr.status, 302); assert.strictEqual(rr.headers.get('location'), '/kj/' + kL.voti);
+  rr = await fetch(BASE + '/k/raul-zzzzzz', { redirect: 'manual' }); assert.strictEqual(rr.headers.get('location'), '/kj/' + '0'.repeat(32));
+  const kut6 = (await Y6('GET', '/yritus')).haldus.kutsed.find(k => k.inimene_id === i6('Raul'));
+  await A('DELETE', '/admin/kutsed/' + kut6.id);
+  rr = await fetch(BASE + '/k/' + kL.kood, { redirect: 'manual' }); assert.strictEqual(rr.headers.get('location'), '/kj/' + '0'.repeat(32));
+  const kLiisu = await A('POST', `/admin/inimesed/${i6('Liisu')}/kutse`, {}); assert.ok(kLiisu.kood.startsWith('liisu-'));
+  ok('lühikesed kutselingid /k/<nimi-xxxxxx>: suunavad, tühistatud ei kehti');
+
   // Kontrollnäite andmed ekraanitestideks
   console.log('\nTESTI_ANDMED ' + JSON.stringify({ yid, ralf_voti: null }));
   console.log(`\n${n} kontrolli läbitud`);

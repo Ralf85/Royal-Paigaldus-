@@ -453,6 +453,8 @@ function kaasHtml(y, lisa) {
     '<div class="sisu"><h1>' + esc(y.nimi) + '</h1><div class="meta">' + (y.algus ? '<span>' + esc(lyhikp(y.algus) + (y.lopp ? ' – ' + lyhikp(y.lopp) : '')) + '</span>' : '') +
     (y.olek ? '<span class="kiip' + (y.olek === 'lopetatud' ? ' kuld' : '') + '">' + (y.olek === 'avatud' ? '● Avatud' : '✓ Lõpetatud') + '</span>' : '') + '</div></div></div>';
 }
+function kutseLink(k) { var b = S.data.avalik_url.replace('://royalco.ee', '://www.royalco.ee'); return k.kood ? b + '/k/' + k.kood : b + '/kj/' + k.voti; }
+// Kutselingi kuvamine: näita lühikest aadressi ka nupu kõrval
 function minuRk() { return S.data.mina && S.data.mina.rahakott_id ? rk(S.data.mina.rahakott_id) : null; }
 
 function joonista() {
@@ -680,8 +682,9 @@ function haldusHtml() {
       '<select data-tosta="' + i.id + '"><option value="">' + (i.rahakott_id ? '' : 'Rahakott valimata') + '</option>' +
       d.rahakotid.map(function (r) { return '<option value="' + r.id + '"' + (r.id === i.rahakott_id ? ' selected' : '') + '>' + esc(r.nimi) + (r.tyyp === 'leibkond' ? ' (ühine)' : '') + '</option>'; }).join('') +
       (i.rahakott_id && rk(i.rahakott_id).tyyp === 'isiklik' && rk(i.rahakott_id).nimi === i.nimi ? '' : '<option value="oma">+ Uus oma rahakott</option>') + '</select></div>' +
+      (kutse ? '<div class="hall" style="font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all">' + esc(kutseLink(kutse).replace(/^https?:\/\//, '')) + '</div>' : '') +
       '<div class="hall">' + (hd.emailid[i.id] ? esc(hd.emailid[i.id]) + ' · ' : '') + (ses ? 'avatud ' + ses.n + ' seadmes' : 'pole veel avanud') + (i.iban_jagatud ? ' · IBAN jagatud' : '') + '</div><div class="r2">';
-    if (kutse) h += '<button class="nupp vaike pea" data-kop="' + esc(base + '/kj/' + kutse.voti) + '">Kopeeri link</button><button class="nupp vaike" data-kutse="' + i.id + '">Uus link</button><button class="nupp vaike ohtlik" data-tyhista-kutse="' + kutse.id + '">Tühista</button>';
+    if (kutse) h += '<button class="nupp vaike pea" data-kop="' + esc(kutseLink(kutse)) + '">Kopeeri link</button><button class="nupp vaike" data-kutse="' + i.id + '">Uus link</button><button class="nupp vaike ohtlik" data-tyhista-kutse="' + kutse.id + '">Tühista</button>';
     else h += '<button class="nupp vaike pea" data-kutse="' + i.id + '">Loo kutselink</button>';
     h += '<button class="nupp vaike" data-muuda-inim="' + i.id + '">Muuda</button></div></div>';
   });
@@ -697,7 +700,7 @@ function haldusHtml() {
       var k = hd.kutsed.find(function (x) { return x.tyyp === 'pere' && x.rahakott_id === r.id; });
       h += '<div class="inim"><div class="r1">' + ava(r, true) + '<span class="n">' + esc(r.nimi) + '</span><span class="hall">' + (r.lubab_liitumist ? 'liitumine lubatud' : 'liitumine suletud') + '</span></div>' +
         '<div class="hall">' + esc(r.liikmed.map(function (i) { return inim(i).nimi; }).join(', ') || 'liikmeid pole') + '</div><div class="r2">' +
-        (k ? '<button class="nupp vaike pea" data-kop="' + esc(base + '/kj/' + k.voti) + '">Kopeeri pere link</button><button class="nupp vaike" data-perekutse="' + r.id + '">Uus pere link</button><button class="nupp vaike ohtlik" data-tyhista-kutse="' + k.id + '">Tühista</button>'
+        (k ? '<button class="nupp vaike pea" data-kop="' + esc(kutseLink(k)) + '">Kopeeri pere link</button><button class="nupp vaike" data-perekutse="' + r.id + '">Uus pere link</button><button class="nupp vaike ohtlik" data-tyhista-kutse="' + k.id + '">Tühista</button>'
           : '<button class="nupp vaike" data-perekutse="' + r.id + '">Loo pere kutselink</button>') +
         '<button class="nupp vaike" data-muuda-rk="' + r.id + '">Muuda</button></div></div>';
     });
@@ -881,11 +884,11 @@ function seoHaldus() {
       var uus = b.textContent.indexOf('Uus') === 0;
       (uus ? kysi('Luua uus link? Vana link lakkab töötamast ja sellega avatud seadmed logitakse välja.', 'Loo uus link') : Promise.resolve(true)).then(function (ok) {
         if (!ok) return;
-        api('/admin/inimesed/' + b.dataset.kutse + '/kutse', { json: {} }).then(function (r) { if (r.ok) { kopeeri(d.avalik_url + '/kj/' + r.voti); toast('Link loodud ja kopeeritud'); } laadi(true); });
+        api('/admin/inimesed/' + b.dataset.kutse + '/kutse', { json: {} }).then(function (r) { if (r.ok) { kopeeri(kutseLink(r)); toast('Link loodud ja kopeeritud'); } laadi(true); });
       });
     };
   });
-  $$('[data-perekutse]').forEach(function (b) { b.onclick = function () { api('/admin/rahakotid/' + b.dataset.perekutse + '/kutse', { json: {} }).then(function (r) { if (!r.ok) return toast(r.veateade); kopeeri(d.avalik_url + '/kj/' + r.voti); toast('Pere link loodud ja kopeeritud'); laadi(true); }); }; });
+  $$('[data-perekutse]').forEach(function (b) { b.onclick = function () { api('/admin/rahakotid/' + b.dataset.perekutse + '/kutse', { json: {} }).then(function (r) { if (!r.ok) return toast(r.veateade); kopeeri(kutseLink(r)); toast('Pere link loodud ja kopeeritud'); laadi(true); }); }; });
   $$('[data-tyhista-kutse]').forEach(function (b) { b.onclick = function () { kysi('Tühistad lingi? Sellega avatud seadmed logitakse välja.', 'Tühista link').then(function (ok) { if (ok) api('/admin/kutsed/' + b.dataset.tyhistaKutse, { meetod: 'DELETE' }).then(function () { laadi(true); }); }); }; });
   $$('[data-muuda-inim]').forEach(function (b) {
     b.onclick = function () {

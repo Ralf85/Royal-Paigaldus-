@@ -212,6 +212,7 @@ async function looTabelid() {
       loodud TIMESTAMPTZ DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS kj_laud_yritus ON kj_laud(yritus_id);
+    ALTER TABLE kj_kutsed ADD COLUMN IF NOT EXISTS kood VARCHAR(40) UNIQUE;   -- lühike link /k/<kood>, nt raul-x7k2m9
     ALTER TABLE kj_laud ADD COLUMN IF NOT EXISTS muu_tooja VARCHAR(60) NOT NULL DEFAULT '';   -- tooja, kes pole osaleja (nt vanaema)
     CREATE TABLE IF NOT EXISTS kj_laud_toojad (
       id SERIAL PRIMARY KEY,
@@ -230,9 +231,22 @@ async function looTabelid() {
     ALTER TABLE kj_rahakotid ADD COLUMN IF NOT EXISTS pilt_public_id TEXT;
   `);
 }
+// Lühikood: nimi (ilma täpitähtedeta) + 6 juhuslikku märki. Ära arvata ei saa (~2 miljardit varianti nime kohta).
+function uusKood(nimi) {
+  const t = String(nimi || 'kutse').toLowerCase().replace(/õ/g, 'o').replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/š/g, 's').replace(/ž/g, 'z')
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 20) || 'kutse';
+  const tahed = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let x = ''; const b = crypto.randomBytes(6);
+  for (let i = 0; i < 6; i++) x += tahed[b[i] % tahed.length];
+  return t + '-' + x;
+}
+async function lisaKoodid() {
+  const r = await pool.query(`SELECT k.id, COALESCE(i.nimi, rr.nimi) AS nimi FROM kj_kutsed k LEFT JOIN kj_inimesed i ON i.id=k.inimene_id LEFT JOIN kj_rahakotid rr ON rr.id=k.rahakott_id WHERE k.kood IS NULL AND k.aktiivne`);
+  for (const k of r.rows) await pool.query('UPDATE kj_kutsed SET kood=$1 WHERE id=$2', [uusKood(k.nimi), k.id]);
+}
 let valmisLubadus = null;
 function valmis() {
-  if (!valmisLubadus) valmisLubadus = looTabelid().catch(e => { valmisLubadus = null; throw e; });
+  if (!valmisLubadus) valmisLubadus = looTabelid().then(lisaKoodid).catch(e => { valmisLubadus = null; throw e; });
   return valmisLubadus;
 }
 router.use((req, res, next) => { valmis().then(() => next(), next); });
@@ -416,7 +430,7 @@ async function vaade(yid, kj, req) {
     laud: await laeLaud(yid, kj)
   };
   if (kj.admin) {
-    const k = await pool.query('SELECT id, tyyp, inimene_id, rahakott_id, voti, aktiivne FROM kj_kutsed WHERE yritus_id=$1 AND aktiivne ORDER BY id', [yid]);
+    const k = await pool.query('SELECT id, tyyp, inimene_id, rahakott_id, voti, kood, aktiivne FROM kj_kutsed WHERE yritus_id=$1 AND aktiivne ORDER BY id', [yid]);
     const s = await pool.query(`SELECT inimene_id, COUNT(*)::int AS n, MAX(viimati) AS viimati FROM kj_seansid WHERE yritus_id=$1 AND kinnitatud GROUP BY 1`, [yid]);
     v.haldus = {
       kutsed: k.rows,
@@ -775,8 +789,10 @@ async function looKutse(c, yid, tyyp, inimeneId, rahakottId) {
   const vanad = await c.query(`UPDATE kj_kutsed SET aktiivne=false WHERE yritus_id=$1 AND tyyp=$2 AND aktiivne AND ${tyyp === 'isik' ? 'inimene_id' : 'rahakott_id'}=$3 RETURNING id`,
     [yid, tyyp, tyyp === 'isik' ? inimeneId : rahakottId]);
   const voti = uusVoti();
-  await c.query('INSERT INTO kj_kutsed (yritus_id, tyyp, inimene_id, rahakott_id, voti) VALUES ($1,$2,$3,$4,$5)', [yid, tyyp, inimeneId || null, rahakottId || null, voti]);
-  return { voti, asendas: vanad.rowCount };
+  const nimi = (await c.query(tyyp === 'isik' ? 'SELECT nimi FROM kj_inimesed WHERE id=$1' : 'SELECT nimi FROM kj_rahakotid WHERE id=$1', [tyyp === 'isik' ? inimeneId : rahakottId])).rows[0];
+  const kood = uusKood(nimi && nimi.nimi);
+  await c.query('INSERT INTO kj_kutsed (yritus_id, tyyp, inimene_id, rahakott_id, voti, kood) VALUES ($1,$2,$3,$4,$5,$6)', [yid, tyyp, inimeneId || null, rahakottId || null, voti, kood]);
+  return { voti, kood, asendas: vanad.rowCount };
 }
 router.post('/admin/inimesed/:id(\\d+)/kutse', noudaAdmin, async (req, res) => {
   const i = (await pool.query('SELECT id, nimi, yritus_id FROM kj_inimesed WHERE id=$1', [Number(req.params.id)])).rows[0];
@@ -786,7 +802,7 @@ router.post('/admin/inimesed/:id(\\d+)/kutse', noudaAdmin, async (req, res) => {
     await logi(c, i.yritus_id, 'Admin', 'kutse', k.asendas ? `${i.nimi}: uus kutselink (vana tühistati)` : `${i.nimi}: kutselink loodud`);
     return k;
   });
-  res.json({ ok: true, voti: r.voti });
+  res.json({ ok: true, voti: r.voti, kood: r.kood });
 });
 router.post('/admin/rahakotid/:id(\\d+)/kutse', noudaAdmin, async (req, res) => {
   const r0 = (await pool.query('SELECT id, nimi, yritus_id, tyyp FROM kj_rahakotid WHERE id=$1', [Number(req.params.id)])).rows[0];
@@ -797,7 +813,7 @@ router.post('/admin/rahakotid/:id(\\d+)/kutse', noudaAdmin, async (req, res) => 
     await logi(c, r0.yritus_id, 'Admin', 'kutse', `„${r0.nimi}“: pere kutselink ${k.asendas ? 'uuendatud' : 'loodud'}`);
     return k;
   });
-  res.json({ ok: true, voti: r.voti });
+  res.json({ ok: true, voti: r.voti, kood: r.kood });
 });
 router.delete('/admin/kutsed/:id(\\d+)', noudaAdmin, async (req, res) => {
   const r = await pool.query('UPDATE kj_kutsed SET aktiivne=false WHERE id=$1 RETURNING yritus_id', [Number(req.params.id)]);
@@ -1218,7 +1234,7 @@ router.post('/lopeta', noudaAdmin, async (req, res) => {
     const eelJaak = eel ? eel.read.map((r, idx) => Object.assign({}, r, {
       summa: r.summa - t.maksed.filter(m => m.plaan_id === eel.id && m.rida === idx && m.olek === 'kinnitatud').reduce((a, m) => a + m.summa, 0)
     })).filter(r => r.summa > 0) : [];
-    const kutsed = (await c.query(`SELECT inimene_id, voti FROM kj_kutsed WHERE yritus_id=$1 AND tyyp='isik' AND aktiivne`, [kj.yid])).rows;
+    const kutsed = (await c.query(`SELECT inimene_id, voti, kood FROM kj_kutsed WHERE yritus_id=$1 AND tyyp='isik' AND aktiivne`, [kj.yid])).rows;
     let teateid = 0;
     for (const i of t.inimesed) {
       if (!i.rahakott_id) continue;
@@ -1227,7 +1243,7 @@ router.post('/lopeta', noudaAdmin, async (req, res) => {
       const rk = t.rahakotid.find(x => x.id === i.rahakott_id);
       const kutse = kutsed.find(k => k.inimene_id === i.id);
       const liikmeid = t.inimesed.filter(x => x.rahakott_id === rk.id).length;
-      const tt = teateTekst(y, rk, seis.eelvaadePlaan, rkNimi, liikmeid, kutse ? `${base}/kj/${kutse.voti}` : '', versioon);
+      const tt = teateTekst(y, rk, seis.eelvaadePlaan, rkNimi, liikmeid, kutse ? (kutse.kood ? `${base}/k/${kutse.kood}` : `${base}/kj/${kutse.voti}`) : '', versioon);
       const epost = !i.email ? 'pole_aadressi' : (process.env.RESEND_API_KEY && process.env.RESEND_FROM ? 'saatmisel' : 'pole_seadistatud');
       const ins = await c.query(`INSERT INTO kj_teated (yritus_id, plaan_id, inimene_id, pealkiri, tekst, epost) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (plaan_id, inimene_id) DO NOTHING`,
         [kj.yid, p, i.id, tt.pea, tt.t, epost]);
@@ -1354,6 +1370,14 @@ router.get('/csv', noudaAdmin, async (req, res) => {
   res.set('Content-Type', 'text/csv; charset=utf-8').set('Content-Disposition', failiPais(`${t.yritus.nimi} kulud.csv`)).send(csvFail(read));
 });
 
+// Lühike link /k/<kood> -> suunab isikliku/pere kutse lehele. Tundmatu või tühistatud -> „Kutse ei kehti“.
+async function lyhilink(req, res) {
+  await valmis();
+  const kood = String(req.params.kood || '').toLowerCase();
+  const k = /^[a-z0-9-]{3,40}$/.test(kood) ? (await pool.query(`SELECT k.voti FROM kj_kutsed k JOIN kj_yritused y ON y.id=k.yritus_id AND y.kustutatud IS NULL WHERE k.kood=$1 AND k.aktiivne`, [kood])).rows[0] : null;
+  res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-store');
+  res.redirect(302, '/kj/' + (k ? k.voti : '0'.repeat(32)));
+}
 // Lehe serveerimine: /kj/<võti> (isiklik või pere kutse) ja /kulujagaja/<id> (admin)
 function leht(req, res) {
   res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache');
@@ -1361,4 +1385,4 @@ function leht(req, res) {
 }
 
 module.exports = router;
-Object.assign(module.exports, { leht, valmis, _test: { onIban, juhised, teateTekst } });
+Object.assign(module.exports, { leht, lyhilink, valmis, _test: { onIban, juhised, teateTekst } });

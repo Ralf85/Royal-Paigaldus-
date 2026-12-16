@@ -187,6 +187,7 @@ app.use('/api/kulujagaja', kulujagaja);
 app.get(['/kulujagaja-admin', '/kulujagaja'], kulujagaja.leht);
 app.get('/kulujagaja/:id(\\d+)', kulujagaja.leht);
 app.get('/kj/:voti([a-f0-9]{32})', kulujagaja.leht);
+app.get('/k/:kood', kulujagaja.lyhilink);   // lühike kutselink: www.royalco.ee/k/raul-x7k2m9
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/tootaja', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tootaja.html')));
 app.get('/admin-login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-login.html')));
