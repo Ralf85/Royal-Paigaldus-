@@ -379,6 +379,24 @@ const kpt = new Date().toISOString().slice(0, 10);
   assert.strictEqual(v6.kulud.find(k => k.id === kVein).kategooria, 'toit');
   ok('kategooria: valitud, automaatne arvamine nimetusest, hilisem parandus');
 
+  // ── Kes mida toob ──
+  x = await Y6('POST', '/laud', { nimed: 'Hapukapsas\nVerivorst\nPiparkoogid' }); assert.strictEqual(x.n, 3);
+  const RAUL = G((await req('POST', `/kutse/${(await A('POST', `/admin/inimesed/${i6('Raul')}/kutse`, {})).voti}/ava`, {})).token);
+  let L = (await RAUL('GET', '/yritus')).laud;
+  assert.strictEqual(L.length, 3); assert.ok(L.every(a => !a.toojad.length && !a.saab_kustutada));
+  x = await RAUL('POST', `/laud/${L[0].id}/toon`, { markus: 'suur pott' }); assert.ok(x.ok);
+  x = await RAUL('POST', '/laud', { nimed: 'Jõhvikamoos' }); assert.ok(x.ok);
+  x = await Y6('POST', `/laud/${L[1].id}/toon`, { inimene_id: i6('Liisu') }); assert.ok(x.ok);
+  L = (await RAUL('GET', '/yritus')).laud;
+  assert.deepStrictEqual(L[0].toojad.map(t => [t.nimi, t.markus]), [['Raul', 'suur pott']]);
+  assert.deepStrictEqual(L[1].toojad.map(t => t.nimi), ['Liisu']);
+  const moos = L.find(a => a.nimi === 'Jõhvikamoos'); assert.ok(moos.saab_kustutada && moos.soovitas === 'Raul');
+  x = await RAUL('DELETE', '/laud/' + L[1].id); assert.ok(!x.ok);
+  x = await RAUL('POST', `/laud/${L[0].id}/toon`, { ei: true }); assert.ok(x.ok);
+  assert.strictEqual((await RAUL('GET', '/yritus')).laud[0].toojad.length, 0);
+  x = await RAUL('POST', '/laud', { nimed: 'a\nb\nc\nd\ne\nf' }); assert.ok(!x.ok);
+  ok('„Kes mida toob“: admin teeb nimekirja, osaleja märgib/loobub, soovitab, admin määrab teise eest');
+
   // Kontrollnäite andmed ekraanitestideks
   console.log('\nTESTI_ANDMED ' + JSON.stringify({ yid, ralf_voti: null }));
   console.log(`\n${n} kontrolli läbitud`);

@@ -199,6 +199,27 @@ async function looTabelid() {
     ALTER TABLE kj_yritused ADD COLUMN IF NOT EXISTS kustutatud TIMESTAMPTZ;
     ALTER TABLE kj_rahakotid ADD COLUMN IF NOT EXISTS pilt_url TEXT;
     ALTER TABLE kj_kulud ADD COLUMN IF NOT EXISTS kategooria VARCHAR(12);   -- NULL = valimata, siis arvatakse nimetuse järgi
+    -- KES MIDA TOOB: ühine nimekiri (laud, tarvikud), et asjad ei kattuks ega jääks puudu. Raha ei mõjuta.
+    CREATE TABLE IF NOT EXISTS kj_laud (
+      id SERIAL PRIMARY KEY,
+      yritus_id INTEGER NOT NULL REFERENCES kj_yritused(id) ON DELETE CASCADE,
+      nimi VARCHAR(100) NOT NULL,
+      markus VARCHAR(200) NOT NULL DEFAULT '',
+      lisaja_inimene_id INTEGER,
+      lisaja_admin BOOLEAN NOT NULL DEFAULT false,
+      jarjekord INTEGER NOT NULL DEFAULT 0,
+      kustutatud BOOLEAN NOT NULL DEFAULT false,
+      loodud TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS kj_laud_yritus ON kj_laud(yritus_id);
+    CREATE TABLE IF NOT EXISTS kj_laud_toojad (
+      id SERIAL PRIMARY KEY,
+      asi_id INTEGER NOT NULL REFERENCES kj_laud(id) ON DELETE CASCADE,
+      inimene_id INTEGER NOT NULL REFERENCES kj_inimesed(id) ON DELETE CASCADE,
+      markus VARCHAR(120) NOT NULL DEFAULT '',
+      loodud TIMESTAMPTZ DEFAULT NOW(),
+      UNIQUE (asi_id, inimene_id)
+    );
     ALTER TABLE kj_yritused ADD COLUMN IF NOT EXISTS kaas_y INTEGER NOT NULL DEFAULT 55;   -- kaanepildi fookus ülalt alla, %
     -- Vanad isikliku rahakoti osad (ilma inimeseta) seotakse rahakoti ainsa liikmega
     UPDATE kj_osad o SET inimene_id = x.inimene_id FROM (
@@ -390,7 +411,8 @@ async function vaade(yid, kj, req) {
     kulud, kogukulu: seis.kogukulu, plaan, teated, ootel,
     maksed: t.maksed.map(m => ({ id: m.id, kellelt: m.kellelt, kellele: m.kellele, summa: m.summa, olek: m.olek, markis: m.markis, kinnitas: m.kinnitas, loodud: m.loodud, kinnitatud_aeg: m.kinnitatud_aeg,
       saab_kinnitada: m.olek === 'kandsin' && (kj.admin || minuRk === m.kellele), saab_tyhistada: m.olek === 'kandsin' && (kj.admin || minuRk === m.kellelt) })),
-    ajalugu, viisid: VIISID
+    ajalugu, viisid: VIISID,
+    laud: await laeLaud(yid, kj)
   };
   if (kj.admin) {
     const k = await pool.query('SELECT id, tyyp, inimene_id, rahakott_id, voti, aktiivne FROM kj_kutsed WHERE yritus_id=$1 AND aktiivne ORDER BY id', [yid]);
@@ -792,6 +814,67 @@ router.get('/yritus', async (req, res) => {
 });
 
 // Minu andmed: IBAN (näeb ainult see, kes peab mulle maksma), e-post teadete jaoks
+// ── KES MIDA TOOB ─────────────────────────────────────────────────────────
+async function laeLaud(yid, kj) {
+  const a = (await pool.query(`SELECT l.id, l.nimi, l.markus, l.lisaja_inimene_id, l.lisaja_admin, i.nimi AS lisaja_nimi FROM kj_laud l LEFT JOIN kj_inimesed i ON i.id=l.lisaja_inimene_id
+    WHERE l.yritus_id=$1 AND NOT l.kustutatud ORDER BY l.jarjekord, l.id`, [yid])).rows;
+  const t = (await pool.query(`SELECT t.asi_id, t.inimene_id, t.markus, i.nimi FROM kj_laud_toojad t JOIN kj_inimesed i ON i.id=t.inimene_id JOIN kj_laud l ON l.id=t.asi_id
+    WHERE l.yritus_id=$1 ORDER BY t.id`, [yid])).rows;
+  return a.map(x => {
+    const toojad = t.filter(y => y.asi_id === x.id).map(y => ({ inimene_id: y.inimene_id, nimi: y.nimi, markus: y.markus }));
+    const oma = kj.inimene && x.lisaja_inimene_id === kj.inimene.id && !x.lisaja_admin;
+    return { id: x.id, nimi: x.nimi, markus: x.markus, toojad, soovitas: x.lisaja_admin ? null : x.lisaja_nimi,
+      saab_kustutada: kj.admin || (oma && !toojad.some(y => !kj.inimene || y.inimene_id !== kj.inimene.id)) };
+  });
+}
+router.post('/laud', async (req, res) => {
+  const kj = req.kj;
+  const read = (Array.isArray(req.body.nimed) ? req.body.nimed : String(req.body.nimed || req.body.nimi || '').split('\n'))
+    .map(x => tekst(x, 100)).filter(Boolean).slice(0, 60);
+  if (!read.length) return res.json({ ok: false, veateade: 'Kirjuta, mida on vaja' });
+  if (!kj.admin && read.length > 5) return res.json({ ok: false, veateade: 'Lisa korraga kuni 5 asja' });
+  const markus = read.length === 1 ? tekst(req.body.markus, 200) : '';
+  await tehing(async (c) => {
+    let j = (await c.query('SELECT COALESCE(MAX(jarjekord),0) AS j FROM kj_laud WHERE yritus_id=$1', [kj.yid])).rows[0].j;
+    for (const nimi of read) await c.query('INSERT INTO kj_laud (yritus_id, nimi, markus, lisaja_inimene_id, lisaja_admin, jarjekord) VALUES ($1,$2,$3,$4,$5,$6)',
+      [kj.yid, nimi, markus, kj.inimene ? kj.inimene.id : null, kj.admin, ++j]);
+    await logi(c, kj.yid, kj.nimi, 'laud', `„Kes mida toob“ nimekirja lisati: ${read.join(', ')}`);
+  });
+  res.json({ ok: true, n: read.length });
+});
+router.put('/laud/:id(\\d+)', noudaAdmin, async (req, res) => {
+  const nimi = tekst(req.body.nimi, 100);
+  if (!nimi) return res.json({ ok: false, veateade: 'Sisesta nimi' });
+  await pool.query('UPDATE kj_laud SET nimi=$1, markus=$2 WHERE id=$3 AND yritus_id=$4', [nimi, tekst(req.body.markus, 200), Number(req.params.id), req.kj.yid]);
+  res.json({ ok: true });
+});
+router.delete('/laud/:id(\\d+)', async (req, res) => {
+  const kj = req.kj;
+  const laud = await laeLaud(kj.yid, kj), a = laud.find(x => x.id === Number(req.params.id));
+  if (!a) return res.json({ ok: false, veateade: 'Ei leitud' });
+  if (!a.saab_kustutada) return res.json({ ok: false, veateade: 'Seda saab eemaldada admin või see, kes selle lisas' });
+  await pool.query('UPDATE kj_laud SET kustutatud=true WHERE id=$1', [a.id]);
+  await logi(pool, kj.yid, kj.nimi, 'laud', `„Kes mida toob“ nimekirjast eemaldati: ${a.nimi}`);
+  res.json({ ok: true });
+});
+// "Mina toon" / "Ma ei too". Admin võib panna ka kellegi teise nime (inimene_id).
+router.post('/laud/:id(\\d+)/toon', async (req, res) => {
+  const kj = req.kj;
+  const iid = kj.admin && int(req.body.inimene_id) ? int(req.body.inimene_id) : (kj.inimene && kj.inimene.id);
+  if (!iid) return res.json({ ok: false, veateade: 'Vali ürituse seadetes, kes sa ise oled' });
+  const a = (await pool.query('SELECT l.id, l.nimi, i.nimi AS kes FROM kj_laud l JOIN kj_inimesed i ON i.id=$3 AND i.yritus_id=l.yritus_id WHERE l.id=$1 AND l.yritus_id=$2 AND NOT l.kustutatud', [Number(req.params.id), kj.yid, iid])).rows[0];
+  if (!a) return res.json({ ok: false, veateade: 'Ei leitud' });
+  if (req.body.ei === true) {
+    const d = await pool.query('DELETE FROM kj_laud_toojad WHERE asi_id=$1 AND inimene_id=$2', [a.id, iid]);
+    if (d.rowCount) await logi(pool, kj.yid, kj.nimi, 'laud', `${a.kes} ei too enam: ${a.nimi}`);
+  } else {
+    const ins = await pool.query(`INSERT INTO kj_laud_toojad (asi_id, inimene_id, markus) VALUES ($1,$2,$3)
+      ON CONFLICT (asi_id, inimene_id) DO UPDATE SET markus=EXCLUDED.markus RETURNING (xmax = 0) AS uus`, [a.id, iid, tekst(req.body.markus, 120)]);
+    if (ins.rows[0].uus) await logi(pool, kj.yid, kj.nimi, 'laud', `${a.kes} toob: ${a.nimi}`);
+  }
+  res.json({ ok: true });
+});
+
 router.put('/mina', async (req, res) => {
   if (!req.kj.inimene) return res.json({ ok: false, veateade: 'Vali ürituse seadetes, kes sa ise oled' });
   const iban = puhasIban(req.body.iban);
