@@ -1,0 +1,309 @@
+// Kulujagaja API läbitest. AINULT lokaalse arendusserveri vastu (loob testandmeid):
+//   BASE=http://localhost:8099 ADMIN_PIN=1234 node test/kulujagaja-api.test.js
+const assert = require('assert');
+const BASE = process.env.BASE || 'http://localhost:8099';
+if (!/^http:\/\/(localhost|127\.0\.0\.1)/.test(BASE)) { console.error('Ainult lokaalses keskkonnas!'); process.exit(1); }
+let ADMIN;
+let n = 0;
+const ok = (nimi) => { n++; console.log('✓', nimi); };
+async function req(meetod, tee, keha, pais) {
+  const h = Object.assign({}, pais || {});
+  let body;
+  if (keha instanceof FormData) body = keha;
+  else if (keha !== undefined) { h['Content-Type'] = 'application/json'; body = JSON.stringify(keha); }
+  const r = await fetch(BASE + '/api/kulujagaja' + tee, { method: meetod, headers: h, body });
+  const t = await r.text();
+  try { return Object.assign(JSON.parse(t), { _s: r.status }); } catch (e) { return { _s: r.status, _t: t }; }
+}
+const A = (m, t, k) => req(m, t, k, { 'x-session-token': ADMIN });
+const G = (tok) => (m, t, k) => req(m, t, k, { 'x-kj-seanss': tok });
+const kid = () => 'test-' + Math.random().toString(36).slice(2, 12);
+const kpt = new Date().toISOString().slice(0, 10);
+
+(async () => {
+  ADMIN = (await (await fetch(BASE + '/api/auth/admin-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: process.env.ADMIN_PIN || '1234' }) })).json()).token;
+  assert.ok(ADMIN, 'admini sisselogimine');
+
+  // ── Üritus segarežiimis ──
+  const y = await A('POST', '/admin/yritused', { nimi: 'Jõulud 26 (TEST)', reziim: 'segatud', mina: 'Ralf', nimed: 'Annika\nRaido\nMari', teema: 'mets' });
+  assert.ok(y.ok); const yid = y.id;
+  const Y = (m, t, k) => A(m, t + (t.includes('?') ? '&' : '?') + 'yritus=' + yid, k);
+  let v = await Y('GET', '/yritus');
+  const id = nimi => v.inimesed.find(i => i.nimi === nimi).id;
+  assert.strictEqual(v.inimesed.length, 4); assert.ok(v.inimesed.every(i => !i.rahakott_id));
+  ok('segarežiimis inimesed loodud, rahakotid valimata');
+
+  const pere = await A('POST', `/admin/yritused/${yid}/rahakotid`, { nimi: 'Annika ja Raido', lubab_liitumist: true });
+  await A('POST', `/admin/inimesed/${id('Annika')}/tosta`, { rahakott: String(pere.id) });
+  await A('POST', `/admin/inimesed/${id('Ralf')}/tosta`, { rahakott: 'oma' });
+  v = await Y('GET', '/yritus');
+  const rkId = nimi => v.rahakotid.find(r => r.nimi === nimi).id;
+  const ralfRk = rkId('Ralf');
+  ok('leibkond loodud, Annika määratud, Ralf oma rahakott');
+
+  // ── Kutsed: Annika isiklik, Raido pere lingiga (vajab kinnitust), Mari valib ise ──
+  const kA = await A('POST', `/admin/inimesed/${id('Annika')}/kutse`, {});
+  const info = await req('GET', '/kutse/' + kA.voti);
+  assert.strictEqual(info.nimi, 'Annika'); assert.ok(!info.vali_rahakott);
+  const sA = await req('POST', `/kutse/${kA.voti}/ava`, {}); assert.ok(sA.ok);
+  const annika = G(sA.token);
+  // Raido pole veel rahakotis -> pere lingi nimekirjas pole; admin lisab ta leibkonda
+  await A('POST', `/admin/inimesed/${id('Raido')}/tosta`, { rahakott: String(pere.id) });
+  const kP = await A('POST', `/admin/rahakotid/${pere.id}/kutse`, {});
+  const pinfo = await req('GET', '/kutse/' + kP.voti);
+  assert.deepStrictEqual(pinfo.liikmed.map(x => x.nimi).sort(), ['Annika', 'Raido']);
+  const sR = await req('POST', `/kutse/${kP.voti}/ava`, { inimene_id: id('Raido') });
+  assert.ok(sR.ok && sR.ootel);
+  const raido = G(sR.token);
+  let x = await raido('GET', '/yritus'); assert.strictEqual(x._s, 403); assert.ok(x.ootel);
+  ok('pere link: nime valimine ei anna kohe ligipääsu');
+  let va = await annika('GET', '/yritus');
+  const ootel = va.ootel.find(o => o.tyyp === 'seanss'); assert.ok(ootel, 'Annika näeb kinnitamist');
+  x = await raido('POST', `/ootel/seanss/${ootel.id}`, { luba: true }); assert.strictEqual(x._s, 403);
+  x = await annika('POST', `/ootel/seanss/${ootel.id}`, { luba: true }); assert.ok(x.ok);
+  x = await raido('GET', '/yritus'); assert.ok(x.ok); assert.strictEqual(x.mina.nimi, 'Raido');
+  ok('pereliige Annika kinnitas Raido; Raido pääseb ligi');
+  // Võõras pere link ei luba võõra nimega tegutseda
+  x = await req('POST', `/kutse/${kP.voti}/ava`, { inimene_id: id('Ralf') }); assert.ok(!x.ok);
+  ok('pere lingiga ei saa valida kedagi väljastpoolt leibkonda');
+
+  const kM = await A('POST', `/admin/inimesed/${id('Mari')}/kutse`, {});
+  const minfo = await req('GET', '/kutse/' + kM.voti);
+  assert.ok(minfo.vali_rahakott && minfo.vali_rahakott.leibkonnad.length === 1);
+  const sM = await req('POST', `/kutse/${kM.voti}/ava`, { rahakott: 'liitu:' + pere.id }); assert.ok(sM.ok);
+  const mari = G(sM.token);
+  x = await mari('GET', '/yritus'); assert.ok(x.ok); assert.strictEqual(x.mina.rahakott_id, null);
+  x = await mari('POST', '/kulud', { kid: kid(), nimetus: 'X', summa: '5', maksja_inimene_id: id('Mari'), viis: 'koik_rahakotid' });
+  assert.ok(!x.ok);
+  va = await annika('GET', '/yritus');
+  const lt = va.ootel.find(o => o.tyyp === 'liitumine'); assert.ok(lt);
+  await annika('POST', `/ootel/liitumine/${lt.id}`, { luba: false });
+  const sM2 = await req('POST', `/kutse/${kM.voti}/ava`, { rahakott: 'oma' }); assert.ok(sM2.ok);
+  const mari2 = G(sM2.token);
+  x = await mari2('GET', '/yritus'); assert.ok(x.mina.rahakott_id);
+  ok('segarežiim: liitumine vajab luba (tagasi lükatud), siis valis oma rahakoti');
+
+  // ── Kontrollnäide ──
+  // Mari kõrvale (jagame ainult pere ja Ralfi vahel valitud rahakottidega)
+  const k60 = await annika('POST', '/kulud', { kid: kid(), nimetus: 'Liha', summa: '60', kuupaev: kpt, maksja_inimene_id: id('Annika'), viis: 'rahakotid', osalised: [{ rahakott_id: pere.id }, { rahakott_id: ralfRk }] });
+  assert.ok(k60.ok, k60.veateade);
+  const k30 = await raido('POST', '/kulud', { kid: kid(), nimetus: 'Joogid', summa: '30,00', kuupaev: kpt, maksja_inimene_id: id('Raido'), viis: 'rahakotid', osalised: [{ rahakott_id: pere.id }, { rahakott_id: ralfRk }] });
+  assert.ok(k30.ok, k30.veateade);
+  v = await Y('GET', '/yritus');
+  assert.deepStrictEqual(v.plaan.read.map(r => [r.kellelt, r.kellele, r.summa]), [[ralfRk, pere.id, 4500]]);
+  const k = v.kulud.find(z => z.nimetus === 'Joogid');
+  assert.strictEqual(k.maksja_rahakott_id, pere.id); assert.strictEqual(k.lisaja, 'Raido');
+  ok('rahakottide järgi: Ralf maksab perele 45 €; ajalugu näitab, kes ostis ja lisas');
+  // Inimeste järgi (kolm inimest)
+  const inimesed3 = [{ inimene_id: id('Annika') }, { inimene_id: id('Raido') }, { inimene_id: id('Ralf') }];
+  x = await annika('PUT', '/kulud/' + k60.id, { nimetus: 'Liha', summa: '60', kuupaev: kpt, maksja_inimene_id: id('Annika'), viis: 'inimesed', osalised: inimesed3 }); assert.ok(x.ok, x.veateade);
+  x = await annika('PUT', '/kulud/' + k30.id, { nimetus: 'Joogid', summa: '30', kuupaev: kpt, maksja_inimene_id: id('Raido'), viis: 'inimesed', osalised: inimesed3 });
+  assert.ok(!x.ok, 'Annika ei saa muuta Raido lisatud kulu');
+  x = await raido('PUT', '/kulud/' + k30.id, { nimetus: 'Joogid', summa: '30', kuupaev: kpt, maksja_inimene_id: id('Raido'), viis: 'inimesed', osalised: inimesed3 }); assert.ok(x.ok, x.veateade);
+  v = await Y('GET', '/yritus');
+  assert.deepStrictEqual(v.plaan.read.map(r => [r.kellelt, r.kellele, r.summa]), [[ralfRk, pere.id, 3000]]);
+  assert.ok(!v.plaan.read.some(r => r.kellelt === pere.id && r.kellele === pere.id));
+  ok('kolme inimese vahel: Ralf maksab perele 30 €, pere sees ülekannet pole; osaleja muudab ainult oma kirjeid');
+  assert.ok(v.ajalugu.some(a => a.tegevus === 'kulu_muudetud'));
+  ok('muudatused lähevad ajalukku');
+
+  // ── 10 € / 3 ──
+  const k10 = await Y('POST', '/kulud', { kid: kid(), nimetus: 'Kommid', summa: '10', kuupaev: '2026-12-20', maksja_inimene_id: id('Ralf'), viis: 'inimesed', osalised: inimesed3 });
+  v = await Y('GET', '/yritus');
+  const kk = v.kulud.find(z => z.id === k10.id);
+  assert.deepStrictEqual(kk.osad.map(o => o.summa), [334, 333, 333]);
+  assert.strictEqual(kk.lisaja, 'Ralf (admin)');
+  ok('10 € / 3 = 3,34 + 3,33 + 3,33 (admin lisas Ralfina)');
+
+  // ── Topeltklikk ──
+  const sama = kid();
+  const keha = { kid: sama, nimetus: 'Kuusk', summa: '45', kuupaev: '2026-12-19', maksja_inimene_id: id('Ralf'), viis: 'koik_rahakotid' };
+  const [t1, t2, t3] = await Promise.all([Y('POST', '/kulud', keha), Y('POST', '/kulud', keha), Y('POST', '/kulud', keha)]);
+  assert.ok(t1.ok && t2.ok && t3.ok, JSON.stringify([t1, t2, t3]));
+  v = await Y('GET', '/yritus');
+  assert.strictEqual(v.kulud.filter(z => z.nimetus === 'Kuusk').length, 1);
+  const kuusk = v.kulud.find(z => z.nimetus === 'Kuusk');
+  assert.strictEqual(kuusk.osad.length, 3, 'kõik 3 rahakotti (pere, Ralf, Mari)');
+  ok('topeltklikk (3 samaaegset salvestust) -> üks kulu');
+
+  // ── Duplikaadi hoiatus ──
+  x = await Y('POST', '/kulud', Object.assign({}, keha, { kid: kid() }));
+  assert.ok(x.duplikaat && x.sarnased.length === 1);
+  x = await Y('POST', '/kulud', Object.assign({}, keha, { kid: kid(), nimetus: 'Kuusk 2', kinnita_duplikaat: true }));
+  assert.ok(x.ok);
+  ok('võimaliku duplikaadi hoiatus, põhjendatud kordus lubatud');
+  await Y('POST', `/kulud/${x.id}/tyhista`, { pohjus: 'test' });
+
+  // ── Protsendid ──
+  x = await Y('POST', '/kulud', { kid: kid(), nimetus: 'Kink', summa: '100', kuupaev: '2026-12-18', maksja_inimene_id: id('Ralf'), viis: 'protsendid', osalised: [{ rahakott_id: pere.id, protsent: '50' }, { rahakott_id: ralfRk, protsent: '30' }] });
+  assert.ok(!x.ok && /100%/.test(x.veateade));
+  const mariRk = (await mari2('GET', '/yritus')).mina.rahakott_id;
+  x = await Y('POST', '/kulud', { kid: kid(), nimetus: 'Kink', summa: '100', kuupaev: '2026-12-18', maksja_inimene_id: id('Ralf'), viis: 'protsendid', osalised: [{ rahakott_id: pere.id, protsent: '33,33' }, { rahakott_id: ralfRk, protsent: '33,33' }, { rahakott_id: mariRk, protsent: '33,34' }] });
+  assert.ok(x.ok, x.veateade);
+  v = await Y('GET', '/yritus');
+  assert.deepStrictEqual(v.kulud.find(z => z.id === x.id).osad.map(o => o.summa), [3333, 3333, 3334]);
+  ok('protsendid: peavad olema 100%, jaotus sentides täpne');
+
+  // ── Summad ja kulust välja jäetud maksja ──
+  x = await Y('POST', '/kulud', { kid: kid(), nimetus: 'Pere takso', summa: '20', kuupaev: '2026-12-17', maksja_inimene_id: id('Ralf'), viis: 'summad', osalised: [{ rahakott_id: pere.id, summa: '19,99' }] });
+  assert.ok(!x.ok && /vahe/.test(x.veateade));
+  x = await Y('POST', '/kulud', { kid: kid(), nimetus: 'Pere takso', summa: '20', kuupaev: '2026-12-17', maksja_inimene_id: id('Ralf'), viis: 'summad', osalised: [{ rahakott_id: pere.id, summa: '20' }] });
+  assert.ok(x.ok);
+  v = await Y('GET', '/yritus');
+  const takso = v.kulud.find(z => z.id === x.id);
+  assert.deepStrictEqual(takso.osad.map(o => [o.rahakott_id, o.summa]), [[pere.id, 2000]]);
+  ok('summad peavad täpselt klappima; maksja (Ralf) võib kulust välja jääda');
+
+  // ── Valitud seltskond: Mari ja Ralf ──
+  x = await mari2('POST', '/kulud', { kid: kid(), nimetus: 'Kino', summa: '24', kuupaev: '2026-12-16', maksja_inimene_id: id('Mari'), viis: 'rahakotid', osalised: [{ rahakott_id: mariRk }, { rahakott_id: ralfRk }] });
+  assert.ok(x.ok, x.veateade);
+  ok('valitud seltskond');
+
+  // ── Tšekilugeja tõrge + käsitsi salvestus ──
+  const fd = new FormData();
+  fd.append('fail', new Blob([Buffer.from('/9j/4AAQSkZJRgABAQ==', 'base64')], { type: 'image/jpeg' }), 'tsekk.jpg');
+  x = await req('POST', '/loe', fd, { 'x-kj-seanss': sA.token });
+  assert.ok(!x.ok && x.veateade && x.rasi);
+  const fd2 = new FormData();
+  fd2.append('andmed', JSON.stringify({ kid: kid(), nimetus: 'Rimi', summa: '12,35', kuupaev: '2026-12-15', maksja_inimene_id: id('Annika'), viis: 'koik_rahakotid', tsekk_rasi: x.rasi }));
+  fd2.append('tsekk', new Blob([Buffer.from('/9j/4AAQSkZJRgABAQ==', 'base64')], { type: 'image/jpeg' }), 'tsekk.jpg');
+  const kr = await req('POST', '/kulud', fd2, { 'x-kj-seanss': sA.token });
+  assert.ok(kr.ok, kr.veateade); assert.ok(kr.hoiatus);
+  ok('tšekilugeja tõrge („' + x.veateade.slice(0, 50) + '…“) ei takista käsitsi salvestamist');
+  // sama tšekk uuesti -> hoiatus
+  const fd3 = new FormData(); fd3.append('fail', new Blob([Buffer.from('/9j/4AAQSkZJRgABAQ==', 'base64')], { type: 'image/jpeg' }), 'tsekk.jpg');
+  x = await req('POST', '/loe', fd3, { 'x-kj-seanss': sR.token });
+  assert.ok(x.sama_tsekk && x.sama_tsekk.nimetus === 'Rimi');
+  ok('sama tšeki uuesti lugemisel hoiatus');
+  // tšekipildi nähtavus: määrame testis URL-i otse
+  await require('child_process').execSync(`psql -h localhost -p 5433 -U postgres royal -c "UPDATE kj_kulud SET tsekk_url='https://example.test/t.jpg' WHERE id=${kr.id}"`);
+  const naeb = async (f) => (await f('GET', '/yritus')).kulud.find(z => z.id === kr.id);
+  assert.ok((await naeb(annika)).tsekk_url); assert.ok(!(await naeb(raido)).tsekk_url); assert.ok((await naeb(raido)).tsekk); assert.ok((await naeb(Y)).tsekk_url);
+  ok('tšekipilt nähtav ainult lisajale ja adminile');
+
+  // ── Võõra ürituse ligipääs ──
+  const y2 = await A('POST', '/admin/yritused', { nimi: 'Reis (TEST)', reziim: 'eraldi', nimed: 'Ott' });
+  const v2 = await A('GET', '/yritus?yritus=' + y2.id);
+  const ott = v2.inimesed[0];
+  const k2 = await A('POST', '/kulud?yritus=' + y2.id, { kid: kid(), nimetus: 'Kütus', summa: '50', maksja_inimene_id: ott.id, viis: 'koik_rahakotid' });
+  assert.ok(k2.ok, k2.veateade);
+  x = await annika('PUT', '/kulud/' + k2.id, { nimetus: 'häkk', summa: '1', maksja_inimene_id: ott.id, viis: 'koik_rahakotid' }); assert.ok(!x.ok);
+  x = await annika('POST', `/kulud/${k2.id}/tyhista`, {}); assert.ok(!x.ok);
+  x = await annika('GET', '/yritus?yritus=' + y2.id); assert.strictEqual(x.yritus.id, yid);
+  x = await annika('POST', '/kulud', { kid: kid(), nimetus: 'häkk', summa: '1', maksja_inimene_id: ott.id, viis: 'koik_rahakotid' }); assert.ok(!x.ok);
+  x = await annika('GET', '/admin/yritused'); assert.strictEqual(x._s, 401);
+  x = await annika('GET', '/csv'); assert.strictEqual(x._s, 401);
+  x = await annika('POST', '/lopeta', {}); assert.strictEqual(x._s, 401);
+  let r0 = await fetch(BASE + '/api/admin/tootajad', { headers: { 'x-kj-seanss': sA.token } }); assert.ok(r0.status >= 400);
+  r0 = await fetch(BASE + '/api/arved', { headers: { 'x-session-token': sA.token } }); assert.ok(r0.status >= 400);
+  ok('võõra ürituse ja Royalco äriandmete ligipääs keelatud');
+  // Üksik osaleja
+  v = await A('GET', '/lopeta/eelvaade?yritus=' + y2.id);
+  assert.strictEqual(v.read.length, 0);
+  x = await A('POST', '/lopeta?yritus=' + y2.id, { sorm: v.sorm }); assert.ok(x.ok);
+  ok('üksik osaleja: tasakaalus, ülekandeid pole, lõpetamine töötab');
+
+  // ── Ümbertõstmine ei muuda vanu kandeid ──
+  v = await Y('GET', '/yritus');
+  const enne = JSON.stringify(v.kulud.filter(z => !z.tyhistatud).map(z => [z.id, z.maksja_rahakott_id, z.osad]));
+  const saldoEnne = v.rahakotid.map(r => r.id + ':' + r.saldo.saldo).join();
+  x = await A('POST', `/admin/inimesed/${id('Raido')}/tosta`, { rahakott: 'oma' }); assert.ok(x.ok);
+  v = await Y('GET', '/yritus');
+  assert.strictEqual(JSON.stringify(v.kulud.filter(z => !z.tyhistatud).map(z => [z.id, z.maksja_rahakott_id, z.osad])), enne);
+  ok('inimese ümbertõstmine ei muuda vanu kandeid vaikselt');
+  const raidoRk = v.inimesed.find(i => i.nimi === 'Raido').rahakott_id;
+  x = await A('POST', `/admin/inimesed/${id('Raido')}/tosta`, { rahakott: String(pere.id) }); assert.ok(x.ok);
+  v = await Y('GET', '/yritus');
+  assert.strictEqual(v.rahakotid.filter(r => saldoEnne.includes(r.id + ':')).map(r => r.id + ':' + r.saldo.saldo).join(), saldoEnne);
+  assert.ok(v.ajalugu.filter(a => a.tegevus === 'inimene_tostetud').length >= 2);
+  ok('tagasi tõstmine, saldod samad; tõstmised on ajaloos');
+  void raidoRk;
+
+  // ── IBAN ──
+  x = await annika('PUT', '/mina', { iban: 'EE38 2200 2210 2014 5686' }); assert.ok(!x.ok, 'vigane kontrollnumber');
+  x = await annika('PUT', '/mina', { iban: 'EE382200221020145685', iban_saaja: 'Annika Tamm' }); assert.ok(x.ok, x.veateade);
+
+  // ── Lõpetamine ──
+  const RALF = G((await req('POST', `/kutse/${(await A('POST', `/admin/inimesed/${id('Ralf')}/kutse`, {})).voti}/ava`, {})).token);
+  let e = await Y('GET', '/lopeta/eelvaade');
+  await annika('POST', '/kulud', { kid: kid(), nimetus: 'Hiline', summa: '1', kuupaev: '2026-12-01', maksja_inimene_id: id('Annika'), viis: 'koik_rahakotid' });
+  x = await Y('POST', '/lopeta', { sorm: e.sorm }); assert.ok(!x.ok && x.muutus);
+  ok('kui andmed muutusid pärast eelvaadet, lõpetamine keeldub');
+  e = await Y('GET', '/lopeta/eelvaade');
+  const [l1, l2] = await Promise.all([Y('POST', '/lopeta', { sorm: e.sorm }), Y('POST', '/lopeta', { sorm: e.sorm })]);
+  assert.ok(l1.ok && l2.ok); assert.ok(l1.juba || l2.juba);
+  let teated = await Y('GET', '/teated');
+  const t1n = teated.teated.length;
+  assert.strictEqual(t1n, 4);
+  assert.ok(teated.teated.every(t => t.epost === 'pole_seadistatud' || t.epost === 'pole_aadressi'));
+  const pereTeade = teated.teated.find(t => t.nimi === 'Annika');
+  assert.ok(/ühine rahakott/i.test(pereTeade.tekst) && /üks makse/i.test(pereTeade.tekst), pereTeade.tekst);
+  ok('lõpetamine: topeltklikk ei tekita topeltteateid; e-posti ei näidata saadetuna; ühise rahakoti kohustus ühe maksena');
+  x = await annika('POST', '/kulud', { kid: kid(), nimetus: 'Liiga hilja', summa: '1', maksja_inimene_id: id('Annika'), viis: 'koik_rahakotid' }); assert.ok(!x.ok);
+  x = await annika('PUT', '/kulud/' + k60.id, { nimetus: 'X', summa: '1', maksja_inimene_id: id('Annika'), viis: 'koik_rahakotid' }); assert.ok(!x.ok);
+  ok('lõpetatud üritusel kulud lukus');
+
+  // ── Maksed ──
+  x = await RALF('PUT', '/mina', { iban: 'EE471000001020145685', iban_saaja: 'Ralf' }); assert.ok(x.ok, x.veateade);
+  let vr = await annika('GET', '/yritus');
+  const rida = vr.plaan.read.find(r => r.kellelt === pere.id && r.kellele === ralfRk);
+  assert.ok(rida && rida.minu === 'maksan', JSON.stringify(vr.plaan.read));
+  assert.deepStrictEqual(rida.iban.map(i => i.iban), ['EE471000001020145685']);
+  assert.ok(rida.selgitus.includes('Annika ja Raido → Ralf'));
+  const vMari = await mari2('GET', '/yritus');
+  assert.ok(vMari.plaan.read.filter(r => !r.minu).every(r => r.iban.length === 0));
+  const vAdm = await A('GET', '/yritus?yritus=' + y2.id);
+  assert.ok(vAdm.plaan.read.every(r => r.iban.length === 0));
+  ok('IBAN nähtav ainult makse tegijale ja saajale (Mari ei näe pere makse oma)');
+  x = await RALF('POST', '/maksed', { kid: kid(), rida: rida.idx }); assert.ok(!x.ok, 'saaja ei saa märkida maksjana');
+  const mk = kid();
+  const [m1, m2] = await Promise.all([raido('POST', '/maksed', { kid: mk, rida: rida.idx }), raido('POST', '/maksed', { kid: mk, rida: rida.idx })]);
+  assert.ok(m1.ok && m2.ok, JSON.stringify([m1, m2]));
+  vr = await RALF('GET', '/yritus');
+  assert.strictEqual(vr.maksed.length, 1);
+  const makse = vr.maksed[0];
+  x = await annika('POST', `/maksed/${makse.id}/kinnita`, {}); assert.ok(!x.ok, 'maksja pool ei saa ise kinnitada');
+  x = await RALF('POST', `/maksed/${makse.id}/kinnita`, {}); assert.ok(x.ok, x.veateade);
+  vr = await RALF('GET', '/yritus');
+  const pereSaldo = vr.rahakotid.find(r => r.id === pere.id).saldo;
+  assert.strictEqual(pereSaldo.saldo, pereSaldo.kulusaldo + rida.summa);
+  assert.strictEqual(pereSaldo.saldo, 0);
+  assert.strictEqual(vr.plaan.read.find(r => r.idx === rida.idx).jaak, 0);
+  ok('„Kandsin üle“ (Raido pere eest, topeltklikk -> üks) ja „Kinnitan laekumise“ (Ralf); allesjäänud saldo õige');
+
+  // ── Taasavamine pärast kinnitatud ülekannet ──
+  x = await Y('POST', '/taasava', { pohjus: '' }); assert.ok(!x.ok);
+  x = await Y('POST', '/taasava', { pohjus: 'Mari kino summa oli vale' }); assert.ok(x.ok);
+  const kino = (await Y('GET', '/yritus')).kulud.find(z => z.nimetus === 'Kino');
+  x = await mari2('PUT', '/kulud/' + kino.id, { nimetus: 'Kino', summa: '31', kuupaev: '2026-12-16', maksja_inimene_id: id('Mari'), viis: 'rahakotid', osalised: [{ rahakott_id: mariRk }, { rahakott_id: ralfRk }] });
+  assert.ok(x.ok, x.veateade);
+  e = await Y('GET', '/lopeta/eelvaade');
+  x = await Y('POST', '/lopeta', { sorm: e.sorm }); assert.ok(x.ok); assert.strictEqual(x.versioon, 2);
+  teated = await Y('GET', '/teated');
+  const v2t = teated.teated.filter(t => t.versioon === 2).map(t => t.nimi).sort();
+  vr = await RALF('GET', '/yritus');
+  assert.strictEqual(vr.maksed.filter(m => m.olek === 'kinnitatud').length, 1);
+  const kontroll = vr.rahakotid.reduce((a, r) => a + r.saldo.saldo, 0); assert.strictEqual(kontroll, 0);
+  // Pere rida peab olema kinnitatud makse võrra väiksem / puuduma
+  assert.ok(!vr.plaan.read.some(r => r.kellelt === pere.id), 'pere on juba tasunud: ' + JSON.stringify(vr.plaan.read));
+  assert.ok(v2t.includes('Mari') && v2t.includes('Ralf'));
+  assert.ok(!v2t.includes('Annika') && !v2t.includes('Raido'), 'pere juhis ei muutunud: ' + v2t);
+  ok('taasavamine põhjendusega; kinnitatud makse säilis; v2 teated ainult neile, kelle juhis muutus (' + v2t.join(', ') + ')');
+
+  // ── CSV ──
+  const bait = Buffer.from(await (await fetch(BASE + `/api/kulujagaja/csv?yritus=${yid}`, { headers: { 'x-session-token': ADMIN } })).arrayBuffer());
+  const csv = bait.toString('utf8');
+  assert.ok(bait[0] === 0xEF && bait[1] === 0xBB && bait[2] === 0xBF && csv.includes('Kuupäev;Nimetus') && csv.includes('MAKSEPLAAN (versioon 2)'));
+  ok('CSV eksport (BOM, semikoolon)');
+
+  // ── Kutse tühistamine ──
+  const kut = (await Y('GET', '/yritus')).haldus.kutsed.find(z => z.inimene_id === id('Annika'));
+  await A('DELETE', '/admin/kutsed/' + kut.id);
+  x = await annika('GET', '/yritus'); assert.strictEqual(x._s, 401);
+  x = await req('GET', '/kutse/' + kA.voti); assert.ok(x.aegunud);
+  ok('tühistatud kutse: link aegunud ja seadmed välja logitud');
+
+  // Kontrollnäite andmed ekraanitestideks
+  console.log('\nTESTI_ANDMED ' + JSON.stringify({ yid, ralf_voti: null }));
+  console.log(`\n${n} kontrolli läbitud`);
+})().catch(e => { console.error('\n✗ VIGA:', e && e.stack || e); process.exit(1); });
