@@ -595,6 +595,10 @@ function laudHtml() {
   } else {
     h += '<div class="tyhi"><span class="ik">🎄</span>' + (d.admin ? 'Pane kirja, mida lauale ja ürituseks vaja on — iga asi eraldi reale. Osalejad märgivad, kes mida toob.' : 'Nimekirja veel pole. Võid ise midagi soovitada.') + '</div>';
   }
+  if (d.admin && d.laud_eemaldatud && d.laud_eemaldatud.length) {
+    h += '<details style="margin-top:12px;border-top:1px solid var(--hele);padding-top:10px"><summary class="hall" style="cursor:pointer;font-weight:700">Eemaldatud (' + d.laud_eemaldatud.length + ')</summary>' +
+      d.laud_eemaldatud.map(function (a) { return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0"><span style="text-decoration:line-through;color:var(--hall)">' + esc(a.nimi) + '</span><button class="nupp vaike" data-laudtaasta="' + a.id + '">Taasta</button></div>'; }).join('') + '</details>';
+  }
   h += '</div><div class="kaart"><form id="laud-lisa">' + (d.admin
     ? '<div class="vali"><label>Lisa nimekirja (iga asi eraldi reale)</label><textarea name="nimed" rows="4" placeholder="Hapukapsas&#10;Verivorst ja sült&#10;Piparkoogid&#10;Joogid lastele"></textarea></div>'
     : '<div class="vali"><label>Soovita midagi, mis on veel vaja</label><input name="nimed" maxlength="100" placeholder="nt Jõhvikamoos"></div>') +
@@ -783,7 +787,8 @@ function seo() {
   $$('[data-maara]').forEach(function (s0) { s0.onchange = function () { if (!s0.value) return;
     if (s0.value === 'muu') { s0.value = ''; kysiTeksti('Kes toob? (keegi, kes pole osaleja)', 'Vanaema', 'Salvesta').then(function (n) { if (n) api('/laud/' + s0.dataset.maara + '/muu-tooja', { meetod: 'PUT', json: { nimi: n } }).then(function () { toast(n + ' märgitud ❤️'); laadi(true); }); }); return; }
     api('/laud/' + s0.dataset.maara + '/toon', { json: { inimene_id: Number(s0.value) } }).then(function () { laadi(true); }); }; });
-  $$('[data-laudx]').forEach(function (b) { b.onclick = function () { var a = S.data.laud.find(function (x) { return x.id === Number(b.dataset.laudx); }); kysi('Eemaldad „' + a.nimi + '“ nimekirjast?', 'Eemalda').then(function (ok) { if (ok) api('/laud/' + a.id, { meetod: 'DELETE' }).then(function (r) { if (!r.ok) toast(r.veateade); laadi(true); }); }); }; });
+  $$('[data-laudtaasta]').forEach(function (b) { b.onclick = function () { api('/laud/' + b.dataset.laudtaasta + '/taasta', { json: {} }).then(function () { toast('Taastatud'); laadi(true); }); }; });
+  $$('[data-laudx]').forEach(function (b) { b.onclick = function () { var a = S.data.laud.find(function (x) { return x.id === Number(b.dataset.laudx); }); kysi('Eemaldad „' + a.nimi + '“ nimekirjast? (Kõik näevad ajaloos, kes eemaldas.)', 'Eemalda').then(function (ok) { if (ok) api('/laud/' + a.id, { meetod: 'DELETE' }).then(function (r) { if (!r.ok) toast(r.veateade); laadi(true); }); }); }; });
   var ar = $('#anna-rahakotid'); if (ar) ar.onclick = function () {
     ar.disabled = true;
     api('/admin/yritused/' + S.data.yritus.id + '/anna-rahakotid', { json: {} }).then(function (r) {

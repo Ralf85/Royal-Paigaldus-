@@ -428,7 +428,8 @@ async function vaade(yid, kj, req) {
     maksed: t.maksed.map(m => ({ id: m.id, kellelt: m.kellelt, kellele: m.kellele, summa: m.summa, olek: m.olek, markis: m.markis, kinnitas: m.kinnitas, loodud: m.loodud, kinnitatud_aeg: m.kinnitatud_aeg,
       saab_kinnitada: m.olek === 'kandsin' && (kj.admin || minuRk === m.kellele), saab_tyhistada: m.olek === 'kandsin' && (kj.admin || minuRk === m.kellelt) })),
     ajalugu, viisid: VIISID,
-    laud: await laeLaud(yid, kj)
+    laud: await laeLaud(yid, kj),
+    laud_eemaldatud: kj.admin ? await laeEemaldatud(yid) : []
   };
   if (kj.admin) {
     const k = await pool.query('SELECT id, tyyp, inimene_id, rahakott_id, voti, kood, aktiivne FROM kj_kutsed WHERE yritus_id=$1 AND aktiivne ORDER BY id', [yid]);
@@ -840,12 +841,21 @@ async function laeLaud(yid, kj) {
     WHERE l.yritus_id=$1 ORDER BY t.id`, [yid])).rows;
   return a.map(x => {
     const toojad = t.filter(y => y.asi_id === x.id).map(y => ({ inimene_id: y.inimene_id, nimi: y.nimi, markus: y.markus }));
-    const oma = kj.inimene && x.lisaja_inimene_id === kj.inimene.id && !x.lisaja_admin;
     if (x.muu_tooja) toojad.unshift({ inimene_id: null, nimi: x.muu_tooja, markus: '', muu: true });
+    // Iga osaleja võib eemaldada asja, mis tema arvates ei sobi — kui keegi teine pole seda veel enda nimele võtnud.
+    // Eemaldamine on ajaloos nähtav ja admin saab selle taastada.
     return { id: x.id, nimi: x.nimi, markus: x.markus, toojad, soovitas: x.lisaja_admin ? null : x.lisaja_nimi,
-      saab_kustutada: kj.admin || (oma && !toojad.some(y => !kj.inimene || y.inimene_id !== kj.inimene.id)) };
+      saab_kustutada: kj.admin || (!!kj.inimene && !toojad.some(y => y.inimene_id !== kj.inimene.id)) };
   });
 }
+async function laeEemaldatud(yid) {
+  return (await pool.query('SELECT id, nimi FROM kj_laud WHERE yritus_id=$1 AND kustutatud ORDER BY id DESC LIMIT 50', [yid])).rows;
+}
+router.post('/laud/:id(\\d+)/taasta', noudaAdmin, async (req, res) => {
+  const r0 = await pool.query('UPDATE kj_laud SET kustutatud=false WHERE id=$1 AND yritus_id=$2 RETURNING nimi', [Number(req.params.id), req.kj.yid]);
+  if (r0.rowCount) await logi(pool, req.kj.yid, req.kj.nimi, 'laud', `„Kes mida toob“ nimekirja taastati: ${r0.rows[0].nimi}`);
+  res.json({ ok: !!r0.rowCount });
+});
 router.post('/laud', async (req, res) => {
   const kj = req.kj;
   const read = (Array.isArray(req.body.nimed) ? req.body.nimed : String(req.body.nimed || req.body.nimi || '').split('\n'))
@@ -878,7 +888,7 @@ router.delete('/laud/:id(\\d+)', async (req, res) => {
   const kj = req.kj;
   const laud = await laeLaud(kj.yid, kj), a = laud.find(x => x.id === Number(req.params.id));
   if (!a) return res.json({ ok: false, veateade: 'Ei leitud' });
-  if (!a.saab_kustutada) return res.json({ ok: false, veateade: 'Seda saab eemaldada admin või see, kes selle lisas' });
+  if (!a.saab_kustutada) return res.json({ ok: false, veateade: 'Seda on keegi juba enda nimele võtnud — räägi temaga või Ralfiga' });
   await pool.query('UPDATE kj_laud SET kustutatud=true WHERE id=$1', [a.id]);
   await logi(pool, kj.yid, kj.nimi, 'laud', `„Kes mida toob“ nimekirjast eemaldati: ${a.nimi}`);
   res.json({ ok: true });
