@@ -859,6 +859,20 @@ router.post('/laud/:id(\\d+)/taasta', noudaAdmin, async (req, res) => {
   if (r0.rowCount) await logi(pool, req.kj.yid, req.kj.nimi, 'laud_eemaldus', `„Kes mida toob“ nimekirja taastati: ${r0.rows[0].nimi}`);
   res.json({ ok: !!r0.rowCount });
 });
+// Admin: eemaldatud asjade jäädav kustutamine (asi, selle toojad ja eemaldamise/taastamise ajalookirjed). Tagasi ei saa.
+router.delete('/laud/eemaldatud', noudaAdmin, async (req, res) => {
+  const id = int(req.query.id);
+  const n = await tehing(async (c) => {
+    const asjad = (await c.query(`SELECT id, nimi FROM kj_laud WHERE yritus_id=$1 AND kustutatud ${id ? 'AND id=$2' : ''}`, id ? [req.kj.yid, id] : [req.kj.yid])).rows;
+    for (const a of asjad) {
+      await c.query(`DELETE FROM kj_ajalugu WHERE yritus_id=$1 AND (tegevus='laud_eemaldus' OR tegevus='laud') AND tekst IN ($2, $3)`,
+        [req.kj.yid, `„Kes mida toob“ nimekirjast eemaldati: ${a.nimi}`, `„Kes mida toob“ nimekirja taastati: ${a.nimi}`]);
+      await c.query('DELETE FROM kj_laud WHERE id=$1', [a.id]);
+    }
+    return asjad.length;
+  });
+  res.json({ ok: true, n });
+});
 router.post('/laud', async (req, res) => {
   const kj = req.kj;
   const read = (Array.isArray(req.body.nimed) ? req.body.nimed : String(req.body.nimed || req.body.nimi || '').split('\n'))

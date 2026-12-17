@@ -670,8 +670,9 @@ function laudHtml() {
 function eemaldatudHtml() {
   var d = S.data;
   if (!d.admin || !d.laud_eemaldatud || !d.laud_eemaldatud.length) return '';
-  return '<details class="haldus"><summary>Eemaldatud asjad (' + d.laud_eemaldatud.length + ')</summary><div class="sisu">' +
-    d.laud_eemaldatud.map(function (a) { return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0"><span style="text-decoration:line-through;color:var(--hall)">' + esc(a.nimi) + '</span><button class="nupp vaike" data-laudtaasta="' + a.id + '">Taasta</button></div>'; }).join('') + '</div></details>';
+  return '<details class="haldus"><summary>Eemaldatud asjad (' + d.laud_eemaldatud.length + ')</summary><div class="sisu"><div class="hall" style="margin-bottom:6px">Näed ainult sina.</div>' +
+    d.laud_eemaldatud.map(function (a) { return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0"><span style="text-decoration:line-through;color:var(--hall);flex:1;min-width:0">' + esc(a.nimi) + '</span><button class="nupp vaike" data-laudtaasta="' + a.id + '">Taasta</button><button class="nupp vaike ohtlik" data-laudjaad="' + a.id + '" aria-label="Kustuta jäädavalt">Kustuta</button></div>'; }).join('') +
+    '<button class="nupp vaike ohtlik lai" data-laudjaad="koik" style="margin-top:8px">Kustuta kõik jäädavalt</button></div></details>';
 }
 // Rea lisatoimingud (⋯): märkus, ma ei too, eemalda, admini määramine
 function laudMenyy(id) {
@@ -904,6 +905,15 @@ function seo() {
     };
   });
   $$('[data-toolkulu]').forEach(function (b) { b.onclick = function () { var a = S.data.laud.find(function (x) { return x.id === Number(b.dataset.toolkulu); }); kuluVorm(null, { nimetus: a.nimi }); }; });
+  $$('[data-laudjaad]').forEach(function (b) {
+    b.onclick = function () {
+      var koik = b.dataset.laudjaad === 'koik', a = koik ? null : S.data.laud_eemaldatud.find(function (x) { return String(x.id) === b.dataset.laudjaad; });
+      kysi(koik ? 'Kustutad kõik ' + S.data.laud_eemaldatud.length + ' eemaldatud asja jäädavalt? Neid ei saa enam taastada.' : 'Kustutad „' + a.nimi + '“ jäädavalt? Seda ei saa enam taastada.', 'Kustuta jäädavalt').then(function (ok) {
+        if (!ok) return;
+        api('/laud/eemaldatud' + (koik ? '' : '?id=' + a.id), { meetod: 'DELETE' }).then(function (r) { toast(r.ok ? 'Kustutatud jäädavalt' : (r.veateade || 'Viga')); laadi(true); });
+      });
+    };
+  });
   $$('[data-laudtaasta]').forEach(function (b) { b.onclick = function () { api('/laud/' + b.dataset.laudtaasta + '/taasta', { json: {} }).then(function () { toast('Taastatud'); laadi(true); }); }; });
   var ar = $('#anna-rahakotid'); if (ar) ar.onclick = function () {
     ar.disabled = true;
