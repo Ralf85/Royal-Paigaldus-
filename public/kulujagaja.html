@@ -681,6 +681,7 @@ function laudMenyy(id) {
   var h = '<div style="display:flex;flex-direction:column;gap:8px">';
   if (a.soovitas) h += '<div class="hall">Soovitas ' + esc(a.soovitas) + '</div>';
   if (a.toojad.length) h += '<div class="hall">Toob: ' + esc(a.toojad.map(function (t) { return t.nimi; }).join(', ')) + '</div>';
+  if (minaToon || d.admin) h += '<button class="nupp lai" data-m="nimi">✎ Muuda nimetust</button>';
   if (minaToon) {
     if (d.yritus.olek === 'avatud' && mina.rahakott_id) h += '<button class="nupp lai" data-m="kulu">🧾 Lisa kuluna</button>';
     h += '<button class="nupp lai" data-m="markus">✎ Märkus (nt kogus)</button><button class="nupp lai ohtlik" data-m="eitoo">Ma ei too</button>';
@@ -695,6 +696,7 @@ function laudMenyy(id) {
   var l = lehtAva('<h3>' + KJ.lauaAsi(a.nimi).ik + ' ' + esc(a.nimi) + '</h3>', h + '</div>');
   var tee = function (m) {
     if (m === 'kulu') { lehtSulge(true); kuluVorm(null, { nimetus: a.nimi }); }
+    else if (m === 'nimi') { lehtSulge(true); kysiTeksti('Uus nimetus (nt „Hani“ „Seapraad“ asemel)', a.nimi, 'Salvesta').then(function (v) { if (v != null && v !== a.nimi) api('/laud/' + a.id, { meetod: 'PUT', json: { nimi: v } }).then(function (r) { toast(r.ok ? 'Nimetus muudetud' : r.veateade); laadi(true); }); }); }
     else if (m === 'markus') { var t = a.toojad.find(function (x) { return x.inimene_id === mina.id; }); lehtSulge(true); kysiTeksti('Märkus („' + a.nimi + '“) — nt kogus või mis täpselt', t.markus, 'Salvesta').then(function (v) { if (v != null) api('/laud/' + a.id + '/toon', { json: { markus: v } }).then(function () { laadi(true); }); }); }
     else if (m === 'eitoo') { lehtSulge(true); api('/laud/' + a.id + '/toon', { json: { ei: true } }).then(function () { laadi(true); }); }
     else if (m === 'muux') { lehtSulge(true); api('/laud/' + a.id + '/muu-tooja', { meetod: 'PUT', json: { nimi: '' } }).then(function () { laadi(true); }); }

@@ -895,10 +895,19 @@ router.put('/laud/:id(\\d+)/muu-tooja', noudaAdmin, async (req, res) => {
   if (r0.rowCount) await logi(pool, req.kj.yid, req.kj.nimi, 'laud', nimi ? `${nimi} toob: ${r0.rows[0].nimi}` : `„${r0.rows[0].nimi}“: muu tooja eemaldati`);
   res.json({ ok: !!r0.rowCount });
 });
-router.put('/laud/:id(\\d+)', noudaAdmin, async (req, res) => {
-  const nimi = tekst(req.body.nimi, 100);
-  if (!nimi) return res.json({ ok: false, veateade: 'Sisesta nimi' });
-  await pool.query('UPDATE kj_laud SET nimi=$1, markus=$2 WHERE id=$3 AND yritus_id=$4', [nimi, tekst(req.body.markus, 200), Number(req.params.id), req.kj.yid]);
+// Nimetuse muutmine (nt „Seapraad“ -> „Hani“): admin või see, kes asja toob.
+router.put('/laud/:id(\\d+)', async (req, res) => {
+  const kj = req.kj, nimi = tekst(req.body.nimi, 100);
+  if (!nimi) return res.json({ ok: false, veateade: 'Sisesta nimetus' });
+  const a = (await pool.query('SELECT id, nimi, markus FROM kj_laud WHERE id=$1 AND yritus_id=$2 AND NOT kustutatud', [Number(req.params.id), kj.yid])).rows[0];
+  if (!a) return res.json({ ok: false, veateade: 'Ei leitud' });
+  if (!kj.admin) {
+    const toob = kj.inimene && (await pool.query('SELECT 1 FROM kj_laud_toojad WHERE asi_id=$1 AND inimene_id=$2', [a.id, kj.inimene.id])).rowCount;
+    if (!toob) return res.json({ ok: false, veateade: 'Nimetust saab muuta see, kes asja toob, või admin' });
+  }
+  const markus = req.body.markus === undefined ? a.markus : tekst(req.body.markus, 200);
+  await pool.query('UPDATE kj_laud SET nimi=$1, markus=$2 WHERE id=$3', [nimi, markus, a.id]);
+  if (nimi !== a.nimi) await logi(pool, kj.yid, kj.nimi, 'laud', `„Kes mida toob“: ${a.nimi} → ${nimi}`);
   res.json({ ok: true });
 });
 router.delete('/laud/:id(\\d+)', async (req, res) => {
