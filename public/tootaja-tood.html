@@ -34,6 +34,9 @@
     .lisa-body { padding: 14px 16px; }
     .vorm-rida { display: grid; gap: 10px; margin-bottom: 12px; }
     .vorm-rida.col2 { grid-template-columns: 1fr 1fr; }
+    /* iPhone: kuupäeva/kella väljad ei tohi kahe tulba vaates kaardist välja venida */
+    .vorm-rida.col2 > * { min-width: 0; }
+    .vorm-grupp input[type=time], .vorm-grupp input[type=date] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; display: block; }
     .vorm-grupp label { font-size: 11px; color: #555; display: block; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.8px; }
     .vorm-grupp input, .vorm-grupp select, .vorm-grupp textarea { width: 100%; background: #0d0f13; border: 0.5px solid #252830; border-radius: 8px; padding: 9px 11px; color: #e2e8f0; font-size: 14px; font-family: inherit; }
     .vorm-grupp input:focus, .vorm-grupp select:focus { outline: none; border-color: #c9a84c; }
@@ -138,7 +141,7 @@
     .pildid-info { display: none; font-size: 13px; color: #9aa3b2; background: #1a2230; border: 1px dashed #3a4150; border-radius: 10px; padding: 10px; margin-bottom: 12px; line-height: 1.4; }
     .pildid-reziim .pildid-info { display: block; }
     .pildid-reziim #aeg-rida, .pildid-reziim #kirjeldus-grupp, .pildid-reziim #poe-seis-grupp, .pildid-reziim #kaaslased-grupp,
-    .pildid-reziim #mitu-objekti-grupp, .pildid-reziim #kopeeri-nupp, .pildid-reziim .lisavaljad > summary,
+    .pildid-reziim #mitu-objekti-grupp, .pildid-reziim #kopeeri-nupp, .pildid-reziim .samm-too, .pildid-reziim .samm-nool,
     .pildid-reziim .lisavaljad-sisu > .vorm-rida:not(:first-child) { display: none !important; }
     .kopeeri-nupp { width: 100%; background: transparent; border: 1px dashed #3a4150; color: #9aa3b2; border-radius: 10px; padding: 10px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; margin-bottom: 12px; }
     .lisavaljad { border: 1px solid #2b3039; border-radius: 12px; margin-bottom: 12px; }
@@ -148,6 +151,54 @@
     .lisavaljad[open] > summary::before { content: '▾ '; }
     .lisavaljad-sisu { padding: 0 14px 2px; }
     .lisavaljad-kokkuvote { font-weight: 400; color: #9aa3b2; font-size: 13px; }
+    /* ═══ Töökirje vorm: nummerdatud, värvikoodiga plokid — iga osa on kohe eristatav ═══ */
+    .lisa-body { counter-reset: samm; }
+    .samm { --s: #4a90d9; --s-tume: #1d4f8a; position: relative; background: color-mix(in srgb, var(--s) 7%, #0d0f13);
+      border: 1px solid color-mix(in srgb, var(--s) 35%, transparent); border-left: 4px solid var(--s);
+      border-radius: 12px; padding: 12px 12px 2px; margin-bottom: 14px; counter-increment: samm; }
+    .samm-kus    { --s: #4a90d9; --s-tume: #1d4f8a; }
+    .samm-too    { --s: #f59e0b; --s-tume: #92400e; }
+    .samm-koos   { --s: #34d399; --s-tume: #047857; }
+    .samm-soit   { --s: #a78bfa; --s-tume: #6d28d9; }
+    .samm-pildid { --s: #f472b6; --s-tume: #be185d; }
+    .samm-pais { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; padding: 0; list-style: none; }
+    .samm-nr::before { content: counter(samm); }
+    .samm-nr { width: 24px; height: 24px; border-radius: 50%; background: var(--s); color: #0d0f13; font-size: 13px; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .samm-ikoon { font-size: 17px; line-height: 1; }
+    .samm-pealkiri { font-size: 15px; font-weight: 800; color: var(--s); letter-spacing: 0.2px; }
+    .samm-pais { row-gap: 2px; }
+    .samm-abi { font-size: 12px; color: #8b93a1; flex-basis: 100%; padding-left: 32px; }
+    .samm-nool { flex-basis: auto; padding-left: 0; margin-left: auto; }
+    .lisavaljad-kokkuvote:empty { display: none; }
+    .samm .vorm-grupp label { color: color-mix(in srgb, var(--s) 55%, #9aa3b2); font-weight: 600; }
+    .samm .vorm-grupp input, .samm .vorm-grupp select, .samm .vorm-grupp textarea, .samm .kirjeldus-select { border-color: color-mix(in srgb, var(--s) 25%, #252830); }
+    .samm .vorm-grupp input:focus, .samm .vorm-grupp select:focus, .samm .kirjeldus-select:focus, .samm textarea:focus { border-color: var(--s); box-shadow: 0 0 0 2px color-mix(in srgb, var(--s) 25%, transparent); outline: none; }
+    .samm .foto-ala { border-color: color-mix(in srgb, var(--s) 40%, #252830); }
+    .samm .foto-nupp { border-color: color-mix(in srgb, var(--s) 35%, #252830); color: var(--s); font-weight: 700; }
+    .samm .foto-nupp:hover { border-color: var(--s); color: var(--s); }
+    .samm .soiduk-kast.valitud { border-color: var(--s); background: color-mix(in srgb, var(--s) 15%, transparent); }
+    .samm .soiduk-kast.valitud .sk-nimi { color: var(--s); }
+    /* Lisaväljad (details) samm-plokina */
+    .lisavaljad.samm { padding: 12px 12px 2px; }
+    .lisavaljad.samm:not([open]) { padding-bottom: 0; }
+    .lisavaljad.samm > summary.samm-pais { cursor: pointer; padding: 0 0 12px; color: inherit; font-size: inherit; }
+    .lisavaljad.samm > summary.samm-pais::before { content: none; }
+    .lisavaljad.samm[open] .samm-nool { display: none; }
+    .lisavaljad.samm .lisavaljad-sisu { padding: 0; }
+    .lisavaljad.samm .lisavaljad-kokkuvote { flex-basis: 100%; padding-left: 32px; }
+    .ainult-pildid { display: none; }
+    .pildid-reziim .ainult-pildid { display: inline; }
+    .pildid-reziim .ainult-too { display: none; }
+    .pildid-reziim .lisavaljad.samm > summary.samm-pais { pointer-events: none; }
+    /* Hele teema */
+    body.hele .samm { background: color-mix(in srgb, var(--s) 7%, #ffffff); border-color: color-mix(in srgb, var(--s) 40%, transparent); border-left-color: var(--s); }
+    body.hele .samm-pealkiri { color: var(--s-tume); }
+    body.hele .samm-nr { color: #fff; background: var(--s-tume); }
+    body.hele .samm .vorm-grupp label { color: var(--s-tume); }
+    body.hele .samm .foto-nupp { color: var(--s-tume); }
+    body.hele .samm-abi { color: #6b7280; }
+
     .kuu-nupp { background: transparent; border: 1px solid #2b3039; color: #cbd2dc; border-radius: 8px; padding: 4px 10px; font-size: 14px; cursor: pointer; font-family: inherit; }
     .kuu-nupp:disabled { opacity: .3; cursor: default; }
     .ootel-riba { display: none; background: rgba(96,165,250,0.10); border: 1px solid rgba(96,165,250,0.35); color: #bfdbfe; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-size: 14px; line-height: 1.5; }
@@ -259,6 +310,9 @@
         </div>
         <div class="pildid-info" id="pildid-info">📷 <b>Ainult pildid</b> — vali projekt, pood ja pildid. Tunde ega km-i ei arvestata, palka ega arvet see ei mõjuta. Pildid jõuavad selle projekti ja poe kausta.</div>
         <button type="button" class="kopeeri-nupp" id="kopeeri-nupp" style="display:none" onclick="kopeeriEelmine()">↺ Täida eelmise kirje järgi</button>
+        <!-- ═══ 1. KUS JA MILLAL (sinine) ═══ -->
+        <section class="samm samm-kus">
+        <div class="samm-pais"><span class="samm-nr"></span><span class="samm-ikoon">📍</span><span class="samm-pealkiri">Kus ja millal?</span><span class="samm-abi">projekt, kuupäev, pood</span></div>
         <!-- Lidl projekti valik (fotode kaustastruktuuri jaoks) — enne poodi, sest projekt tõstab oma poed nimekirjas ette -->
         <div class="vorm-rida" id="lidl-projekt-grupp" style="display:none">
           <div class="vorm-grupp">
@@ -286,6 +340,10 @@
             <div class="kaaslased-silt" id="mitu-objekti-info" style="margin-top:6px"></div>
           </div>
         </div>
+        </section>
+        <!-- ═══ 2. TÖÖAEG JA TÖÖ (oranž) ═══ -->
+        <section class="samm samm-too">
+        <div class="samm-pais"><span class="samm-nr"></span><span class="samm-ikoon">⏱</span><span class="samm-pealkiri">Tööaeg ja töö</span><span class="samm-abi">millal alustasid ja lõpetasid</span></div>
         <div class="vorm-rida col2" id="aeg-rida">
           <div class="vorm-grupp"><label>Algus</label><input type="time" id="algus" value="08:00"></div>
           <div class="vorm-grupp"><label>Lõpp</label><input type="time" id="lopp" value="17:00"></div>
@@ -311,17 +369,22 @@
             <div class="poe-seis-varem" id="poe-seis-varem"></div>
           </div>
         </div>
+        </section>
         <!-- Kes olid koos: igale valitud kaaslasele tekib tema enda töökirje (km ja pildid jäävad ainult sulle) -->
-        <div class="vorm-rida" id="kaaslased-grupp" style="display:none">
+        <!-- ═══ 3. KES OLID KOOS (roheline) ═══ -->
+        <section class="samm samm-koos" id="kaaslased-grupp" style="display:none">
+        <div class="samm-pais"><span class="samm-nr"></span><span class="samm-ikoon">👥</span><span class="samm-pealkiri">Kes olid sinuga koos?</span><span class="samm-abi">vabatahtlik, kuni 4</span></div>
+        <div class="vorm-rida">
           <div class="vorm-grupp">
-            <label>👥 Kes olid sinuga koos? (vabatahtlik, kuni 4)</label>
             <div class="kaaslased-silt">Vali üks või mitu. Igaühele lisatakse samad tunnid tema enda lehele (ta saab neid ise muuta). Km ja pildid jäävad ainult sinu kirjele.</div>
             <div class="kaaslased-nupud" id="kaaslased-nupud"></div>
           </div>
         </div>
+        </section>
         <!-- Kommentaar, km ja lisakulu — kokku klapitud, et vorm oleks lühem (avatud olek jäetakse meelde) -->
-        <details class="lisavaljad" id="lisavaljad">
-        <summary>Kommentaar, km, lisakulu <span class="lisavaljad-kokkuvote" id="lisavaljad-kokkuvote"></span></summary>
+        <!-- ═══ 4. SÕIT, KULUD, KOMMENTAAR (lilla) ═══ -->
+        <details class="lisavaljad samm samm-soit" id="lisavaljad">
+        <summary class="samm-pais"><span class="samm-nr"></span><span class="samm-ikoon">🚗</span><span class="samm-pealkiri"><span class="ainult-too">Sõit, kulud, kommentaar</span><span class="ainult-pildid">Kommentaar</span></span><span class="samm-abi samm-nool">ava ▾</span><span class="lisavaljad-kokkuvote" id="lisavaljad-kokkuvote"></span></summary>
         <div class="lisavaljad-sisu">
         <div class="vorm-rida">
           <div class="vorm-grupp">
@@ -347,7 +410,9 @@
         </div>
         </div>
         </details>
-        <!-- Fotod -->
+        <!-- ═══ 5. PILDID (roosa) ═══ -->
+        <section class="samm samm-pildid">
+        <div class="samm-pais"><span class="samm-nr"></span><span class="samm-ikoon">📷</span><span class="samm-pealkiri">Pildid</span><span class="samm-abi">tehtud tööst</span></div>
         <div class="foto-ala">
           <div class="foto-nupud">
             <label class="foto-nupp">
@@ -365,6 +430,7 @@
             <div class="foto-uuesti" id="foto-uuesti" style="display:none"></div>
           </div>
         </div>
+        </section>
         <!-- Progress -->
         <div class="progress-ala" id="progress-ala">
           <div class="progress-tekst" id="progress-tekst">Salvestab...</div>
