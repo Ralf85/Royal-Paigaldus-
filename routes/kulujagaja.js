@@ -405,7 +405,10 @@ async function vaade(yid, kj, req) {
       saab_kategooriat: !k.tyhistatud && !!oma
     };
   });
-  const ajalugu = (await pool.query(`SELECT kulu_id, kes, tegevus, tekst, aeg FROM kj_ajalugu WHERE yritus_id=$1 ORDER BY id DESC LIMIT 300`, [yid])).rows;
+  // „Kes mida toob“ eemaldamisi ja taastamisi näeb ajaloos ainult admin
+  const ajalugu = (await pool.query(`SELECT kulu_id, kes, tegevus, tekst, aeg FROM kj_ajalugu WHERE yritus_id=$1
+    ${kj.admin ? '' : `AND tegevus <> 'laud_eemaldus' AND NOT (tegevus = 'laud' AND (tekst LIKE '%nimekirjast eemaldati%' OR tekst LIKE '%nimekirja taastati%'))`}
+    ORDER BY id DESC LIMIT 300`, [yid])).rows;
   const teated = kj.inimene ? (await pool.query(`SELECT t.id, t.pealkiri, t.tekst, t.loetud, t.loodud, p.versioon FROM kj_teated t JOIN kj_plaanid p ON p.id=t.plaan_id
     WHERE t.inimene_id=$1 ORDER BY t.id DESC LIMIT 5`, [kj.inimene.id])).rows : [];
 
@@ -853,7 +856,7 @@ async function laeEemaldatud(yid) {
 }
 router.post('/laud/:id(\\d+)/taasta', noudaAdmin, async (req, res) => {
   const r0 = await pool.query('UPDATE kj_laud SET kustutatud=false WHERE id=$1 AND yritus_id=$2 RETURNING nimi', [Number(req.params.id), req.kj.yid]);
-  if (r0.rowCount) await logi(pool, req.kj.yid, req.kj.nimi, 'laud', `„Kes mida toob“ nimekirja taastati: ${r0.rows[0].nimi}`);
+  if (r0.rowCount) await logi(pool, req.kj.yid, req.kj.nimi, 'laud_eemaldus', `„Kes mida toob“ nimekirja taastati: ${r0.rows[0].nimi}`);
   res.json({ ok: !!r0.rowCount });
 });
 router.post('/laud', async (req, res) => {
@@ -890,7 +893,7 @@ router.delete('/laud/:id(\\d+)', async (req, res) => {
   if (!a) return res.json({ ok: false, veateade: 'Ei leitud' });
   if (!a.saab_kustutada) return res.json({ ok: false, veateade: 'Seda on keegi juba enda nimele võtnud — räägi temaga või Ralfiga' });
   await pool.query('UPDATE kj_laud SET kustutatud=true WHERE id=$1', [a.id]);
-  await logi(pool, kj.yid, kj.nimi, 'laud', `„Kes mida toob“ nimekirjast eemaldati: ${a.nimi}`);
+  await logi(pool, kj.yid, kj.nimi, 'laud_eemaldus', `„Kes mida toob“ nimekirjast eemaldati: ${a.nimi}`);
   res.json({ ok: true });
 });
 // "Mina toon" / "Ma ei too". Admin võib panna ka kellegi teise nime (inimene_id).

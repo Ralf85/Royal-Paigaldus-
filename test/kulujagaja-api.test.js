@@ -395,6 +395,8 @@ const kpt = new Date().toISOString().slice(0, 10);
   x = await RAUL('DELETE', '/laud/' + L[2].id); assert.ok(x.ok, 'võtmata asja võib eemaldada');
   assert.ok((await Y6('GET', '/yritus')).laud_eemaldatud.some(z => z.id === L[2].id));
   x = await Y6('POST', `/laud/${L[2].id}/taasta`, {}); assert.ok(x.ok);
+  assert.ok(!(await RAUL('GET', '/yritus')).ajalugu.some(z => /eemaldati|taastati/.test(z.tekst)), 'osaleja ei näe eemaldamisi');
+  assert.ok((await Y6('GET', '/yritus')).ajalugu.some(z => /nimekirjast eemaldati/.test(z.tekst)), 'admin näeb');
   x = await RAUL('POST', `/laud/${L[0].id}/toon`, { ei: true }); assert.ok(x.ok);
   assert.strictEqual((await RAUL('GET', '/yritus')).laud[0].toojad.length, 0);
   x = await RAUL('POST', '/laud', { nimed: 'a\nb\nc\nd\ne\nf' }); assert.ok(!x.ok);

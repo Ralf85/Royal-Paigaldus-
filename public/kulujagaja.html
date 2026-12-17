@@ -697,7 +697,7 @@ function laudMenyy(id) {
     else if (m === 'markus') { var t = a.toojad.find(function (x) { return x.inimene_id === mina.id; }); lehtSulge(true); kysiTeksti('Märkus („' + a.nimi + '“) — nt kogus või mis täpselt', t.markus, 'Salvesta').then(function (v) { if (v != null) api('/laud/' + a.id + '/toon', { json: { markus: v } }).then(function () { laadi(true); }); }); }
     else if (m === 'eitoo') { lehtSulge(true); api('/laud/' + a.id + '/toon', { json: { ei: true } }).then(function () { laadi(true); }); }
     else if (m === 'muux') { lehtSulge(true); api('/laud/' + a.id + '/muu-tooja', { meetod: 'PUT', json: { nimi: '' } }).then(function () { laadi(true); }); }
-    else if (m === 'eemalda') { lehtSulge(true); kysi('Eemaldad „' + a.nimi + '“ nimekirjast? (Kõik näevad ajaloos, kes eemaldas.)', 'Eemalda').then(function (ok) { if (ok) api('/laud/' + a.id, { meetod: 'DELETE' }).then(function (r) { if (!r.ok) toast(r.veateade); laadi(true); }); }); }
+    else if (m === 'eemalda') { lehtSulge(true); kysi('Eemaldad „' + a.nimi + '“ nimekirjast?', 'Eemalda').then(function (ok) { if (ok) api('/laud/' + a.id, { meetod: 'DELETE' }).then(function (r) { if (!r.ok) toast(r.veateade); laadi(true); }); }); }
   };
   $$('[data-m]', l).forEach(function (b) { b.onclick = function () { tee(b.dataset.m); }; });
   var sel = $('#lm-maara', l); if (sel) sel.onchange = function () {
