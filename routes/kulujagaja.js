@@ -390,7 +390,9 @@ async function vaade(yid, kj, req) {
   if (!avatud && viimane) plaan = { lopplik: true, versioon: viimane.versioon, plaan_id: viimane.id, loodud: viimane.loodud, read: viimane.read.map((r, i) => rida(r, i, viimane.id)) };
   else plaan = { lopplik: false, versioon: viimane ? viimane.versioon : 0, read: seis.eelvaadePlaan.map((r, i) => Object.assign(rida(r, i, -1), { ootel: [], kinnitatud: 0, jaak: r.summa })) };
 
-  const kulud = t.kulud.map(k => {
+  // Tühistatud kulusid näeb ainult admin (raha need ei mõjuta)
+  const tyhistatudIds = t.kulud.filter(k => k.tyhistatud).map(k => k.id);
+  const kulud = t.kulud.filter(k => kj.admin || !k.tyhistatud).map(k => {
     const oma = kj.admin || (kj.inimene && k.lisaja_inimene_id === kj.inimene.id);
     return {
       id: k.id, kid: k.kid, nimetus: k.nimetus, summa: k.summa, kuupaev: k.kuupaev, viis: k.viis, kaupmees: k.kaupmees,
@@ -408,7 +410,7 @@ async function vaade(yid, kj, req) {
   // „Kes mida toob“ eemaldamisi ja taastamisi näeb ajaloos ainult admin
   const ajalugu = (await pool.query(`SELECT kulu_id, kes, tegevus, tekst, aeg FROM kj_ajalugu WHERE yritus_id=$1
     ${kj.admin ? '' : `AND tegevus <> 'laud_eemaldus' AND NOT (tegevus = 'laud' AND (tekst LIKE '%nimekirjast eemaldati%' OR tekst LIKE '%nimekirja taastati%'))`}
-    ORDER BY id DESC LIMIT 300`, [yid])).rows;
+    ORDER BY id DESC LIMIT 300`, [yid])).rows.filter(a => kj.admin || !a.kulu_id || tyhistatudIds.indexOf(a.kulu_id) < 0);
   const teated = kj.inimene ? (await pool.query(`SELECT t.id, t.pealkiri, t.tekst, t.loetud, t.loodud, p.versioon FROM kj_teated t JOIN kj_plaanid p ON p.id=t.plaan_id
     WHERE t.inimene_id=$1 ORDER BY t.id DESC LIMIT 5`, [kj.inimene.id])).rows : [];
 
@@ -1180,6 +1182,18 @@ router.put('/kulud/:id(\\d+)/kategooria', async (req, res) => {
   await pool.query('UPDATE kj_kulud SET kategooria=$1 WHERE id=$2', [kat, k.id]);
   await logi(pool, kj.yid, kj.nimi, 'kategooria', `„${k.nimetus}“ kategooria: ${kat ? KJ.kategooria(kat).nimi : 'automaatne'}`, null, k.id);
   res.json({ ok: true });
+});
+// Admin: tühistatud kulu jäädav kustutamine (koos osade ja selle kulu ajalooga). Aktiivset kulu kustutada ei saa.
+router.delete('/kulud/:id(\\d+)', noudaAdmin, async (req, res) => {
+  const r0 = await tehing(async (c) => {
+    const k = (await c.query('SELECT id, tyhistatud FROM kj_kulud WHERE id=$1 AND yritus_id=$2 FOR UPDATE', [Number(req.params.id), req.kj.yid])).rows[0];
+    if (!k) return { ok: false, veateade: 'Kulu ei leitud' };
+    if (!k.tyhistatud) return { ok: false, veateade: 'Jäädavalt saab kustutada ainult tühistatud kulu — tühista see enne' };
+    await c.query('DELETE FROM kj_ajalugu WHERE yritus_id=$1 AND kulu_id=$2', [req.kj.yid, k.id]);
+    await c.query('DELETE FROM kj_kulud WHERE id=$1', [k.id]);   // osad kustuvad kaasa (ON DELETE CASCADE)
+    return { ok: true };
+  });
+  res.json(r0);
 });
 router.post('/kulud/:id(\\d+)/tyhista', async (req, res) => {
   const kj = req.kj;

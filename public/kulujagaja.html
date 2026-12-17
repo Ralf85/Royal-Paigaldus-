@@ -1389,11 +1389,17 @@ function kuluDetail(id) {
   var aj = S.data.ajalugu.filter(function (a) { return a.kulu_id === k.id; });
   if (aj.length) h += '<div class="kaart ajalugu"><b>Muudatuste ajalugu</b>' + ajaluguHtml(aj) + '</div>';
   if (k.saab_muuta) h += '<div style="display:flex;gap:8px;margin-top:12px"><button class="nupp lai" id="kd-muuda">Muuda</button><button class="nupp ohtlik lai" id="kd-tyhista">Tühista kulu</button></div>';
+  if (k.tyhistatud && S.data.admin) h += '<div class="hall" style="margin-top:12px">Tühistatud kulu näed ainult sina.</div><button class="nupp ohtlik lai" id="kd-kustuta" style="margin-top:8px">Kustuta jäädavalt</button>';
   else if (S.data.yritus.olek !== 'avatud' && !k.tyhistatud) h += '<div class="hall" style="margin-top:10px">Üritus on lõpetatud — kulusid ei saa muuta.</div>';
   var l = lehtAva('<h3>' + esc(k.nimetus) + '</h3>', h);
   $$('[data-kkat]', l).forEach(function (b) {
     b.onclick = function () { api('/kulud/' + k.id + '/kategooria', { meetod: 'PUT', json: { kategooria: b.dataset.kkat } }).then(function (r) { if (!r.ok) return toast(r.veateade); toast('Kategooria: ' + KJ.kategooria(b.dataset.kkat).nimi); lehtSulge(true); laadi(true); }); };
   });
+  var kk = $('#kd-kustuta', l); if (kk) kk.onclick = function () {
+    kysi('Kustutad „' + k.nimetus + '“ jäädavalt? Seda ei saa taastada.', 'Kustuta jäädavalt').then(function (ok) {
+      if (ok) api('/kulud/' + k.id, { meetod: 'DELETE' }).then(function (r) { toast(r.ok ? 'Kustutatud jäädavalt' : r.veateade); laadi(true); });
+    });
+  };
   var kt = $('#kd-tsekk', l); if (kt) kt.onchange = function () { var f = kt.files[0]; if (!f) return; lehtSulge(true); vahendaPilt(f).then(function (v) { laeTsekkYles(k.id, v); }); };
   if (k.saab_muuta) {
     $('#kd-muuda', l).onclick = function () { lehtSulge(true); kuluVorm(k); };
