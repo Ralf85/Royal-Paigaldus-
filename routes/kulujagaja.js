@@ -867,7 +867,7 @@ router.post('/laud', async (req, res) => {
     let j = (await c.query('SELECT COALESCE(MAX(jarjekord),0) AS j FROM kj_laud WHERE yritus_id=$1', [kj.yid])).rows[0].j;
     for (const nimi of read) await c.query('INSERT INTO kj_laud (yritus_id, nimi, markus, lisaja_inimene_id, lisaja_admin, jarjekord) VALUES ($1,$2,$3,$4,$5,$6)',
       [kj.yid, nimi, markus, kj.inimene ? kj.inimene.id : null, kj.admin, ++j]);
-    await logi(c, kj.yid, kj.nimi, 'laud', `„Kes mida toob“ nimekirja lisati: ${read.join(', ')}`);
+    await logi(c, kj.yid, kj.nimi, 'laud', read.length > 5 ? `„Kes mida toob“ nimekirja lisati ${read.length} asja (${read.slice(0, 3).join(', ')} …)` : `„Kes mida toob“ nimekirja lisati: ${read.join(', ')}`);
   });
   res.json({ ok: true, n: read.length });
 });

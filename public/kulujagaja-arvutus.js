@@ -196,6 +196,38 @@
   }
   function kategooria(id) { for (var i = 0; i < KATEGOORIAD.length; i++) if (KATEGOORIAD[i].id === id) return KATEGOORIAD[i]; return KATEGOORIAD[KATEGOORIAD.length - 1]; }
 
-  return { KATEGOORIAD: KATEGOORIAD, arvaKategooria: arvaKategooria, kategooria: kategooria, sentideks: sentideks, eur: eur, protsendiks: protsendiks, jaotaKaaludega: jaotaKaaludega, jaotaVordselt: jaotaVordselt,
+  // ── „Kes mida toob“ nimekirja grupid ja ikoonid (ainult kuvamiseks) ──────
+  var LAUA_GRUPID = [
+    { id: 'soolane', nimi: 'Soolased toidud', ik: '🍖' }, { id: 'lisand', nimi: 'Salatid ja lisandid', ik: '🥗' },
+    { id: 'magus', nimi: 'Magus', ik: '🍪' }, { id: 'jook', nimi: 'Joogid', ik: '🥤' },
+    { id: 'tarvik', nimi: 'Tarvikud', ik: '🕯️' }, { id: 'muu', nimi: 'Muu', ik: '📦' }
+  ];
+  // [märksõnad, ikoon, grupp] — esimene sobiv võidab, seega täpsemad eespool
+  var LAUA_ASJAD = [
+    [['glögi', 'glogi', 'vein', 'šampus', 'sampus', 'vahuvein', 'prosecco'], '🍷', 'jook'], [['õlu', 'olu ', 'siider'], '🍺', 'jook'],
+    [['kohv', ' tee', 'tee '], '☕', 'jook'], [['mahl', 'limonaad', 'vesi', 'lastele'], '🧃', 'jook'], [['jook', 'alko', 'viin', 'konjak', 'liköör'], '🥤', 'jook'],
+    [['piparkoo', 'küpsis', 'kupsis'], '🍪', 'magus'], [['kook', 'tort', 'stritsel', 'kringel'], '🎂', 'magus'],
+    [['komm', 'martsipan', 'šokolaad', 'sokolaad', 'maiustus'], '🍬', 'magus'], [['mandariin', 'apelsin', 'puuvil'], '🍊', 'magus'], [['jäätis', 'jaatis', 'kreem', 'vahukoor'], '🍨', 'magus'],
+    [['kilu', 'räim', 'raim', 'lõhe', 'lohe', 'kala'], '🐟', 'soolane'],
+    [['moos'], '🫙', 'lisand'], [['hoidis', 'kurk', 'seen', 'marineeri'], '🥒', 'lisand'], [['rosolje', 'salat', 'kasuka'], '🥗', 'lisand'],
+    [['hapukoor', 'koor', 'piim'], '🥛', 'lisand'], [['sinep', 'mädarõigas', 'madaroigas', 'kaste', 'ketšup'], '🌶️', 'lisand'],
+    [['leib', 'sai', 'kukkel'], '🍞', 'lisand'], [['või ', 'või', 'margariin'], '🧈', 'lisand'], [['juust'], '🧀', 'lisand'],
+    [['kartul'], '🥔', 'soolane'], [['kapsa', 'kapsas'], '🥬', 'soolane'],
+    [['verivorst', 'vorst', 'sült', 'sult', 'praad', 'liha', 'sink', 'kana', 'pardi', 'kalkun', 'vaagen'], '🍖', 'soolane'],
+    [['küünal', 'küünla', 'kuunal', 'kuunla'], '🕯️', 'tarvik'], [['salvrätik', 'salvratik', 'paber'], '🧻', 'tarvik'],
+    [['nõud', 'noud', 'karbid', 'taldrik', 'topsid', 'ühekordne'], '🥡', 'tarvik'], [['kaunistus', 'kuusk', 'tuled', 'ehe'], '🎄', 'tarvik']
+  ];
+  function lauaAsi(nimi) {
+    var t = ' ' + String(nimi || '').toLowerCase() + ' ';
+    for (var i = 0; i < LAUA_ASJAD.length; i++)
+      for (var j = 0; j < LAUA_ASJAD[i][0].length; j++)
+        if (t.indexOf(LAUA_ASJAD[i][0][j]) >= 0) return { ik: LAUA_ASJAD[i][1], grupp: LAUA_ASJAD[i][2] };
+    var k = arvaKategooria(nimi);
+    var g = k === 'toit' ? 'soolane' : k === 'jook' ? 'jook' : k === 'tarvikud' ? 'tarvik' : 'muu';
+    for (var x = 0; x < LAUA_GRUPID.length; x++) if (LAUA_GRUPID[x].id === g) return { ik: LAUA_GRUPID[x].ik, grupp: g };
+    return { ik: '📦', grupp: 'muu' };
+  }
+
+  return { LAUA_GRUPID: LAUA_GRUPID, lauaAsi: lauaAsi, KATEGOORIAD: KATEGOORIAD, arvaKategooria: arvaKategooria, kategooria: kategooria, sentideks: sentideks, eur: eur, protsendiks: protsendiks, jaotaKaaludega: jaotaKaaludega, jaotaVordselt: jaotaVordselt,
     arvutaJaotus: arvutaJaotus, saldod: saldod, makseplaan: makseplaan };
 });

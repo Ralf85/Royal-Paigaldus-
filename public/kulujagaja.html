@@ -19,7 +19,7 @@
   body[data-teema="liiv"] { --p:#7A4E2D; --p2:#9C6A42; --pt:#F5ECE2; --aktsent:#2F7A78; --aktsent2:#8CC9C4; --bg:#FCF7F0; --hele:#F5EADC; }
   body[data-teema="oo"] { --p:#2B2F4E; --p2:#454B7A; --pt:#ECEDF6; --aktsent:#C6A14B; --aktsent2:#E5CF8F; --bg:#F8F7FB; --hele:#EDECF4; }
   html { -webkit-text-size-adjust:100%; }
-  body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--tekst); line-height:1.45; min-height:100vh; padding-bottom:110px; }
+  body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--tekst); line-height:1.45; min-height:100vh; padding-bottom:calc(84px + env(safe-area-inset-bottom)); }
   button, input, select, textarea { font:inherit; color:inherit; }
   button { cursor:pointer; }
   [hidden] { display:none !important; }
@@ -30,14 +30,15 @@
   .kaas.muster { background-image:radial-gradient(circle at 18% 120%, rgba(255,255,255,.10) 0 90px, transparent 91px), radial-gradient(circle at 85% -20%, rgba(255,255,255,.08) 0 140px, transparent 141px), linear-gradient(135deg, var(--p) 0%, var(--p2) 100%); }
   .kaas::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.05) 30%, rgba(0,0,0,.55) 100%); }
   /* Pildiga kaas: kõrgem, et pilt (nt talu) mahuks ära; tume ainult ülaserv (nupud) ja alaserv (nimi) */
-  .kaas.foto { height:clamp(310px, 82vw, 420px); }
-  .kaas.foto::after { background:linear-gradient(180deg, rgba(0,0,0,.28) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 52%, rgba(0,0,0,.6) 100%); }
-  .kaas.foto h1 { text-shadow:0 2px 14px rgba(0,0,0,.45); }
-  .kaas.foto + .lai .saldo { margin-top:-22px; }
-  .kaas .sisu { position:absolute; left:0; right:0; bottom:0; z-index:1; padding:0 16px 50px; max-width:1040px; margin:0 auto; }
+  .kaas.foto { height:clamp(210px, 58vw, 260px); }
+  .kaas.foto::after { background:linear-gradient(180deg, rgba(0,0,0,.30) 0%, rgba(0,0,0,0) 26%, rgba(0,0,0,.05) 45%, rgba(0,0,0,.72) 100%); }
+  .kaas.foto h1 { text-shadow:0 1px 2px rgba(0,0,0,.55), 0 2px 16px rgba(0,0,0,.5); }
+  .kaas.foto .meta span:not(.kiip) { text-shadow:0 1px 3px rgba(0,0,0,.6); }
+  .kaas.foto + .lai .saldo { margin-top:-18px; }
+  .kaas .sisu { position:absolute; left:0; right:0; bottom:0; z-index:1; padding:0 16px 34px; max-width:1040px; margin:0 auto; }
   .kaas .ylal { position:absolute; top:calc(12px + env(safe-area-inset-top)); left:16px; right:16px; z-index:3; display:flex; justify-content:space-between; gap:8px; }
   .kaas label.kiip { cursor:pointer; }
-  .kaas h1 { font-size:30px; line-height:1.1; letter-spacing:-.5px; font-family:Georgia,"Times New Roman",serif; font-weight:700; }
+  .kaas h1 { font-size:28px; line-height:1.1; letter-spacing:-.5px; font-family:Georgia,"Times New Roman",serif; font-weight:700; }
   .kaas .meta { margin-top:6px; font-size:14px; opacity:.92; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .kiip { display:inline-flex; align-items:center; gap:5px; border-radius:999px; padding:3px 10px; font-size:12px; font-weight:700; background:rgba(255,255,255,.18); backdrop-filter:blur(6px); color:#fff; border:1px solid rgba(255,255,255,.25); }
   .kiip.kuld { background:var(--aktsent); border-color:var(--aktsent); }
@@ -45,20 +46,21 @@
   .ornament { position:absolute; right:-10px; top:30px; z-index:0; opacity:.16; font-size:150px; line-height:1; color:#fff; pointer-events:none; }
 
   /* Saldokaart */
-  .saldo { margin-top:-34px; position:relative; z-index:2; background:var(--kaart); border-radius:22px; padding:20px; box-shadow:0 10px 30px rgba(30,37,33,.10); border:1px solid var(--piir); }
-  .saldo .silt { font-size:13px; font-weight:700; color:var(--hall); text-transform:uppercase; letter-spacing:.6px; display:flex; align-items:center; gap:8px; }
-  .saldo .suund { font-size:20px; font-weight:800; margin-top:10px; }
-  .saldo .summa { font-size:44px; font-weight:800; letter-spacing:-1.5px; line-height:1.05; font-variant-numeric:tabular-nums; }
+  .saldo { margin-top:-22px; position:relative; z-index:2; background:var(--kaart); border-radius:20px; padding:14px 16px; box-shadow:0 10px 30px rgba(30,37,33,.10); border:1px solid var(--piir); }
+  .saldo .silt { font-size:12px; font-weight:700; color:var(--hall); text-transform:uppercase; letter-spacing:.5px; display:flex; align-items:center; gap:8px; }
+  .saldo .tulemus { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-top:6px; }
+  .saldo .suund { font-size:19px; font-weight:800; }
+  .saldo .summa { font-size:34px; font-weight:800; letter-spacing:-1px; line-height:1.05; font-variant-numeric:tabular-nums; }
   .saldo.saan .suund, .saldo.saan .summa { color:var(--pluss); }
   .saldo.maksan .suund, .saldo.maksan .summa { color:var(--miinus); }
-  .saldo .lisa { margin-top:12px; padding-top:12px; border-top:1px dashed var(--piir); display:flex; gap:18px; flex-wrap:wrap; font-size:13px; color:var(--hall); }
+  .saldo .lisa { margin-top:6px; font-size:13px; color:var(--hall); line-height:1.5; }
   .saldo .lisa b { color:var(--tekst); font-variant-numeric:tabular-nums; }
   .saldo .kuldjoon { position:absolute; left:20px; right:20px; top:0; height:3px; border-radius:0 0 3px 3px; background:linear-gradient(90deg, var(--aktsent), var(--aktsent2), var(--aktsent)); }
 
-  .vahelehed { display:flex; gap:6px; margin:22px 0 12px; overflow-x:auto; scrollbar-width:none; position:sticky; top:0; z-index:5; background:var(--bg); padding:8px 0; }
-  .vahelehed button { flex:0 0 auto; border:1.5px solid var(--piir); background:var(--kaart); border-radius:999px; padding:9px 16px; font-weight:700; font-size:14px; color:var(--hall); }
-  .vahelehed button.aktiivne { background:var(--p); border-color:var(--p); color:#fff; }
-  .vahelehed button .arv { display:inline-block; margin-left:5px; background:var(--aktsent); color:#fff; border-radius:99px; font-size:11px; padding:0 6px; }
+  .vahelehed { display:grid; gap:4px; margin:14px 0 12px; background:var(--hele); border-radius:14px; padding:4px; }
+  .vahelehed button { min-width:0; border:none; background:transparent; border-radius:11px; padding:10px 4px; font-weight:800; font-size:15px; color:var(--hall); white-space:nowrap; display:flex; align-items:center; justify-content:center; gap:5px; min-height:44px; }
+  .vahelehed button.aktiivne { background:var(--kaart); color:var(--p); box-shadow:0 1px 4px rgba(30,37,33,.12); }
+  .vahelehed button .arv { display:inline-block; background:var(--aktsent); color:#fff; border-radius:99px; font-size:11px; padding:1px 6px; line-height:1.4; }
 
   .ruudustik { display:grid; grid-template-columns:1fr; gap:16px; }
   @media (min-width:900px) {
@@ -66,7 +68,8 @@
     .vahelehed { display:none; }
     .sektsioon[data-osa] { display:block !important; }
     .kaas { height:260px; } .kaas h1 { font-size:40px; }
-    .kaas.foto { height:min(46vw, 560px); }
+    .kaas.foto { height:min(36vw, 440px); }
+    .kaas.foto + .lai .saldo { margin-top:-30px; }
   }
   .sektsioon { margin-bottom:16px; }
   .sektsioon > h2 { font-size:18px; margin:4px 2px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
@@ -119,6 +122,37 @@
   .laud-asi .tegevus { display:flex; flex-direction:column; gap:5px; align-items:flex-end; }
   .laud-riba { height:10px; background:var(--hele); border-radius:99px; overflow:hidden; margin:8px 0 4px; }
   .laud-riba i { display:block; height:100%; background:linear-gradient(90deg, var(--aktsent), var(--p2)); border-radius:99px; }
+  .laud-pea .lp-rida { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .laud-filtrid { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+  .laud-filtrid button { border:1.5px solid var(--piir); background:#fff; border-radius:999px; padding:7px 12px; font-size:14px; font-weight:700; color:var(--hall); min-height:38px; }
+  .laud-filtrid button span { opacity:.65; font-weight:800; }
+  .laud-filtrid button.valitud { background:var(--p); border-color:var(--p); color:#fff; }
+  .laud-filtrid button.valitud span { opacity:.85; }
+  .laud-list { padding:6px 14px; }
+  .laud-grupp { font-size:12px; font-weight:800; color:var(--hall); text-transform:uppercase; letter-spacing:.5px; padding:12px 0 2px; }
+  .lr { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--hele); min-height:52px; }
+  .laud-grupp + .lr { border-top:none; }
+  .lr .ik { font-size:20px; width:26px; text-align:center; flex:0 0 26px; }
+  .lr .info { flex:1; min-width:0; }
+  .lr .nm { font-weight:700; font-size:15px; line-height:1.3; }
+  .lr .ol { font-size:13px; color:var(--hall); line-height:1.35; margin-top:1px; }
+  .lr .vaja-t { color:#8A5A12; font-weight:700; }
+  .lr .tg { display:flex; gap:6px; align-items:center; flex:0 0 auto; }
+  .lr .tg .nupp { min-height:38px; }
+  .lr .lisa-tg { padding:6px 10px; font-size:18px; line-height:1; }
+  .rea-nupp { width:100%; display:flex; align-items:center; gap:10px; border:1.5px solid var(--piir); background:#fff; border-radius:12px; padding:11px 12px; margin-top:8px; text-align:left; min-height:48px; }
+  .rea-nupp .rn-silt { font-size:13px; font-weight:800; color:var(--hall); flex:0 0 auto; }
+  .rea-nupp .rn-tekst { flex:1; min-width:0; font-weight:700; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rea-nupp .rn-nool { font-size:13px; font-weight:700; color:var(--p); flex:0 0 auto; }
+  .markus a { color:var(--p); font-weight:700; }
+  .kv-det { margin-top:12px; border:1.5px solid var(--piir); border-radius:12px; padding:0 12px; background:#fff; }
+  .kv-det > summary { padding:12px 0; font-weight:800; cursor:pointer; list-style:none; font-size:14px; }
+  .kv-det > summary::-webkit-details-marker { display:none; }
+  .kv-det > summary::after { content:' ▾'; color:var(--hall); }
+  .kv-det[open] > summary::after { content:' ▴'; }
+  .kp-nupp { position:relative; display:flex; justify-content:space-between; align-items:center; border:1.5px solid var(--piir); border-radius:12px; padding:12px; font-size:16px; font-weight:700; background:#fff; cursor:pointer; }
+  .kp-nupp input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; border:none; padding:0; }
+  .ajalugu .a > div:first-child { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
   .katid { display:flex; gap:6px; flex-wrap:wrap; }
   .katid button { border:1.5px solid var(--piir); background:#fff; border-radius:999px; padding:7px 11px; font-size:14px; font-weight:700; color:var(--hall); }
   .katid button.valitud { border-color:var(--p); background:var(--p); color:#fff; }
@@ -155,8 +189,9 @@
   .nupp.vaike { min-height:34px; padding:6px 10px; font-size:13px; border-radius:10px; }
   .nupp.lai { width:100%; }
   .nupp:disabled { opacity:.45; cursor:not-allowed; }
-  .fab { position:fixed; z-index:30; right:16px; bottom:calc(18px + env(safe-area-inset-bottom)); background:var(--p); color:#fff; border:none; border-radius:999px; padding:0 24px; height:60px; font-size:18px; font-weight:800; box-shadow:0 10px 26px rgba(31,77,58,.38), 0 0 0 3px var(--aktsent2); display:flex; align-items:center; gap:8px; }
+  .fab { position:fixed; z-index:30; right:16px; bottom:calc(14px + env(safe-area-inset-bottom)); background:var(--p); color:#fff; border:1.5px solid rgba(255,255,255,.35); border-radius:999px; padding:0 22px; height:50px; font-size:16px; font-weight:800; box-shadow:0 4px 14px rgba(31,77,58,.28); display:flex; align-items:center; gap:8px; }
   @media (max-width:520px) { .fab { left:16px; right:16px; justify-content:center; } }
+  @media (max-width:899px) { body:not([data-vl="kulud"]) .fab { display:none; } }
 
   /* Lehed (sheet) */
   .kate { position:fixed; inset:0; background:rgba(20,26,22,.48); z-index:50; display:flex; align-items:flex-end; justify-content:center; animation:tule .15s ease; }
@@ -198,7 +233,8 @@
   .rahakotti { background:var(--pt); color:var(--p); border-radius:12px; padding:9px 12px; font-size:14px; font-weight:600; margin-top:6px; display:flex; gap:8px; align-items:center; }
   .tsekk { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .tsekk img { width:56px; height:56px; object-fit:cover; border-radius:10px; border:1px solid var(--piir); }
-  .salvesta { position:sticky; bottom:calc(-18px - env(safe-area-inset-bottom)); background:var(--bg); padding:12px 0 calc(6px + env(safe-area-inset-bottom)); margin-top:6px; }
+  .salvesta { position:sticky; bottom:calc(-18px - env(safe-area-inset-bottom)); background:var(--bg); padding:10px 0 calc(8px + env(safe-area-inset-bottom)); margin-top:10px; box-shadow:0 -8px 12px -8px rgba(30,37,33,.12); z-index:2; }
+  .salvesta .nupp { min-height:52px; font-size:17px; }
   .detail-r { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--hele); font-size:15px; }
   .detail-r:first-child { border-top:none; }
   .detail-r span:first-child { color:var(--hall); }
@@ -247,7 +283,7 @@
 //   /kulujagaja-admin   admin: ürituste nimekiri ja uue loomine
 var tee = location.pathname.replace(/\/+$/, '');
 var m;
-var S = { data: null, vaheleht: 'maksed', naitaTyhistatuid: false };
+var S = { data: null, vaheleht: null, naitaTyhistatuid: false };
 if ((m = tee.match(/^\/kj\/([a-f0-9]{32})$/))) { S.reziim = 'osaleja'; S.voti = m[1]; }
 else if ((m = tee.match(/^\/kulujagaja\/(\d+)$/))) { S.reziim = 'admin'; S.yid = Number(m[1]); }
 else S.reziim = 'nimekiri';
@@ -261,7 +297,7 @@ var eur = function (s) { return KJ.eur(s) + ' €'; };
 function salv(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
 function seanss() { return salv('kj:' + S.voti); }
 function uusKid() { return (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6)).slice(0, 36); }
-function initsiaalid(n) { return String(n || '?').split(/[\s&,]+|ja\s/).filter(Boolean).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase(); }
+function initsiaalid(n) { return String(n || '?').split(/[\s&,\/]+|ja\s/).filter(Boolean).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase(); }
 function kpTekst(kp) {
   if (!kp) return '';
   var d = new Date(kp + 'T12:00:00');
@@ -460,26 +496,33 @@ function minuRk() { return S.data.mina && S.data.mina.rahakott_id ? rk(S.data.mi
 function joonista() {
   var d = S.data, y = d.yritus, mr = minuRk();
   var scroll = window.scrollY;
+  // Vahelehed: Kulud | Toome | Saldod (+ ⚙ adminile). Lõppenud üritusel avaneb vaikimisi Saldod.
+  if (!S.vaheleht) S.vaheleht = y.olek === 'lopetatud' ? 'saldod' : 'kulud';
+  if (['maksed', 'osalejad', 'mina'].indexOf(S.vaheleht) >= 0) S.vaheleht = 'saldod';
+  if (S.vaheleht === 'haldus' && !d.admin) S.vaheleht = 'kulud';
+  document.body.dataset.vl = S.vaheleht;
   var ylal = '<div class="ylal">' + (ADMIN ? '<a class="kiip" href="/kulujagaja-admin">← Üritused</a>' : '<span></span>') +
     (d.admin ? (y.kaas_url ? '<button class="kiip" id="kaas-seaded" style="cursor:pointer">📷 Kaanepilt</button>' : '<label class="kiip">📷 Lisa kaanepilt<input type="file" id="kaas-yles" accept="image/*" hidden></label>') : '') + '</div>';
   var h = kaasHtml(y, ylal) + '<div class="lai">';
+  var aktiivsed = d.kulud.filter(function (k) { return !k.tyhistatud; });
 
-  // Suur isiklik saldokaart
+  // Kompaktne isiklik saldokaart: rahakott, üks suur tulemus, väike rida all
   if (mr) {
-    var s = mr.saldo.saldo, liikmeid = mr.liikmed.length;
-    var meie = liikmeid > 1;
-    var klass = s > 0 ? 'saan' : s < 0 ? 'maksan' : '';
-    var suund = s > 0 ? (meie ? 'Saate tagasi' : 'Saad tagasi') : s < 0 ? (meie ? 'Te maksate' : 'Sa maksad') : 'Tasakaalus';
-    h += '<div class="saldo ' + klass + '"><div class="kuldjoon"></div><div class="silt">' + ava(mr, true) + (meie ? 'Teie rahakott · ' + esc(mr.nimi) : 'Sinu rahakott') + '</div>' +
-      '<div class="suund">' + suund + '</div><div class="summa">' + (s ? eur(Math.abs(s)) : '0,00 €') + '</div>' +
-      '<div class="lisa"><span>Ürituse kulud kokku <b>' + eur(d.kogukulu) + '</b></span><span>' + (meie ? 'Teie' : 'Sinu') + ' maksed <b>' + eur(mr.saldo.makstud) + '</b></span><span>' + (meie ? 'Teie' : 'Sinu') + ' osa <b>' + eur(mr.saldo.osa) + '</b></span>' +
-      (mr.saldo.saadetud || mr.saldo.saadud ? '<span>Kinnitatud ülekanded <b>' + (mr.saldo.saadetud ? '−' + eur(mr.saldo.saadetud) : '') + (mr.saldo.saadud ? ' +' + eur(mr.saldo.saadud) : '') + '</b></span>' : '') + '</div></div>';
+    var s = mr.saldo.saldo, meie = mr.liikmed.length > 1;
+    h += '<div class="saldo ' + (s > 0 ? 'saan' : s < 0 ? 'maksan' : '') + '"><div class="kuldjoon"></div><div class="silt">' + ava(mr, true) + (meie ? 'Teie rahakott · ' + esc(mr.nimi) : 'Sinu rahakott' + (mr.nimi !== (d.mina && d.mina.nimi) ? ' · ' + esc(mr.nimi) : '')) + '</div>';
+    if (!aktiivsed.length) h += '<div class="tulemus"><span class="suund" style="color:var(--hall)">Kulusid veel pole</span></div>';
+    else {
+      h += '<div class="tulemus"><span class="suund">' + (s > 0 ? (meie ? 'Saate tagasi' : 'Saad tagasi') : s < 0 ? (meie ? 'Maksate' : 'Maksad') : 'Tasakaalus') + '</span>' + (s ? '<span class="summa">' + eur(Math.abs(s)) + '</span>' : '') + '</div>' +
+        '<div class="lisa">Makstud <b>' + eur(mr.saldo.makstud) + '</b> · ' + (meie ? 'Teie' : 'Sinu') + ' osa <b>' + eur(mr.saldo.osa) + '</b> · Kõik kulud <b>' + eur(d.kogukulu) + '</b>' +
+        (mr.saldo.saadetud || mr.saldo.saadud ? ' · Ülekanded <b>' + (mr.saldo.saadetud ? '−' + eur(mr.saldo.saadetud) : '') + (mr.saldo.saadud ? ' +' + eur(mr.saldo.saadud) : '') + '</b>' : '') + '</div>';
+    }
+    h += '</div>';
   } else if (d.mina && !d.mina.rahakott_id) {
-    h += '<div class="saldo"><div class="kuldjoon"></div><div class="silt">Sinu rahakott</div><div class="suund" style="font-size:17px">Sinu liitumine ootab kinnitust</div><p class="hall" style="margin-top:6px">Ürituse kulud kokku ' + eur(d.kogukulu) + '. Kulusid saad lisada pärast kinnitust.</p></div>';
+    h += '<div class="saldo"><div class="kuldjoon"></div><div class="silt">Sinu rahakott</div><div class="tulemus"><span class="suund" style="font-size:16px">Sinu liitumine ootab kinnitust</span></div></div>';
   } else {
-    h += '<div class="saldo"><div class="kuldjoon"></div><div class="silt">Ürituse kulud kokku</div><div class="summa">' + eur(d.kogukulu) + '</div>' + (d.admin ? '<p class="hall" style="margin-top:8px">Isikliku saldo nägemiseks vali allpool „Haldus → Ürituse seaded“ alt, kes sa ise oled.</p>' : '') + '</div>';
+    h += '<div class="saldo"><div class="kuldjoon"></div><div class="silt">Ürituse kulud</div><div class="tulemus">' + (aktiivsed.length ? '<span class="summa">' + eur(d.kogukulu) + '</span>' : '<span class="suund" style="color:var(--hall)">Kulusid veel pole</span>') + '</div>' +
+      (d.admin ? '<div class="lisa">Oma saldo nägemiseks vali ⚙ → „Ürituse seaded“ alt, kes sa ise oled.</div>' : '') + '</div>';
   }
-  // Teated ja ootel kinnitused
   d.teated.filter(function (t) { return !t.loetud; }).slice(0, 1).forEach(function (t) {
     h += '<div class="teade"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>🔔 ' + esc(t.pealkiri) + '</b><button class="nupp vaike" data-loetud="' + t.id + '">Selge</button></div><pre>' + esc(t.tekst.replace(/\n\nVaata detaile[\s\S]*$/, '')) + '</pre></div>';
   });
@@ -489,39 +532,53 @@ function joonista() {
     h += '</div>';
   }
 
-  var aktiivsed = d.kulud.filter(function (k) { return !k.tyhistatud; });
-  h += '<div class="vahelehed">' +
-    ['maksed:Kes kellele maksab', 'laud:🎄 Kes mida toob', 'kulud:Kulud', 'osalejad:Osalejad'].concat(d.admin ? ['haldus:Haldus'] : ['mina:Minu andmed']).map(function (x) {
-      var o = x.split(':'); var arv = o[0] === 'kulud' ? aktiivsed.length : o[0] === 'laud' ? d.laud.filter(function (a) { return !a.toojad.length; }).length : 0;
-      return '<button data-vl="' + o[0] + '" class="' + (S.vaheleht === o[0] ? 'aktiivne' : '') + '">' + o[1] + (arv ? '<span class="arv">' + arv + '</span>' : '') + '</button>';
-    }).join('') + '</div>';
+  var vaja = d.laud.filter(function (a) { return !a.toojad.length; }).length;
+  var sakid = [['kulud', 'Kulud', ''], ['laud', 'Toome', vaja ? '<span class="arv" title="veel vaja ' + vaja + '">' + vaja + '</span>' : ''], ['saldod', 'Saldod', '']];
+  if (d.admin) sakid.push(['haldus', '⚙', '']);
+  h += '<div class="vahelehed" style="grid-template-columns:' + (d.admin ? '1fr 1fr 1fr 52px' : '1fr 1fr 1fr') + '">' + sakid.map(function (x) {
+    return '<button data-vl="' + x[0] + '" class="' + (S.vaheleht === x[0] ? 'aktiivne' : '') + '"' + (x[0] === 'haldus' ? ' aria-label="Haldus"' : '') + '>' + x[1] + x[2] + '</button>';
+  }).join('') + '</div>';
 
   h += '<div class="ruudustik"><div>';
-  h += sektsioon('maksed', '<h2>Kes kellele maksab' + (d.plaan.lopplik ? ' <small>versioon ' + d.plaan.versioon + '</small>' : ' <small>esialgne</small>') + '</h2>' + maksedHtml());
-  h += sektsioon('laud', '<h2>Kes mida toob</h2>' + laudHtml());
-  h += sektsioon('kulud', '<h2>Kulud <small>' + aktiivsed.length + ' tk · ' + eur(d.kogukulu) + '</small></h2>' + kuludHtml());
+  h += sektsioon('saldod', saldodHtml());
+  h += sektsioon('kulud', '<h2>Kulud' + (aktiivsed.length ? ' <small>' + aktiivsed.length + ' tk · ' + eur(d.kogukulu) + '</small>' : '') + '</h2>' + kuludHtml());
   h += '</div><div>';
-  h += sektsioon('osalejad', '<h2>Osalejad</h2>' + osalejadHtml());
-  h += d.admin ? sektsioon('haldus', '<h2>Haldus</h2>' + haldusHtml()) : sektsioon('mina', '<h2>Minu andmed</h2>' + minaHtml());
-  h += sektsioon('ajalugu', '<h2>Ajalugu</h2><div class="kaart ajalugu">' + ajaluguHtml(d.ajalugu.slice(0, 12)) + (d.ajalugu.length > 12 ? '<button class="nupp vaike lai" id="kogu-ajalugu" style="margin-top:8px">Näita kogu ajalugu</button>' : '') + '</div>', true);
+  h += sektsioon('laud', '<h2>Kes mida toob</h2>' + laudHtml());
+  if (d.admin) h += sektsioon('haldus', '<h2>Haldus</h2>' + haldusHtml());
   h += '</div></div></div>';
-  if (y.olek === 'avatud' && (mr || d.admin)) h += '<button class="fab" id="fab"><span style="font-size:24px;line-height:1">+</span> Lisa kulu</button>';
+  if (y.olek === 'avatud' && (mr || d.admin)) h += '<button class="fab" id="fab"><span style="font-size:22px;line-height:1">+</span> Lisa kulu</button>';
   app.innerHTML = h;
   window.scrollTo(0, scroll);
   seo();
 }
-function sektsioon(osa, sisu, alati) {
-  var naita = alati ? '' : (S.vaheleht === osa ? '' : ' style="display:none"');
-  return '<div class="sektsioon" data-osa="' + osa + '"' + (alati ? ' data-alati' : '') + naita + '>' + sisu + '</div>';
+function sektsioon(osa, sisu) {
+  return '<div class="sektsioon" data-osa="' + osa + '"' + (S.vaheleht === osa ? '' : ' style="display:none"') + '>' + sisu + '</div>';
+}
+function saldodHtml() {
+  var d = S.data, akt = d.kulud.filter(function (k) { return !k.tyhistatud; }), h = '';
+  var p = d.plaan;
+  h += '<h2>Kes kellele maksab' + (akt.length && p.read.length ? (p.lopplik ? ' <small>versioon ' + p.versioon + '</small>' : ' <small>esialgne</small>') : '') + '</h2>';
+  if (!akt.length) h += '<div class="kaart"><div class="hall" style="font-size:15px">Kulusid veel pole — saldod tekivad, kui keegi lisab kulu.</div></div>';
+  else {
+    h += maksedHtml();
+    h += '<h2 style="margin-top:16px">Kõik osalejad</h2>' + osalejadHtml();
+  }
+  if (!d.admin && d.mina) h += '<details class="haldus" style="margin-top:12px"><summary>Minu kontonumber ja e-post</summary><div class="sisu">' + minaHtml().replace(/<div class="kaart">/g, '<div>') + '</div></details>';
+  if (d.ajalugu.length) h += '<details class="haldus" style="margin-top:12px"><summary><span>Ajalugu <span class="hall" style="font-weight:600">(' + d.ajalugu.length + ')</span></span></summary><div class="sisu ajalugu">' + ajaluguHtml(d.ajalugu.slice(0, 10)) +
+    (d.ajalugu.length > 10 ? '<button class="nupp vaike lai" id="kogu-ajalugu" style="margin-top:8px">Vaata kõiki (' + d.ajalugu.length + ')</button>' : '') + '</div></details>';
+  return h;
 }
 
 function maksedHtml() {
   var d = S.data, p = d.plaan, h = '<div class="kaart">';
-  if (!p.lopplik) h += '<div class="hall" style="margin-bottom:10px">' + (d.yritus.olek === 'avatud' && p.versioon ? 'Üritus on uuesti avatud. ' : '') + 'See on praeguse seisu järgi. Lõplik plaan tekib, kui korraldaja ürituse lõpetab.</div>';
-  if (!p.read.length) h += '<div class="tyhi"><span class="ik">🤝</span>' + (d.kulud.length ? 'Kõik on tasakaalus — keegi ei pea kellelegi maksma.' : 'Kulusid veel pole. Kui keegi midagi ostab, lisa see nupuga „+ Lisa kulu“.') + '</div>';
-  p.read.forEach(function (r) {
+  if (!p.lopplik && p.read.length) h += '<div class="hall" style="margin-bottom:10px">' + (d.yritus.olek === 'avatud' && p.versioon ? 'Üritus on uuesti avatud. ' : '') + 'Lõplik plaan tekib, kui korraldaja ürituse lõpetab.</div>';
+  if (!p.read.length) h += '<div class="hall" style="font-size:15px">🤝 Kõik on tasakaalus — keegi ei pea kellelegi maksma.</div>';
+  // Kõigepealt minu rahakoti maksed, siis teised
+  var minu = p.read.filter(function (r) { return r.minu; }), teised = p.read.filter(function (r) { return !r.minu; });
+  minu.concat(teised).forEach(function (r, i) {
+    if (i === minu.length && minu.length && teised.length) h += '<div class="hall" style="font-weight:800;text-transform:uppercase;letter-spacing:.5px;font-size:12px;margin:14px 0 2px">Teised</div>';
     var a = rk(r.kellelt), b = rk(r.kellele), mitu = a.liikmed.length > 1;
-    h += '<div class="makse' + (r.minu ? ' minu' : '') + '"><div class="kes"><div class="rid">' + ava(a, true) + esc(a.nimi) + '<span class="nool">maksab →</span>' + ava(b, true) + esc(b.nimi) + '</div>';
+    h += '<div class="makse' + (r.minu ? ' minu' : '') + '"><div class="kes"><div class="rid">' + ava(a, true) + esc(a.nimi) + '<span class="nool">→</span>' + ava(b, true) + esc(b.nimi) + '</div>';
     if (r.minu) h += '<div class="hall" style="font-weight:700;color:var(--p)">' + (r.minu === 'maksan' ? (mitu ? 'Teie maksate — üks makse kogu rahakoti eest' : 'Sina maksad') : 'Sina saad') + '</div>';
     else if (mitu) h += '<div class="hall">Üks makse ühise rahakoti eest</div>';
     if (r.kinnitatud) h += '<div class="hall">Kinnitatud ' + eur(r.kinnitatud) + (r.jaak ? ' · jääk ' + eur(r.jaak) : ' · <b class="pluss">tasutud ✓</b>') + '</div>';
@@ -532,10 +589,7 @@ function maksedHtml() {
         if (r.iban.length) r.iban.forEach(function (x) { h += '<div class="iban"><span><span class="hall">Saaja: ' + esc(x.nimi) + '</span><br><code>' + esc(x.iban) + '</code></span><button class="nupp vaike" data-kop="' + esc(x.iban) + '">Kopeeri</button></div>'; });
         else h += '<div class="hall" style="margin-top:6px">Saaja pole oma kontonumbrit jaganud — küsi seda temalt.</div>';
       }
-      h += '<div class="makse-tegevus">';
-      var minuOotel = r.ootel.length;
-      if (r.minu === 'maksan' && !minuOotel) h += '<button class="nupp vaike pea" data-kandsin="' + r.idx + '">Kandsin üle</button>';
-      h += '</div>';
+      if (r.minu === 'maksan' && !r.ootel.length) h += '<div class="makse-tegevus"><button class="nupp vaike pea" data-kandsin="' + r.idx + '">Kandsin üle</button></div>';
     }
     h += '</div><div class="summa">' + eur(r.jaak != null && p.lopplik ? r.jaak || r.summa : r.summa) + '</div></div>';
   });
@@ -553,6 +607,7 @@ function maksedHtml() {
   }
   return h;
 }
+
 function kuludHtml() {
   var d = S.data;
   var list = d.kulud.filter(function (k) { return S.naitaTyhistatuid || !k.tyhistatud; });
@@ -569,41 +624,103 @@ function kuludHtml() {
   return h;
 }
 function laudHtml() {
-  var d = S.data, L = d.laud, mina = d.mina, kaetud = L.filter(function (a) { return a.toojad.length; }).length;
-  var h = '<div class="kaart">';
+  var d = S.data, L = d.laud, mina = d.mina;
+  var onMinu = function (a) { return mina && a.toojad.some(function (t) { return t.inimene_id === mina.id; }); };
+  var vaja = L.filter(function (a) { return !a.toojad.length; }), minuL = L.filter(onMinu), kaetud = L.length - vaja.length;
+  if (!S.laudFilter) S.laudFilter = vaja.length ? 'vaja' : 'koik';
+  var f = S.laudFilter;
+  var h = '<div class="kaart laud-pea"><div class="lp-rida"><div><b>' + kaetud + '/' + L.length + ' kaetud</b>' + (L.length ? (vaja.length ? ' <span class="hall">· veel vaja ' + vaja.length + '</span>' : ' <span class="pluss" style="font-weight:800">· kõik kaetud ✓</span>') : '') + '</div>' +
+    '<button class="nupp vaike pea" id="laud-soovita">+ ' + (d.admin ? 'Lisa asju' : 'Soovita asja') + '</button></div>';
   if (L.length) {
-    var vaja = L.filter(function (a) { return !a.toojad.length; });
-    h += '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b>' + kaetud + ' / ' + L.length + ' asja kaetud</b>' + (vaja.length ? '<span class="hall">veel vaja ' + vaja.length + '</span>' : '<span class="pluss" style="font-weight:800">kõik kaetud ✓</span>') + '</div>' +
-      '<div class="laud-riba"><i style="width:' + Math.round(kaetud * 100 / L.length) + '%"></i></div><div style="margin-top:12px">';
-    L.forEach(function (a) {
-      var minaToon = mina && a.toojad.some(function (t) { return t.inimene_id === mina.id; });
-      h += '<div class="laud-asi"><span class="ik">' + KJ.kategooria(KJ.arvaKategooria(a.nimi)).ik + '</span><div class="info"><div class="nm">' + esc(a.nimi) + '</div>' +
-        (a.markus ? '<div class="hall">' + esc(a.markus) + '</div>' : '') + (a.soovitas ? '<div class="hall">soovitas ' + esc(a.soovitas) + '</div>' : '') +
-        (a.toojad.length ? '<div class="toojad">' + a.toojad.map(function (t) {
-          if (t.muu) return '<span class="tooja" style="background:#F6EEDD;color:#80632F">' + ava({ nimi: t.nimi, varv: 'var(--aktsent)' }, true) + esc(t.nimi) + (d.admin ? ' <span data-muux="' + a.id + '" style="cursor:pointer;opacity:.7">✕</span>' : '') + '</span>';
-          var r0 = rk((d.inimesed.find(function (i) { return i.id === t.inimene_id; }) || {}).rahakott_id);
-          return '<span class="tooja' + (mina && t.inimene_id === mina.id ? ' mina' : '') + '">' + ava({ nimi: t.nimi, varv: r0.varv, pilt_url: r0.pilt_url }, true) + esc(t.nimi) + (t.markus ? ' · ' + esc(t.markus) : '') + '</span>';
-        }).join('') + '</div>' : '<span class="vaja">Veel vaja</span>') +
-        (minaToon ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="nupp vaike" data-toomarkus="' + a.id + '">✎ Märkus</button>' + (d.yritus.olek === 'avatud' && mina.rahakott_id ? '<button class="nupp vaike" data-toolkulu="' + a.id + '">+ Lisa kuluna</button>' : '') + '<button class="nupp vaike ohtlik" data-eitoo="' + a.id + '">Ma ei too</button></div>' : '') +
-        '</div><div class="tegevus">';
-      if (mina && !minaToon) h += '<button class="nupp vaike pea" data-toon="' + a.id + '">Mina toon</button>';
-      if (d.admin) h += '<select class="nupp vaike" data-maara="' + a.id + '" style="padding:4px 6px;max-width:120px"><option value="">Määra…</option>' + d.inimesed.filter(function (i) { return !a.toojad.some(function (t) { return t.inimene_id === i.id; }); }).map(function (i) { return '<option value="' + i.id + '">' + esc(i.nimi) + '</option>'; }).join('') + '<option value="muu">Keegi teine… (nt vanaema)</option></select>';
-      if (a.saab_kustutada) h += '<button class="nupp vaike ohtlik" data-laudx="' + a.id + '" title="Eemalda">✕</button>';
+    h += '<div class="laud-riba"><i style="width:' + Math.round(kaetud * 100 / L.length) + '%"></i></div>' +
+      '<div class="laud-filtrid">' + [['vaja', 'Veel vaja', vaja.length], ['minu', 'Minu omad', minuL.length], ['koik', 'Kõik', L.length]].map(function (x) {
+        return '<button data-lf="' + x[0] + '" class="' + (f === x[0] ? 'valitud' : '') + '">' + x[1] + ' <span>' + x[2] + '</span></button>';
+      }).join('') + '</div>';
+  }
+  h += '</div>';
+  if (!L.length) return h + '<div class="kaart"><div class="hall" style="font-size:15px">🎄 ' + (d.admin ? 'Pane kirja, mida lauale ja ürituseks vaja on — vajuta „+ Lisa asju“.' : 'Nimekirja veel pole. Võid ise midagi soovitada.') + '</div></div>' + eemaldatudHtml();
+  // Äsja võetud asi jääb „Veel vaja“ vaatesse näha („✓ Sina tood“), kuni filtrit vahetatakse
+  var hil = S.hiljutiVoetud || [];
+  var list = f === 'vaja' ? L.filter(function (a) { return !a.toojad.length || hil.indexOf(a.id) >= 0; }) : f === 'minu' ? minuL : L;
+  if (!list.length) return h + '<div class="kaart"><div class="hall" style="font-size:15px">' + (f === 'vaja' ? '🎉 Kõik on kaetud!' : 'Sa pole veel midagi enda nimele võtnud. Vaata „Veel vaja“.') + '</div></div>' + eemaldatudHtml();
+  h += '<div class="kaart laud-list">';
+  KJ.LAUA_GRUPID.forEach(function (g) {
+    var grupis = list.filter(function (a) { return KJ.lauaAsi(a.nimi).grupp === g.id; });
+    if (!grupis.length) return;
+    h += '<div class="laud-grupp">' + esc(g.nimi) + '</div>';
+    grupis.forEach(function (a) {
+      var minaToon = onMinu(a), teised = a.toojad.filter(function (t) { return !mina || t.inimene_id !== mina.id; });
+      var olek = '';
+      if (minaToon) {
+        var mt = a.toojad.find(function (t) { return t.inimene_id === mina.id; });
+        olek = '<b class="pluss">✓ Sina tood</b>' + (mt.markus ? ' · ' + esc(mt.markus) : '') + (teised.length ? ' · ka ' + esc(teised.map(function (t) { return t.nimi; }).join(', ')) : '');
+      } else if (a.toojad.length) olek = 'Toob: ' + esc(a.toojad.map(function (t) { return t.nimi + (t.markus ? ' (' + t.markus + ')' : ''); }).join(', '));
+      else if (f !== 'vaja') olek = '<span class="vaja-t">veel vaja</span>';
+      if (a.markus) olek += (olek ? ' · ' : '') + '<span class="hall">' + esc(a.markus) + '</span>';
+      var lisaToiminguid = minaToon || d.admin || a.saab_kustutada || a.soovitas;
+      h += '<div class="lr"><span class="ik">' + KJ.lauaAsi(a.nimi).ik + '</span><div class="info"><div class="nm">' + esc(a.nimi) + '</div>' + (olek ? '<div class="ol">' + olek + '</div>' : '') + '</div><div class="tg">';
+      if (mina && !minaToon) h += a.toojad.length ? '<button class="nupp vaike" data-toon="' + a.id + '" title="Ka sina tood">Toon ka</button>' : '<button class="nupp vaike pea" data-toon="' + a.id + '">Mina toon</button>';
+      if (minaToon && d.yritus.olek === 'avatud' && mina.rahakott_id) h += '<button class="nupp vaike" data-toolkulu="' + a.id + '">+ Kuluna</button>';
+      if (lisaToiminguid) h += '<button class="nupp vaike lisa-tg" data-lmenu="' + a.id + '" aria-label="Rohkem">⋯</button>';
       h += '</div></div>';
     });
-    h += '</div>';
-  } else {
-    h += '<div class="tyhi"><span class="ik">🎄</span>' + (d.admin ? 'Pane kirja, mida lauale ja ürituseks vaja on — iga asi eraldi reale. Osalejad märgivad, kes mida toob.' : 'Nimekirja veel pole. Võid ise midagi soovitada.') + '</div>';
+  });
+  return h + '</div>' + eemaldatudHtml();
+}
+function eemaldatudHtml() {
+  var d = S.data;
+  if (!d.admin || !d.laud_eemaldatud || !d.laud_eemaldatud.length) return '';
+  return '<details class="haldus"><summary>Eemaldatud asjad (' + d.laud_eemaldatud.length + ')</summary><div class="sisu">' +
+    d.laud_eemaldatud.map(function (a) { return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0"><span style="text-decoration:line-through;color:var(--hall)">' + esc(a.nimi) + '</span><button class="nupp vaike" data-laudtaasta="' + a.id + '">Taasta</button></div>'; }).join('') + '</div></details>';
+}
+// Rea lisatoimingud (⋯): märkus, ma ei too, eemalda, admini määramine
+function laudMenyy(id) {
+  var d = S.data, a = d.laud.find(function (x) { return x.id === id; }); if (!a) return;
+  var mina = d.mina, minaToon = mina && a.toojad.some(function (t) { return t.inimene_id === mina.id; });
+  var h = '<div style="display:flex;flex-direction:column;gap:8px">';
+  if (a.soovitas) h += '<div class="hall">Soovitas ' + esc(a.soovitas) + '</div>';
+  if (a.toojad.length) h += '<div class="hall">Toob: ' + esc(a.toojad.map(function (t) { return t.nimi; }).join(', ')) + '</div>';
+  if (minaToon) {
+    if (d.yritus.olek === 'avatud' && mina.rahakott_id) h += '<button class="nupp lai" data-m="kulu">🧾 Lisa kuluna</button>';
+    h += '<button class="nupp lai" data-m="markus">✎ Märkus (nt kogus)</button><button class="nupp lai ohtlik" data-m="eitoo">Ma ei too</button>';
   }
-  if (d.admin && d.laud_eemaldatud && d.laud_eemaldatud.length) {
-    h += '<details style="margin-top:12px;border-top:1px solid var(--hele);padding-top:10px"><summary class="hall" style="cursor:pointer;font-weight:700">Eemaldatud (' + d.laud_eemaldatud.length + ')</summary>' +
-      d.laud_eemaldatud.map(function (a) { return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0"><span style="text-decoration:line-through;color:var(--hall)">' + esc(a.nimi) + '</span><button class="nupp vaike" data-laudtaasta="' + a.id + '">Taasta</button></div>'; }).join('') + '</details>';
+  if (d.admin) {
+    h += '<div class="vali" style="margin:4px 0 0"><label>Määra tooja</label><select id="lm-maara"><option value="">Vali…</option>' +
+      d.inimesed.filter(function (i) { return !a.toojad.some(function (t) { return t.inimene_id === i.id; }); }).map(function (i) { return '<option value="' + i.id + '">' + esc(i.nimi) + '</option>'; }).join('') +
+      '<option value="muu">Keegi teine… (nt vanaema)</option></select></div>';
+    if (a.toojad.some(function (t) { return t.muu; })) h += '<button class="nupp lai" data-m="muux">Eemalda „' + esc(a.toojad.find(function (t) { return t.muu; }).nimi) + '“ toojate seast</button>';
   }
-  h += '</div><div class="kaart"><form id="laud-lisa">' + (d.admin
-    ? '<div class="vali"><label>Lisa nimekirja (iga asi eraldi reale)</label><textarea name="nimed" rows="4" placeholder="Hapukapsas&#10;Verivorst ja sült&#10;Piparkoogid&#10;Joogid lastele"></textarea></div>'
-    : '<div class="vali"><label>Soovita midagi, mis on veel vaja</label><input name="nimed" maxlength="100" placeholder="nt Jõhvikamoos"></div>') +
-    '<button class="nupp pea" type="submit">Lisa</button></form></div>';
-  return h;
+  if (a.saab_kustutada) h += '<button class="nupp lai ohtlik" data-m="eemalda">✕ Eemalda nimekirjast</button>';
+  var l = lehtAva('<h3>' + KJ.lauaAsi(a.nimi).ik + ' ' + esc(a.nimi) + '</h3>', h + '</div>');
+  var tee = function (m) {
+    if (m === 'kulu') { lehtSulge(true); kuluVorm(null, { nimetus: a.nimi }); }
+    else if (m === 'markus') { var t = a.toojad.find(function (x) { return x.inimene_id === mina.id; }); lehtSulge(true); kysiTeksti('Märkus („' + a.nimi + '“) — nt kogus või mis täpselt', t.markus, 'Salvesta').then(function (v) { if (v != null) api('/laud/' + a.id + '/toon', { json: { markus: v } }).then(function () { laadi(true); }); }); }
+    else if (m === 'eitoo') { lehtSulge(true); api('/laud/' + a.id + '/toon', { json: { ei: true } }).then(function () { laadi(true); }); }
+    else if (m === 'muux') { lehtSulge(true); api('/laud/' + a.id + '/muu-tooja', { meetod: 'PUT', json: { nimi: '' } }).then(function () { laadi(true); }); }
+    else if (m === 'eemalda') { lehtSulge(true); kysi('Eemaldad „' + a.nimi + '“ nimekirjast? (Kõik näevad ajaloos, kes eemaldas.)', 'Eemalda').then(function (ok) { if (ok) api('/laud/' + a.id, { meetod: 'DELETE' }).then(function (r) { if (!r.ok) toast(r.veateade); laadi(true); }); }); }
+  };
+  $$('[data-m]', l).forEach(function (b) { b.onclick = function () { tee(b.dataset.m); }; });
+  var sel = $('#lm-maara', l); if (sel) sel.onchange = function () {
+    if (!sel.value) return;
+    lehtSulge(true);
+    if (sel.value === 'muu') return kysiTeksti('Kes toob? (keegi, kes pole osaleja)', 'Vanaema', 'Salvesta').then(function (n) { if (n) api('/laud/' + a.id + '/muu-tooja', { meetod: 'PUT', json: { nimi: n } }).then(function () { toast(n + ' märgitud ❤️'); laadi(true); }); });
+    api('/laud/' + a.id + '/toon', { json: { inimene_id: Number(sel.value) } }).then(function () { laadi(true); });
+  };
+}
+function soovitaAsja() {
+  var d = S.data;
+  var l = lehtAva('<h3>' + (d.admin ? 'Lisa nimekirja' : 'Soovita asja') + '</h3>', '<form id="ls-vorm">' + (d.admin
+    ? '<div class="vali"><label>Iga asi eraldi reale</label><textarea name="nimed" rows="6" placeholder="Hapukapsas&#10;Verivorst ja sült&#10;Piparkoogid"></textarea></div>'
+    : '<div class="vali"><label>Mida on veel vaja?</label><input name="nimed" maxlength="100" placeholder="nt Jõhvikamoos" autofocus></div>') +
+    '<div id="ls-viga"></div><button class="nupp pea lai" type="submit">Lisa</button></form>');
+  $('#ls-vorm', l).onsubmit = function (e) {
+    e.preventDefault(); var v = e.target.nimed.value; if (!v.trim()) return;
+    var b = e.target.querySelector('button'); b.disabled = true;
+    api('/laud', { json: { nimed: v } }).then(function (r) {
+      if (!r.ok) { b.disabled = false; $('#ls-viga', l).innerHTML = '<div class="viga">' + esc(r.veateade) + '</div>'; return; }
+      lehtSulge(true); toast(r.n > 1 ? r.n + ' asja lisatud' : 'Lisatud'); S.laudFilter = 'vaja'; laadi(true);
+    });
+  };
 }
 function kokkuvoteHtml() {
   var akt = S.data.kulud.filter(function (k) { return !k.tyhistatud; });
@@ -612,7 +729,7 @@ function kokkuvoteHtml() {
   akt.forEach(function (k) { sum[k.kategooria] = (sum[k.kategooria] || 0) + k.summa; arv[k.kategooria] = (arv[k.kategooria] || 0) + 1; kokku += k.summa; if (k.kategooria_auto) auto++; });
   var read = KJ.KATEGOORIAD.filter(function (x) { return sum[x.id]; }).sort(function (a, b) { return sum[b.id] - sum[a.id]; });
   var max = sum[read[0].id];
-  var h = '<details class="kaart kokkuvote" style="margin-bottom:12px" open><summary style="font-weight:800;cursor:pointer;list-style:none">Kokkuvõte kategooriate kaupa</summary><div style="margin-top:8px">';
+  var h = '<details class="kaart kokkuvote" style="margin-bottom:12px"><summary style="font-weight:800;cursor:pointer;list-style:none">Kokkuvõte kategooriate kaupa</summary><div style="margin-top:8px">';
   read.forEach(function (x) {
     h += '<div class="kr"><span class="ik">' + x.ik + '</span><span class="nm">' + esc(x.nimi) + ' <span class="hall" style="font-weight:600">· ' + arv[x.id] + ' tk · ' + Math.round(sum[x.id] * 100 / kokku) + '%</span></span><span class="sm">' + eur(sum[x.id]) + '</span>' +
       '<span class="riba"><i style="width:' + Math.max(3, Math.round(sum[x.id] * 100 / max)) + '%"></i></span></div>';
@@ -730,7 +847,12 @@ function haldusHtml() {
 
 // ── SÜNDMUSED ──────────────────────────────────────────────────────────────
 function seo() {
-  $$('[data-vl]').forEach(function (b) { b.onclick = function () { S.vaheleht = b.dataset.vl; $$('[data-vl]').forEach(function (x) { x.classList.toggle('aktiivne', x === b); }); $$('.sektsioon[data-osa]').forEach(function (s) { if (!s.hasAttribute('data-alati')) s.style.display = s.dataset.osa === S.vaheleht ? '' : 'none'; }); }; });
+  $$('[data-vl]').forEach(function (b) { b.onclick = function () {
+    S.vaheleht = b.dataset.vl; document.body.dataset.vl = S.vaheleht;
+    $$('[data-vl]').forEach(function (x) { x.classList.toggle('aktiivne', x === b); });
+    $$('.sektsioon[data-osa]').forEach(function (s) { s.style.display = s.dataset.osa === S.vaheleht ? '' : 'none'; });
+    var vl = $('.vahelehed'); if (vl && vl.getBoundingClientRect().top < 0) vl.scrollIntoView();
+  }; });
   $$('[data-kop]').forEach(function (b) { b.onclick = function () { kopeeri(b.dataset.kop); }; });
   $$('[data-kulu]').forEach(function (b) { b.onclick = function () { kuluDetail(Number(b.dataset.kulu)); }; });
   var fab = $('#fab'); if (fab) fab.onclick = function () { kuluVorm(); };
@@ -770,25 +892,19 @@ function seo() {
       var e = $('#rp-eemalda', l); if (e) e.onclick = function () { api('/admin/rahakotid/' + r0.id + '/pilt', { meetod: 'DELETE' }).then(function () { lehtSulge(true); laadi(true); }); };
     };
   });
-  var ll = $('#laud-lisa'); if (ll) ll.onsubmit = function (e) {
-    e.preventDefault(); var v = ll.nimed.value; if (!v.trim()) return;
-    api('/laud', { json: { nimed: v } }).then(function (r) { if (!r.ok) return toast(r.veateade); toast(r.n > 1 ? r.n + ' asja lisatud' : 'Lisatud'); S.vaheleht = 'laud'; laadi(true); });
-  };
-  $$('[data-toon]').forEach(function (b) { b.onclick = function () { b.disabled = true; api('/laud/' + b.dataset.toon + '/toon', { json: {} }).then(function (r) { if (!r.ok) toast(r.veateade); else toast('Super, märgitud! 🎄'); laadi(true); }); }; });
-  $$('[data-eitoo]').forEach(function (b) { b.onclick = function () { api('/laud/' + b.dataset.eitoo + '/toon', { json: { ei: true } }).then(function () { laadi(true); }); }; });
-  $$('[data-toomarkus]').forEach(function (b) {
+  $$('[data-lf]').forEach(function (b) { b.onclick = function () { S.laudFilter = b.dataset.lf; S.hiljutiVoetud = []; joonista(); }; });
+  var lso = $('#laud-soovita'); if (lso) lso.onclick = soovitaAsja;
+  $$('[data-lmenu]').forEach(function (b) { b.onclick = function () { laudMenyy(Number(b.dataset.lmenu)); }; });
+  // "Mina toon": näita kohe "Sina tood", siis salvesta
+  $$('[data-toon]').forEach(function (b) {
     b.onclick = function () {
-      var a = S.data.laud.find(function (x) { return x.id === Number(b.dataset.toomarkus); }), t = a.toojad.find(function (x) { return x.inimene_id === S.data.mina.id; });
-      kysiTeksti('Märkus („' + a.nimi + '“) — nt kogus või mis täpselt', t.markus, 'Salvesta').then(function (m) { if (m == null) return; api('/laud/' + a.id + '/toon', { json: { markus: m } }).then(function () { laadi(true); }); });
+      var a = S.data.laud.find(function (x) { return x.id === Number(b.dataset.toon); }), m = S.data.mina;
+      if (a && m) { (S.hiljutiVoetud = S.hiljutiVoetud || []).push(a.id); a.toojad.push({ inimene_id: m.id, nimi: m.nimi, markus: '' }); joonista(); }
+      api('/laud/' + b.dataset.toon + '/toon', { json: {} }).then(function (r) { if (!r.ok) toast(r.veateade); else toast('Super, märgitud! 🎄'); laadi(true); });
     };
   });
   $$('[data-toolkulu]').forEach(function (b) { b.onclick = function () { var a = S.data.laud.find(function (x) { return x.id === Number(b.dataset.toolkulu); }); kuluVorm(null, { nimetus: a.nimi }); }; });
-  $$('[data-muux]').forEach(function (x) { x.onclick = function () { api('/laud/' + x.dataset.muux + '/muu-tooja', { meetod: 'PUT', json: { nimi: '' } }).then(function () { laadi(true); }); }; });
-  $$('[data-maara]').forEach(function (s0) { s0.onchange = function () { if (!s0.value) return;
-    if (s0.value === 'muu') { s0.value = ''; kysiTeksti('Kes toob? (keegi, kes pole osaleja)', 'Vanaema', 'Salvesta').then(function (n) { if (n) api('/laud/' + s0.dataset.maara + '/muu-tooja', { meetod: 'PUT', json: { nimi: n } }).then(function () { toast(n + ' märgitud ❤️'); laadi(true); }); }); return; }
-    api('/laud/' + s0.dataset.maara + '/toon', { json: { inimene_id: Number(s0.value) } }).then(function () { laadi(true); }); }; });
   $$('[data-laudtaasta]').forEach(function (b) { b.onclick = function () { api('/laud/' + b.dataset.laudtaasta + '/taasta', { json: {} }).then(function () { toast('Taastatud'); laadi(true); }); }; });
-  $$('[data-laudx]').forEach(function (b) { b.onclick = function () { var a = S.data.laud.find(function (x) { return x.id === Number(b.dataset.laudx); }); kysi('Eemaldad „' + a.nimi + '“ nimekirjast? (Kõik näevad ajaloos, kes eemaldas.)', 'Eemalda').then(function (ok) { if (ok) api('/laud/' + a.id, { meetod: 'DELETE' }).then(function (r) { if (!r.ok) toast(r.veateade); laadi(true); }); }); }; });
   var ar = $('#anna-rahakotid'); if (ar) ar.onclick = function () {
     ar.disabled = true;
     api('/admin/yritused/' + S.data.yritus.id + '/anna-rahakotid', { json: {} }).then(function (r) {
@@ -984,6 +1100,8 @@ function kysiTeksti(tekst, vaikimisi, jahTekst) {
 // Vorm jääb meelde (sessionStorage), et vea või kogemata sulgemise järel sisestus ei kaoks.
 function mustandiVoti() { return 'kj-mustand:' + (S.voti || 'a' + S.yid); }
 function liikmetegaRk() { return S.data.rahakotid.filter(function (r) { return r.liikmed.length; }); }
+var KUUD = ['jaan', 'veebr', 'märts', 'apr', 'mai', 'juuni', 'juuli', 'aug', 'sept', 'okt', 'nov', 'dets'];
+function eestiKp(kp) { if (!kp) return ''; var o = kp.split('-'); return Number(o[2]) + '. ' + KUUD[Number(o[1]) - 1] + ' ' + o[0]; }
 function kuluVorm(kulu, eel) {
   var d = S.data, mina = d.mina;
   var F;
@@ -1000,38 +1118,89 @@ function kuluVorm(kulu, eel) {
   }
   S.F = F; S.tsekk = null;
   var segatud = d.yritus.reziim === 'segatud';
+  var avaJaotus = F.viis !== 'koik_rahakotid' || (F.id && F.vana.viis === 'koik_rahakotid');
   var sisu = '<form id="kv" autocomplete="off">' +
     (must && must.kid && !kulu ? '<div class="hoiatus" style="margin-top:0">Taastasin pooleli jäänud sisestuse. <button type="button" class="nupp vaike" id="kv-tyhjenda">Alusta uuesti</button></div>' : '') +
-    '<div class="vali suur"><label>Summa (€)</label><input id="kv-summa" inputmode="decimal" enterkeyhint="next" placeholder="0,00" value="' + esc(F.summa) + '"></div>' +
-    '<div class="vali"><label>Nimetus</label><input id="kv-nimetus" maxlength="120" placeholder="nt Kuuseoksad, liha, joogid" value="' + esc(F.nimetus) + '"></div>' +
-    '<div class="vali"><label>Kategooria (vabatahtlik)</label><div class="katid" id="kv-kat">' +
-      KJ.KATEGOORIAD.map(function (x) { return '<button type="button" data-kat="' + x.id + '">' + x.ik + ' ' + esc(x.nimi) + '</button>'; }).join('') + '</div><div class="markus" id="kv-kat-vihje"></div></div>' +
-    '<div class="vali"><label>Tšekk (valikuline)</label><div class="tsekk"><label class="nupp vaike" style="margin:0"><input type="file" id="kv-tsekk" accept="image/*,application/pdf" hidden>📷 Pildista / lae tšekk</label><span id="kv-tsekk-olek" class="hall"></span></div><div id="kv-tsekk-teade"></div></div>' +
-    '<div class="kaks"><div class="vali"><label>Kuupäev</label><input type="date" id="kv-kp" value="' + esc(F.kuupaev) + '"></div><div class="vali"><label>Kes maksis?</label><select id="kv-maksja">' +
-      d.inimesed.filter(function (i) { return i.rahakott_id || i.id === F.maksja; }).map(function (i) { return '<option value="' + i.id + '"' + (i.id === F.maksja ? ' selected' : '') + '>' + esc(i.nimi) + (mina && i.id === mina.id ? ' (mina)' : '') + '</option>'; }).join('') + '</select></div></div>' +
-    '<div id="kv-rahakotti"></div>' +
-    '<div class="vali" style="margin-top:14px"><label>Kelle vahel jagada?</label>' +
-    '<button type="button" class="suurnupp" id="kv-koik" data-viis="koik_rahakotid"><span class="lk">⚖</span><span>Jaga võrdselt kõigi rahakottide vahel<br><span class="hall" style="font-weight:600" id="kv-koik-alam"></span></span></button>' +
+    // Põhirida: Summa → Nimetus → Tšekk
+    '<div class="vali suur"><label for="kv-summa">Summa (€)</label><input id="kv-summa" inputmode="decimal" enterkeyhint="next" placeholder="0,00" value="' + esc(F.summa) + '"></div>' +
+    '<div class="vali"><label for="kv-nimetus">Nimetus</label><input id="kv-nimetus" maxlength="120" enterkeyhint="done" placeholder="nt liha, joogid, kuusk" value="' + esc(F.nimetus) + '"></div>' +
+    '<div class="vali"><div class="tsekk"><label class="nupp vaike" style="margin:0"><input type="file" id="kv-tsekk" accept="image/*,application/pdf" hidden>📷 Pildista tšekk</label><span id="kv-tsekk-olek" class="hall">valikuline</span></div><div id="kv-tsekk-teade"></div></div>' +
+    // Maksis
+    '<button type="button" class="rea-nupp" id="kv-maksis-nupp"><span class="rn-silt">Maksis</span><span class="rn-tekst" id="kv-maksis-tekst"></span><span class="rn-nool">Muuda ›</span></button>' +
+    '<div id="kv-maksis-plokk" hidden><div class="vali" style="margin-top:8px"><select id="kv-maksja" aria-label="Kes maksis">' +
+      d.inimesed.filter(function (i) { return i.rahakott_id || i.id === F.maksja; }).map(function (i) { return '<option value="' + i.id + '"' + (i.id === F.maksja ? ' selected' : '') + '>' + esc(i.nimi) + (mina && i.id === mina.id ? ' (mina)' : '') + '</option>'; }).join('') + '</select></div><div id="kv-rahakotti"></div></div>' +
+    // Jaotus
+    '<button type="button" class="rea-nupp" id="kv-jaotus-nupp"><span class="rn-silt">Jaotus</span><span class="rn-tekst" id="kv-jaotus-tekst"></span><span class="rn-nool" id="kv-jaotus-nool">Muuda ›</span></button>' +
+    '<div class="markus" id="kv-jaotus-alam" style="margin:2px 2px 0"></div><div id="kv-ilma"></div>' +
+    '<div id="kv-jaotus-plokk"' + (avaJaotus ? '' : ' hidden') + ' style="margin-top:10px">' +
+    '<button type="button" class="suurnupp" id="kv-koik" data-viis="koik_rahakotid"><span class="lk">⚖</span><span><span id="kv-koik-pealkiri">Võrdselt kõigi vahel</span><br><span class="hall" style="font-weight:600" id="kv-koik-alam"></span></span></button>' +
     '<div class="viisid">' + (segatud ? '<button type="button" data-viis="rahakotid">Valitud rahakotid</button><button type="button" data-viis="inimesed">Valitud inimesed</button>' : '<button type="button" data-viis="rahakotid">Valitud osalejad</button>') +
     '<button type="button" data-viis="protsendid">Protsentidega</button><button type="button" data-viis="summad">Summadega</button></div>' +
-    '<div id="kv-osalised"></div><div id="kv-ilma"></div></div>' +
-    '<div id="kv-eelvaade"></div><div id="kv-viga"></div>' +
-    '<div class="salvesta"><button type="submit" class="nupp pea lai" id="kv-salvesta" style="min-height:54px;font-size:17px">' + (kulu ? 'Salvesta muudatus' : 'Salvesta kulu') + '</button></div></form>';
+    '<div id="kv-osalised"></div><div id="kv-eelvaade"></div></div>' +
+    // Üksikasjad: kategooria ja kuupäev
+    '<details class="kv-det" id="kv-detailid"><summary>Lisa üksikasjad <span class="hall" id="kv-det-kokku"></span></summary>' +
+    '<div class="vali"><label>Kategooria (vabatahtlik)</label><div class="katid" id="kv-kat">' +
+      KJ.KATEGOORIAD.map(function (x) { return '<button type="button" data-kat="' + x.id + '">' + x.ik + ' ' + esc(x.nimi) + '</button>'; }).join('') + '</div><div class="markus" id="kv-kat-vihje"></div></div>' +
+    '<div class="vali"><label>Kuupäev</label><div class="kp-nupp"><span id="kv-kp-tekst"></span><span class="hall">muuda</span><input type="date" id="kv-kp" value="' + esc(F.kuupaev) + '" aria-label="Kuupäev"></div></div>' +
+    '</details>' +
+    '<div id="kv-viga"></div>' +
+    '<div class="salvesta"><button type="submit" class="nupp pea lai" id="kv-salvesta">' + (kulu ? 'Salvesta muudatus' : 'Salvesta kulu') + '</button></div></form>';
   var l = lehtAva('<h3>' + (kulu ? 'Muuda kulu' : 'Lisa kulu') + '</h3>', sisu, function () { if (!kulu) salvestaMustand(); });
-  var must2 = !kulu && must && must.kid;
-  if (must2) $('#kv-tyhjenda', l).onclick = function () { sessionStorage.removeItem(mustandiVoti()); lehtSulge(true); kuluVorm(); };
+  if (!kulu && must && must.kid) $('#kv-tyhjenda', l).onclick = function () { sessionStorage.removeItem(mustandiVoti()); lehtSulge(true); kuluVorm(); };
   ['#kv-summa', '#kv-nimetus', '#kv-kp', '#kv-maksja'].forEach(function (s) { $(s, l).addEventListener('input', uuenda); $(s, l).addEventListener('change', uuenda); });
+  $('#kv-nimetus', l).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+  $('#kv-maksis-nupp', l).onclick = function () { var p = $('#kv-maksis-plokk'); p.hidden = !p.hidden; };
+  var jaotusLyliti = function () { var p = $('#kv-jaotus-plokk'); p.hidden = !p.hidden; uuenda(); };
+  $('#kv-jaotus-nupp', l).onclick = jaotusLyliti;
+  $('#kv-jaotus-alam', l).addEventListener('click', function (e) { if (e.target.id === 'kv-vaata-jaotust') { e.preventDefault(); jaotusLyliti(); } });
+  var kpSisend = $('#kv-kp', l);
+  $('.kp-nupp', l).addEventListener('click', function (e) { if (e.target !== kpSisend && kpSisend.showPicker) try { kpSisend.showPicker(); } catch (x) {} });
   $$('[data-viis]', l).forEach(function (b) { b.onclick = function () {
-    // Muutmisel: „kõigi rahakottide vahel“ uuesti vajutamine jagab kõigi PRAEGUSTE rahakottide vahel
+    // Muutmisel: „kõigi vahel“ uuesti vajutamine jagab kõigi PRAEGUSTE rahakottide vahel
     if (F.id && b.dataset.viis === 'koik_rahakotid' && F.viis === 'koik_rahakotid') F.uuesti = true;
     F.viis = b.dataset.viis; joonistaOsalised(); uuenda(); }; });
   var ilma = d.inimesed.filter(function (i) { return !i.rahakott_id; });
-  if (ilma.length) $('#kv-ilma', l).innerHTML = '<div class="hoiatus">Rahakott valimata: <b>' + esc(ilma.map(function (i) { return i.nimi; }).join(', ')) + '</b> — nemad jäävad sellest jagamisest välja.' + (d.admin ? ' Anna neile rahakott „Osalejad“ all.' : '') + '</div>';
+  if (ilma.length) $('#kv-ilma', l).innerHTML = '<div class="hoiatus">Rahakott valimata: <b>' + esc(ilma.map(function (i) { return i.nimi; }).join(', ')) + '</b> — nemad jäävad sellest jagamisest välja.' + (d.admin ? ' Anna neile rahakott „Saldod“ all.' : '') + '</div>';
   $('#kv-tsekk', l).onchange = function () { loeTsekk(this.files[0]); };
   $$('[data-kat]', l).forEach(function (b) { b.onclick = function () { F.kategooria = F.kategooria === b.dataset.kat ? null : b.dataset.kat; uuenda(); }; });
   $('#kv').onsubmit = function (e) { e.preventDefault(); salvestaKulu(false); };
   joonistaOsalised(); uuenda();
   if (!kulu && !F.summa) setTimeout(function () { var s = $('#kv-summa'); if (s && window.innerWidth > 700) s.focus(); }, 50);
+}
+// Kas jaotus käib inimeste kaupa (iga rahakott = üks inimene) või rahakottide kaupa
+function kpInimesed(rahakottIds) {
+  return rahakottIds.every(function (id) { var r = rk(id); return r.tyyp === 'isiklik' && r.liikmed.length <= 1; });
+}
+// Lühike kokkuvõte vormi ülaossa: "Maksis …" ja "Jaotus …" read
+function uuendaKokkuvote(j, mrk) {
+  var F = S.F, d = S.data, maksja = inim(F.maksja);
+  $('#kv-maksis-tekst').innerHTML = esc(maksja.nimi) + (mrk && mrk.nimi !== maksja.nimi ? ' <span class="hall">· ' + esc(mrk.nimi) + ' rahakott</span>' : '');
+  var alam = '', tekst = '';
+  var rid = j.tulemus.ok ? Object.keys(j.tulemus.rahakotid).map(Number) : j.osalised.map(function (o) { return o.rahakott_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+  // Režiim määrab sõnastuse: „Ainult eraldi“ -> osalejad; ühised rahakotid -> rahakotid; „Valitud inimesed“ -> inimesed
+  var eraldi = d.yritus.reziim === 'eraldi';
+  var n = F.viis === 'inimesed' ? j.osalised.length : rid.length;
+  var yhik = F.viis === 'inimesed' ? (n === 1 ? 'inimene' : 'inimest') : eraldi ? (n === 1 ? 'osaleja' : 'osalejat') : (n === 1 ? 'rahakott' : 'rahakotti');
+  var vahel = F.viis === 'inimesed' ? 'inimese' : eraldi ? 'osaleja' : 'rahakoti';
+  if (F.viis === 'koik_rahakotid') tekst = 'võrdselt ' + n + ' ' + vahel + ' vahel';
+  else if (F.viis === 'rahakotid') tekst = 'võrdselt ' + n + ' valitud ' + vahel + ' vahel';
+  else if (F.viis === 'inimesed') tekst = 'võrdselt ' + n + ' inimese vahel';
+  else if (F.viis === 'protsendid') tekst = 'protsentidega';
+  else tekst = 'summadega';
+  $('#kv-jaotus-tekst').textContent = tekst;
+  if (j.tulemus.ok) {
+    var osad = F.viis === 'inimesed' ? j.tulemus.osad.map(function (o) { return o.summa; }) : rid.map(function (id) { return j.tulemus.rahakotid[id]; });
+    var min = Math.min.apply(null, osad), max = Math.max.apply(null, osad);
+    if (['koik_rahakotid', 'rahakotid', 'inimesed'].indexOf(F.viis) >= 0 && max - min <= 1) alam = n + ' ' + yhik + ' · ' + (min === max ? eur(min) : KJ.eur(max) + '–' + eur(min)) + ' igaühele';
+    else alam = rid.slice(0, 4).map(function (id) { return esc(rk(id).nimi) + ' ' + eur(j.tulemus.rahakotid[id]); }).join(' · ') + (rid.length > 4 ? ' · +' + (rid.length - 4) : '');
+    alam += ' · <a href="#" id="kv-vaata-jaotust">' + ($('#kv-jaotus-plokk').hidden ? 'Vaata jaotust' : 'Peida') + '</a>';
+  } else if (j.tulemus.viga && j.summa) alam = '<span class="miinus">' + esc(j.tulemus.viga) + '</span>';
+  $('#kv-jaotus-alam').innerHTML = alam;
+  $('#kv-jaotus-nool').textContent = $('#kv-jaotus-plokk').hidden ? 'Muuda ›' : 'Peida ‹';
+  $('#kv-koik-pealkiri').textContent = 'Võrdselt kõigi ' + (eraldi ? 'osalejate' : 'rahakottide') + ' vahel';
+  $('#kv-kp-tekst').textContent = eestiKp(F.kuupaev) + (F.kuupaev === tanaKp() ? ' (täna)' : '');
+  var kat = F.kategooria || KJ.arvaKategooria(F.nimetus + ' ' + (F.kaupmees || ''));
+  $('#kv-det-kokku').textContent = (F.nimetus.trim() || F.kategooria ? '· ' + KJ.kategooria(kat).ik + ' ' + KJ.kategooria(kat).nimi + ' ' : '') + '· ' + eestiKp(F.kuupaev);
 }
 function salvestaMustand() {
   var F = S.F; if (!F || F.id) return;
@@ -1117,6 +1286,7 @@ function uuenda() {
     h += '<div class="r k"><span>Kokku</span><b>' + eur(j.summa) + '</b></div></div>';
     ev.innerHTML = h;
   } else ev.innerHTML = j.tulemus.viga && j.summa ? '<div class="hoiatus">' + esc(j.tulemus.viga) + '</div>' : '';
+  uuendaKokkuvote(j, mrk);
   $('#kv-salvesta').disabled = !(j.tulemus.ok && F.nimetus.trim() && mrk);
 }
 function loeTsekk(fail) {
@@ -1154,12 +1324,15 @@ function salvestaKulu(kinnitaDuplikaat) {
   if (!j.tulemus.ok) return;
   nupp.disabled = true; nupp.textContent = 'Salvestan…';
   var andmed = { kid: F.kid, nimetus: F.nimetus, summa: j.summa, kuupaev: F.kuupaev, maksja_inimene_id: F.maksja, viis: F.viis, osalised: j.osalised, kaupmees: F.kaupmees || '', kategooria: F.kategooria || null, kinnita_duplikaat: !!kinnitaDuplikaat, tsekk_rasi: F.tsekk_rasi || '', uuesti_koik: !!F.uuesti };
-  var p;
+  var p, kontroller = window.AbortController ? new AbortController() : null;
+  var aeg = setTimeout(function () { if (kontroller) kontroller.abort(); }, 30000);
   // Kulu salvestatakse ilma pildita (kiire) — tšekipilt laeb pärast taustal üles.
-  if (F.id) p = api('/kulud/' + F.id, { meetod: 'PUT', json: andmed });
-  else p = api('/kulud', { json: andmed });
+  if (F.id) p = api('/kulud/' + F.id, { meetod: 'PUT', json: andmed, signal: kontroller && kontroller.signal });
+  else p = api('/kulud', { json: andmed, signal: kontroller && kontroller.signal });
   p.then(function (r) {
+    clearTimeout(aeg);
     if (!$('#kv')) return;
+    if (r.katkestatud) r.veateade = 'Ühendus on aeglane — sinu sisestus on alles. Vajuta uuesti „Salvesta“ (topelt kulu ei teki).';
     nupp.disabled = false; nupp.textContent = F.id ? 'Salvesta muudatus' : 'Salvesta kulu';
     if (r.duplikaat) {
       var t = r.sarnased.map(function (s) { return '„' + s.nimetus + '“ ' + KJ.eur(s.summa) + ' € (' + lyhikp(s.kuupaev) + ', ' + s.maksja + (s.sama_tsekk ? ', sama tšekk' : '') + ')'; }).join('\n');
@@ -1256,7 +1429,7 @@ function lopeta() {
       var b = this; b.disabled = true; b.textContent = 'Lõpetan…';
       api('/lopeta', { json: { sorm: e.sorm } }).then(function (r) {
         if (!r.ok) { b.disabled = false; b.textContent = 'Kinnita ja lõpeta üritus'; $('#lp-viga', l).innerHTML = '<div class="viga">' + esc(r.veateade) + '</div>'; return; }
-        lehtSulge(true); toast(r.juba ? 'Üritus oli juba lõpetatud' : 'Üritus lõpetatud — ' + r.teateid + ' teadet loodud'); S.vaheleht = 'maksed';
+        lehtSulge(true); toast(r.juba ? 'Üritus oli juba lõpetatud' : 'Üritus lõpetatud — ' + r.teateid + ' teadet loodud'); S.vaheleht = 'saldod';
         laadi(true).then(function () { if (!r.juba) teatedAdmin(); });
       });
     };
