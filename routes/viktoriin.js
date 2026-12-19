@@ -70,7 +70,7 @@ async function looTabelid() {
       ekraani_voti VARCHAR(32) NOT NULL UNIQUE,     -- projektorivaate salajane link
       kysimused JSONB NOT NULL,                     -- lukustatud koopia mängu käivitamise hetkel
       ajaboonus BOOLEAN NOT NULL DEFAULT false,
-      olek VARCHAR(10) NOT NULL DEFAULT 'ootel',    -- ootel | kysimus | tulemus | edetabel | lopp
+      olek VARCHAR(10) NOT NULL DEFAULT 'ootel',    -- ootel | kysimus | suletud | tulemus | edetabel | lopp
       nr INTEGER NOT NULL DEFAULT -1,               -- käesoleva küsimuse indeks (0-põhine)
       algus TIMESTAMPTZ,                            -- millal saab vastata
       tahtaeg TIMESTAMPTZ,                          -- pärast seda vastuseid vastu ei võeta
@@ -406,9 +406,9 @@ function jaotus(M, nr) {
   for (const x of aktiivsedVastused(M, nr)) if (j[x.valik] !== undefined) j[x.valik]++;
   return j;
 }
-// Punktid, mida tohib praegu näidata: küsimuse ajal ei loeta käesoleva küsimuse punkte (muidu reedaks see õige vastuse)
+// Punktid, mida tohib praegu näidata: küsimuse ajal ja enne vastuste näitamist ei loeta käesoleva küsimuse punkte (muidu reedaks see õige vastuse)
 function nahtavadPunktid(M, P) {
-  if (M.olek !== 'kysimus') return P.punktid;
+  if (M.olek !== 'kysimus' && M.olek !== 'suletud') return P.punktid;
   const x = M.vastused.get(M.nr) && M.vastused.get(M.nr).get(P.id);
   return P.punktid - (x ? x.punktid : 0);
 }
@@ -441,9 +441,11 @@ function avaKysimus(M, nr) {
   salvestaOlek(M);
   muutus(M);
 }
+// Vastamine lõpeb (kõik vastasid, aeg sai otsa või juht lõpetas). Õiget vastust veel EI näidata —
+// selle avab mängujuht nupuga "Näita vastuseid" (olek 'suletud' -> 'tulemus').
 function sulgeKysimus(M) {
   if (M.olek !== 'kysimus') return;
-  M.olek = 'tulemus';
+  M.olek = 'suletud';
   // Kui juht lõpetas vastamise enne aega, loeb see hetk tähtajaks (hilisemaid vastuseid vastu ei võeta)
   if (Date.now() < M.tahtaeg) M.tahtaeg = Date.now();
   if (M.taimer) { clearTimeout(M.taimer); M.taimer = null; }
@@ -507,7 +509,7 @@ function juhiOlek(M, req) {
     o.jaotus_live = jaotus(M, M.nr);
   }
   o.edetabel = edetabel(M);
-  if (M.olek === 'tulemus' || M.olek === 'edetabel') o.kes_mida = kesMida(M, M.nr);   // juht näeb alati
+  if (M.olek === 'suletud' || M.olek === 'tulemus' || M.olek === 'edetabel') o.kes_mida = kesMida(M, M.nr);   // juht näeb alati
   return o;
 }
 function mangijaOlek(M, P) {
@@ -523,7 +525,8 @@ function mangijaOlek(M, P) {
   if (M.nr >= 0 && M.olek !== 'ootel') {
     const x = M.vastused.get(M.nr) && M.vastused.get(M.nr).get(P.id);
     o.mina.vastus = x ? x.valik : null;
-    if (M.olek !== 'kysimus') { o.mina.oige = x ? x.oige : false; o.mina.said = x ? x.punktid : 0; }
+    // õigsus ja saadud punktid alles pärast seda, kui juht näitas vastuseid (mitte 'kysimus' ega 'suletud' ajal)
+    if (M.olek === 'tulemus' || M.olek === 'edetabel' || M.olek === 'lopp') { o.mina.oige = x ? x.oige : false; o.mina.said = x ? x.punktid : 0; }
   }
   if (M.olek === 'lopp') o.top3 = tabel.filter(r => r.koht <= 3).map(({ koht, nimi, punktid }) => ({ koht, nimi, punktid }));
   return o;
@@ -604,8 +607,11 @@ router.post('/juht/:id/tegevus', koostaja, async (req, res) => {
   } else if (t === 'lopeta_aeg') {
     if (M.olek !== 'kysimus') return viga(res, 409, 'Küsimus pole avatud');
     sulgeKysimus(M);
+  } else if (t === 'vastused') {
+    if (M.olek !== 'suletud') return viga(res, 409, 'Vastuseid saab näidata pärast vastamise lõppu');
+    M.olek = 'tulemus'; salvestaOlek(M); muutus(M);
   } else if (t === 'edetabel') {
-    if (M.olek !== 'tulemus') return viga(res, 409, 'Edetabelit saab näidata pärast vastuste avaldamist');
+    if (M.olek !== 'tulemus') return viga(res, 409, 'Pingerida saab näidata pärast vastuste näitamist');
     M.olek = 'edetabel'; salvestaOlek(M); muutus(M);
   } else if (t === 'lopeta') {
     if (M.olek === 'kysimus') sulgeKysimus(M);

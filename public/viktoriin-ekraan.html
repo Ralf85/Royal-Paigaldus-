@@ -164,6 +164,7 @@
     eelmineVaade = vaade;
     if (o.olek === 'ootel') joonistaOoteruum();
     else if (o.olek === 'kysimus') joonistaKysimus(false);
+    else if (o.olek === 'suletud') joonistaSuletud();
     else if (o.olek === 'tulemus') joonistaTulemus();
     else if (o.olek === 'edetabel') joonistaEdetabel();
     else if (o.olek === 'lopp') joonistaLopp();
@@ -182,6 +183,16 @@
     VK.qr(document.getElementById('qr'), qrTekst);
   }
 
+  // Vastamine lõppes, aga õige vastus on veel saladus — mängujuht avab selle nupuga "Näita vastuseid"
+  function joonistaSuletud() {
+    joonistaKysimus(false);
+    var koik = O.mangijaid && O.vastanuid >= O.mangijaid;
+    var t = document.getElementById('taimer'), v = document.getElementById('valmistu');
+    if (t) { t.textContent = koik ? '✋' : '0'; t.classList.toggle('vahe', !koik); }
+    if (v) { v.style.color = '#fff'; v.innerHTML = (koik ? 'Kõik vastasid!' : 'Aeg läbi!') + '<div style="font-size:.45em;color:#B9B9C2;margin-top:.4em">Õige vastus kohe tuleb…</div>'; }
+    if (document.getElementById('vastanuid')) document.getElementById('vastanuid').textContent = O.vastanuid || 0;
+    if (document.getElementById('mangijaid')) document.getElementById('mangijaid').textContent = O.mangijaid;
+  }
   function joonistaKysimus(tulemus) {
     var o = O, k = o.kysimus;
     var kokku = tulemus ? (o.jaotus || []).reduce(function (a, b) { return a + b; }, 0) : 0;

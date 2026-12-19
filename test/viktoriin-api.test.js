@@ -125,10 +125,19 @@ const P = tok => (m, t, k) => req(m, '/api/viktoriin' + t, k, { 'x-vk-mangija': 
   const t0 = Date.now();
   const ootab = req('GET', '/api/viktoriin/ekraan/' + ekraan + '/olek?v=' + eo1.v);
   await oota(400);
-  assert.ok((await J('lopeta_aeg', { nr: 0 })).olek === 'tulemus');
+  assert.ok((await J('lopeta_aeg', { nr: 0 })).olek === 'suletud');
   const eo2 = await ootab;
-  assert.ok(Date.now() - t0 >= 400 && eo2.v > eo1.v && eo2.olek === 'tulemus');
+  assert.ok(Date.now() - t0 >= 400 && eo2.v > eo1.v && eo2.olek === 'suletud');
   ok('pikk päring vastab kohe pärast juhi tegevust');
+
+  // Vastamine lõppes: õige vastus, punktid ja nimed on saladus, kuni juht vajutab "Näita vastuseid"
+  let su = await M1('GET', '/mina/olek'), se = await req('GET', '/api/viktoriin/ekraan/' + ekraan + '/olek');
+  assert.ok(!JSON.stringify(su).includes('"oige"') && su.mina.said === undefined && su.mina.punktid === 0);
+  assert.ok(!JSON.stringify(se).includes('"oige"') && se.kes_mida === undefined && se.jaotus === undefined);
+  assert.strictEqual((await M3('POST', '/mina/vasta', { nr: 0, valik: 1 })).hilja, true);
+  assert.strictEqual((await J('edetabel', { nr: 0 }))._s, 409, 'pingerida alles pärast vastuseid');
+  assert.strictEqual((await J('vastused', { nr: 0 })).olek, 'tulemus');
+  ok('vastamise lõpus õige vastus peidus; "Näita vastuseid" avab selle');
 
   assert.strictEqual((await db.query('SELECT olek, nr FROM vk_mangud WHERE id=$1', [m.mang_id])).rows[0].olek, 'tulemus', 'olek salvestub andmebaasi');
   const hilja = await M3('POST', '/mina/vasta', { nr: 0, valik: 1 });
@@ -165,9 +174,10 @@ const P = tok => (m, t, k) => req(m, '/api/viktoriin' + t, k, { 'x-vk-mangija': 
   await M1('POST', '/mina/vasta', { nr: 1, valik: 0 });
   await M2('POST', '/mina/vasta', { nr: 1, valik: 1 });
   jo = await W1('GET', '/juht/' + m.mang_id + '/olek');
-  assert.strictEqual(jo.olek, 'tulemus', 'kõik vastasid -> tulemused automaatselt');
+  assert.strictEqual(jo.olek, 'suletud', 'kõik vastasid -> vastamine lukus, õige vastus veel peidus');
+  assert.strictEqual((await J('vastused', { nr: 1 })).olek, 'tulemus');
   assert.strictEqual(jo.mangijad.length, 2);
-  ok('mängija eemaldamine; kui kõik vastasid, avalduvad tulemused ise');
+  ok('mängija eemaldamine; kui kõik vastasid, lukustub vastamine ise (vastused avab juht)');
   await J('lopeta');
   const tul = await W1('GET', '/mangud/' + m.mang_id + '/tulemused');
   assert.deepStrictEqual(tul.edetabel.map(r => [r.nimi, r.punktid, r.koht]), [['Mari', 2000, 1], ['Jüri', 0, 2]]);
@@ -189,6 +199,7 @@ const P = tok => (m, t, k) => req(m, '/api/viktoriin' + t, k, { 'x-vk-mangija': 
   await oota(10000);
   await K2('POST', '/mina/vasta', { nr: 0, valik: 1 });
   await J2('lopeta_aeg', { nr: 0 });
+  await J2('vastused', { nr: 0 });
   const k1 = (await K1('GET', '/mina/olek')).mina.said, k2 = (await K2('GET', '/mina/olek')).mina.said;
   assert.ok(k1 > 1450 && k1 <= 1500 && k2 > 1200 && k2 < 1300, k1 + ' / ' + k2);
   ok('ajaboonus: kiire õige ' + k1 + ' p, 10 s hiljem õige ' + k2 + ' p');
@@ -196,8 +207,8 @@ const P = tok => (m, t, k) => req(m, '/api/viktoriin' + t, k, { 'x-vk-mangija': 
   await J2('jargmine', { nr: 0 });
   mo = await K1('GET', '/mina/olek');
   await oota(mo.tahtaeg - mo.nyyd + 300);
-  assert.strictEqual((await K1('GET', '/mina/olek')).olek, 'tulemus');
-  ok('tähtaja möödudes avaldab server tulemused ise');
+  assert.strictEqual((await K1('GET', '/mina/olek')).olek, 'suletud');
+  ok('tähtaja möödudes lukustab server vastamise ise');
   await J2('lopeta');
 
   // ── PIN-i proovimise piirang (lukustab selle IP 10 minutiks!) ──

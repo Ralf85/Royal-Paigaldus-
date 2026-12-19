@@ -16,6 +16,8 @@
   .riba { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top)); }
   .logo { font-weight: 900; letter-spacing: -.02em; font-size: 17px; }
   .logo b { color: var(--vk-kollane); }
+  .knr { font-size: 13px; font-weight: 800; color: #B9B9C2; margin-top: 2px; }
+  .knr b { color: #fff; }
   .mina { font-size: 14px; font-weight: 700; color: #DADADF; text-align: right; line-height: 1.25; }
   .mina span { color: var(--vk-kollane); }
   main { flex: 1; display: flex; flex-direction: column; padding: 8px 16px 20px; padding-bottom: max(20px, env(safe-area-inset-bottom)); max-width: 560px; width: 100%; margin: 0 auto; }
@@ -67,7 +69,7 @@
 </head>
 <body>
 <div class="riba">
-  <div class="logo">Royal <b>Viktoriin</b></div>
+  <div><div class="logo">Royal <b>Viktoriin</b></div><div class="knr" id="knr"></div></div>
   <div class="mina" id="mina"></div>
 </div>
 <main id="sisu"><div class="kesk"><p class="alam">Laen…</p></div></main>
@@ -163,7 +165,16 @@
     });
   }
 
+  // Mitmes küsimus mitmest — näha igas vaates
+  function joonistaKnr() {
+    var el = document.getElementById('knr');
+    if (!O) { el.textContent = ''; return; }
+    if (O.olek === 'ootel') el.innerHTML = '<b>' + O.kokku + '</b> küsimust';
+    else if (O.olek === 'lopp') el.innerHTML = '<b>' + O.kokku + ' / ' + O.kokku + '</b> · mäng läbi';
+    else el.innerHTML = 'Küsimus <b>' + (O.nr + 1) + ' / ' + O.kokku + '</b>';
+  }
   function joonistaMina() {
+    joonistaKnr();
     if (!O || !O.mina) { minaEl.textContent = ''; return; }
     var m = O.mina;
     minaEl.innerHTML = esc(m.nimi) + (m.eemaldatud ? '' : '<br><span>' + (m.punktid || 0) + ' p</span>');
@@ -191,6 +202,8 @@
         + '<p class="alam">Mängijaid: <b style="color:#fff">' + (m.mangijaid || 1) + '</b></p></div>';
     } else if (o.olek === 'kysimus') {
       joonistaKysimus();
+    } else if (o.olek === 'suletud') {
+      joonistaSuletud();
     } else if (o.olek === 'tulemus' || o.olek === 'edetabel') {
       joonistaTulemus();
     } else if (o.olek === 'lopp') {
@@ -201,7 +214,7 @@
   function joonistaKysimus() {
     var o = O, k = o.kysimus, m = o.mina;
     var minuValik = m.vastus != null ? m.vastus : (saadan && saadan.nr === o.nr ? saadan.valik : null);
-    var html = '<div class="kpea"><span>Küsimus ' + (o.nr + 1) + ' / ' + o.kokku + '</span><span class="aeg" id="aeg" aria-live="off"></span></div>'
+    var html = '<div class="kpea"><span>Vali vastus</span><span class="aeg" id="aeg" aria-live="off"></span></div>'
       + '<h2 class="ktekst">' + esc(k.tekst) + '</h2>'
       + (k.pilt ? '<img class="kpilt" src="' + esc(k.pilt) + '" alt="">' : '')
       + '<div id="valmistu" class="kesk peidus" style="flex:0"><div class="alam">Valmistu…</div><div class="valmistu" id="valmistuNr"></div></div>'
@@ -276,6 +289,17 @@
     }
   }
 
+  // Vastamine lõppes — õiget vastust näidatakse alles siis, kui korraldaja vajutab "Näita vastuseid"
+  function joonistaSuletud() {
+    var o = O, k = o.kysimus, m = o.mina;
+    kohalikViga = '';
+    var oma = m.vastus != null ? VK.variant(k, m.vastus) : null;
+    sisu.innerHTML = '<div class="kesk"><div class="tulemus-ikoon ei" aria-hidden="true">🔒</div>'
+      + '<h1>Vastamine lõppes</h1>'
+      + (oma ? '<div class="oige-vastus"><span class="vk-mark ' + oma.klass + '" aria-hidden="true">' + oma.mark + '</span><span>Sinu vastus: ' + esc(k.vastused[m.vastus]) + '</span></div>'
+             : '<p class="alam">Sa ei jõudnud vastata.</p>')
+      + '<p class="alam">Vaata suurt ekraani — korraldaja näitab kohe õiget vastust.</p></div>';
+  }
   function joonistaTulemus() {
     var o = O, k = o.kysimus, m = o.mina;
     kohalikViga = '';
