@@ -286,7 +286,8 @@
 
   function joonistaEdetabel() {
     var o = O, read = (o.edetabel || []).slice(0, 8);
-    sisu.innerHTML = '<h1 class="pealkiri">Edetabel</h1><div class="tabel" style="grid-template-rows:repeat(' + Math.max(read.length, 5) + ', minmax(0,1fr))">'
+    var kk = o.kysimus;
+    sisu.innerHTML = (kk && kk.kat ? '<div class="kat-rida">' + VK.katSilt(kk) + VK.katSeis(kk, o.olek) + '</div>' : '') + '<h1 class="pealkiri">Pingerida</h1><div class="tabel" style="grid-template-rows:repeat(' + Math.max(read.length, 5) + ', minmax(0,1fr))">'
       + read.map(function (r) { return '<div class="trida"><span class="k">' + r.koht + '.</span><span class="n">' + esc(r.nimi) + '</span><span class="p">' + r.punktid + '</span></div>'; }).join('')
       + (read.length ? '' : '<div class="teade-suur">Mängijaid pole</div>') + '</div>';
   }

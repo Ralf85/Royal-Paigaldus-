@@ -46,6 +46,13 @@
   @media (max-width: 1080px) { .toimetaja { grid-template-columns: 220px minmax(0, 1fr); } .eelvaade-veerg { grid-column: 1 / -1; } }
   @media (max-width: 720px) { .toimetaja { grid-template-columns: 1fr; } }
   .klist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .klist li { display: flex; gap: 4px; align-items: stretch; transition: transform .15s; }
+  .klist li.lohistan { transition: none; position: relative; z-index: 5; }
+  .klist li.lohistan button.k { box-shadow: 0 10px 24px rgba(0,0,0,.18); border-color: var(--vk-must); }
+  .lohista { flex: none; width: 26px; display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; user-select: none;
+    color: #A3A3AC; font-size: 18px; border-radius: 8px; }
+  .lohista:hover { background: #EEEDE7; color: var(--vk-must); }
+  .lohistan .lohista { cursor: grabbing; }
   .klist li button.k { width: 100%; text-align: left; border: 1.5px solid var(--vk-piir); background: #fff; border-radius: 12px; padding: 10px 12px; cursor: pointer; display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
   .klist li button.k.ak { border-color: var(--vk-must); box-shadow: 0 0 0 1px var(--vk-must); }
   .klist .nr { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--vk-must); color: #fff; font-weight: 800; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
@@ -298,13 +305,61 @@
       var c = kat(k.kategooria);
       if (katFilter !== null && (katFilter === 0 ? !!c : !c || c.id !== katFilter)) return '';
       var vead = kysimuseVead(k);
-      return '<li><button class="k' + (i === valitud ? ' ak' : '') + '" data-i="' + i + '"' + (vead.length ? ' title="' + esc(vead.join(', ')) + '"' : '')
+      var kase = !lugeda && katFilter === null && V.kysimused.length > 1
+        ? '<span class="lohista" title="Lohista uude kohta" aria-hidden="true">⠿</span>' : '';
+      return '<li data-i="' + i + '">' + kase + '<button class="k' + (i === valitud ? ' ak' : '') + '" data-i="' + i + '"' + (vead.length ? ' title="' + esc(vead.join(', ')) + '"' : '')
         + (c ? ' style="border-left:6px solid ' + esc(c.varv) + '"' : '') + '>'
         + '<span class="nr">' + (i + 1) + '</span><span style="flex:1;min-width:0"><span class="kt' + (k.tekst ? '' : ' tuhi') + '">' + esc(k.tekst || 'Uus küsimus') + '</span>'
         + (c ? '<span class="kat-silt" style="color:' + esc(c.varv) + '">' + esc(c.nimi) + '</span>' : '') + '</span>'
         + (vead.length ? '<span class="hoiatus" aria-label="Puudulik">!</span>' : '') + '</button></li>';
     }).join('') || '<li class="hall">Küsimusi pole</li>';
     document.querySelectorAll('#klist button.k').forEach(function (b) { b.onclick = function () { valitud = Number(b.dataset.i); joonistaKoik(); }; });
+    lubaLohistamine();
+  }
+  // Küsimuste järjekorra muutmine lohistades (hiir ja puutetundlik ekraan). Ainult siis, kui filter pole peal.
+  function lubaLohistamine() {
+    var ul = document.getElementById('klist');
+    ul.querySelectorAll('.lohista').forEach(function (h) {
+      h.addEventListener('pointerdown', function (e) {
+        if (e.button && e.button !== 0) return;
+        e.preventDefault();
+        var li = h.parentNode, algus = Number(li.dataset.i);
+        var items = Array.prototype.slice.call(ul.children);
+        var rects = items.map(function (x) { return x.getBoundingClientRect(); });
+        var samm = rects.length > 1 ? Math.abs(rects[1].top - rects[0].top) - rects[0].height + rects[algus].height : rects[algus].height;
+        var y0 = e.clientY, siht = algus;
+        li.classList.add('lohistan');
+        try { h.setPointerCapture(e.pointerId); } catch (x) {}
+        function liigu(ev) {
+          var dy = ev.clientY - y0;
+          li.style.transform = 'translateY(' + dy + 'px)';
+          var kesk = rects[algus].top + rects[algus].height / 2 + dy;
+          siht = algus;
+          for (var j = 0; j < algus; j++) if (kesk < rects[j].top + rects[j].height / 2) { siht = j; break; }
+          for (var j2 = rects.length - 1; j2 > algus; j2--) if (kesk > rects[j2].top + rects[j2].height / 2) { siht = j2; break; }
+          items.forEach(function (x, j) {
+            if (j === algus) return;
+            var nihe = 0;
+            if (siht > algus && j > algus && j <= siht) nihe = -samm;
+            if (siht < algus && j < algus && j >= siht) nihe = samm;
+            x.style.transform = nihe ? 'translateY(' + nihe + 'px)' : '';
+          });
+        }
+        function lopp() {
+          h.removeEventListener('pointermove', liigu); h.removeEventListener('pointerup', lopp); h.removeEventListener('pointercancel', lopp);
+          if (siht !== algus) {
+            var k = V.kysimused.splice(algus, 1)[0];
+            V.kysimused.splice(siht, 0, k);
+            if (valitud === algus) valitud = siht;
+            else if (algus < valitud && siht >= valitud) valitud--;
+            else if (algus > valitud && siht <= valitud) valitud++;
+            muuda();
+          }
+          joonistaKoik();
+        }
+        h.addEventListener('pointermove', liigu); h.addEventListener('pointerup', lopp); h.addEventListener('pointercancel', lopp);
+      });
+    });
   }
 
   function joonistaKysimus() {

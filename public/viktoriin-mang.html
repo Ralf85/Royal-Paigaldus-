@@ -178,7 +178,8 @@
     if (!O) { el.textContent = ''; return; }
     if (O.olek === 'ootel') el.innerHTML = '<b>' + O.kokku + '</b> küsimust';
     else if (O.olek === 'lopp') el.innerHTML = '<b>' + O.kokku + ' / ' + O.kokku + '</b> · mäng läbi';
-    else el.innerHTML = 'Küsimus <b>' + (O.nr + 1) + ' / ' + O.kokku + '</b>';
+    else el.innerHTML = 'Küsimus <b>' + (O.nr + 1) + ' / ' + O.kokku + '</b>'
+      + (O.kysimus && O.kysimus.kat ? ' <span style="font-size:11px;vertical-align:1px">' + VK.katSilt(O.kysimus) + '</span>' : '');
   }
   function joonistaMina() {
     joonistaKnr();
@@ -224,7 +225,6 @@
     var o = O, k = o.kysimus, m = o.mina;
     var minuValik = m.vastus != null ? m.vastus : (saadan && saadan.nr === o.nr ? saadan.valik : null);
     var html = '<div class="kpea"><span>Vali vastus</span><span class="aeg" id="aeg" aria-live="off"></span></div>'
-      + (k.kat ? '<div style="margin-bottom:8px;font-size:13px">' + VK.katSilt(k) + '</div>' : '')
       + '<h2 class="ktekst">' + esc(k.tekst) + '</h2>'
       + (k.pilt ? '<img class="kpilt" src="' + esc(k.pilt) + '" alt="">' : '')
       + '<div id="valmistu" class="kesk peidus" style="flex:0"><div class="alam">Valmistu…</div><div class="valmistu" id="valmistuNr"></div></div>'
