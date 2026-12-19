@@ -65,6 +65,33 @@
   .ei-vastanud { font-size: clamp(16px, 1.5vw, 32px); font-weight: 800; color: #B9B9C2; }
   .ei-vastanud span { display: inline-block; background: #2A2A30; color: #fff; border-radius: 999px; padding: .2em .8em; margin: .2em .3em 0 0; animation: sisse .35s ease-out both; }
   .kesk-rida.kompaktne { flex: 0 0 auto; }
+  /* tulemuste tulpdiagramm */
+  .oige-rida { font-size: clamp(22px, 2.4vw, 54px); font-weight: 900; }
+  .oige-rida b { color: var(--vk-kollane); }
+  .oige-rida span { color: #B9B9C2; font-weight: 800; font-size: .7em; margin-left: .6em; }
+  .tulbad { flex: 1; min-height: 0; display: grid; gap: 2vw; align-items: stretch; padding: 0 2vw; }
+  .tulp-veerg { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .tulp-ala { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+  .tulp-arv { text-align: center; font-size: clamp(26px, 3vw, 66px); font-weight: 900; line-height: 1.1; margin-bottom: .6vh; font-variant-numeric: tabular-nums; }
+  .tulp { border-radius: 1.2vh 1.2vh 0 0; transform-origin: bottom; animation: tous .7s cubic-bezier(.2,.8,.2,1) both; position: relative;
+    display: flex; flex-direction: column-reverse; align-content: center; padding: .5vh .6vw; overflow: hidden; min-height: .8vh; }
+  /* Õige vastuse tulp on alati roheline (oma kohal, nt C kolmas) */
+  .tulp.oige-t { background: var(--vk-roheline) !important; color: #fff !important; box-shadow: 0 0 0 .5vh #fff; }
+  .tulp.oige-t .tnimi { border-top-color: rgba(255,255,255,.3); }
+  .tulp-arv.oige-a { color: #3DDC84; }
+  .tulp-silt.oige-s { border-top-color: var(--vk-roheline); color: #3DDC84; }
+  .tulp.vale-t { opacity: .55; }
+  .tulp.nimed-2 { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: row; align-content: end; gap: 0 .4vw; direction: ltr; }
+  .tnimi { flex: 1 1 0; max-height: var(--slot); min-height: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 800;
+    font-size: var(--nf); line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 .2em;
+    border-top: 1px solid rgba(255,255,255,.28); animation: sisse .35s ease-out both; }
+  .vv-0 .tnimi { border-top-color: rgba(0,0,0,.18); }
+  .tnimi:last-child { border-top: 0; }
+  .tulp.nimed-2 .tnimi { height: var(--slot); border-top: 0; border-bottom: 1px solid rgba(255,255,255,.28); }
+  .tnimi i { font-style: normal; opacity: .7; font-weight: 600; margin-left: .3em; font-size: .8em; }
+  .tulp-silt { display: flex; align-items: center; gap: .6vw; padding: 1vh .2vw 0; font-size: clamp(16px, 1.7vw, 40px); font-weight: 800; line-height: 1.15; border-top: .4vh solid #3A3A42; }
+  .tulp-silt .vk-mark { width: 1.8em; height: 1.8em; flex: none; }
+  .tulp-silt span.t { overflow-wrap: anywhere; }
   /* edetabel */
   .pealkiri { font-size: clamp(30px, 4vw, 86px); font-weight: 900; letter-spacing: -.02em; margin: 0; }
   .tabel { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 1vh; max-height: 72vh; }
@@ -135,7 +162,7 @@
     eelmineVaade = vaade;
     if (o.olek === 'ootel') joonistaOoteruum();
     else if (o.olek === 'kysimus') joonistaKysimus(false);
-    else if (o.olek === 'tulemus') joonistaKysimus(true);
+    else if (o.olek === 'tulemus') joonistaTulemus();
     else if (o.olek === 'edetabel') joonistaEdetabel();
     else if (o.olek === 'lopp') joonistaLopp();
   }
@@ -187,6 +214,43 @@
     sisu.innerHTML = html;
     tiks();
   }
+  // Tulemused tulpdiagrammina: tulba kõrgus = vastanute arv; nimed (kui juht lubas) laotakse tulba sisse
+  function joonistaTulemus() {
+    var o = O, k = o.kysimus, j = o.jaotus || [], km = o.kes_mida;
+    var kokku = j.reduce(function (a, b) { return a + b; }, 0);
+    var max = Math.max.apply(null, j.concat([1]));
+    var html = '<div class="kysimus-rida"><h1 class="ktekst" style="font-size:clamp(22px,2.6vw,58px)">' + esc(k.tekst) + '</h1></div>'
+      + '<div class="oige-rida">Õige vastus: <b>' + esc(k.vastused[k.oige]) + '</b><span>' + kokku + ' vastust ' + o.mangijaid + '-st</span></div>'
+      + '<div class="tulbad" id="tulbad" style="grid-template-columns:repeat(' + k.vastused.length + ',minmax(0,1fr))">'
+      + k.vastused.map(function (t, i) {
+          var v = VK.variant(k, i), arv = j[i] || 0, oige = i === k.oige;
+          var nimed = km ? (km.valikud[i] || []) : [];
+          return '<div class="tulp-veerg"><div class="tulp-ala">'
+            + '<div class="tulp-arv' + (oige ? ' oige-a' : '') + '">' + (oige ? '✓ ' : '') + arv + '</div>'
+            + '<div class="tulp ' + v.klass + (oige ? ' oige-t' : (km ? '' : ' vale-t')) + '" data-arv="' + arv + '" style="height:' + (arv ? (arv / max * 100) : 0) + '%;animation-delay:' + (i * 90) + 'ms">'
+            + nimed.map(function (x, n) { return '<div class="tnimi" style="animation-delay:' + (500 + n * 70) + 'ms">' + esc(x.nimi) + '<i>' + String(x.s).replace('.', ',') + ' s</i></div>'; }).join('')
+            + '</div></div>'
+            + '<div class="tulp-silt' + (oige ? ' oige-s' : '') + '"><span class="vk-mark ' + v.klass + '" aria-hidden="true">' + v.mark + '</span><span class="t">' + esc(t) + '</span></div></div>';
+        }).join('') + '</div>'
+      + (km && km.ei_vastanud.length ? '<div class="ei-vastanud">😴 Ei vastanud: ' + km.ei_vastanud.map(function (n, x) { return '<span style="animation-delay:' + (800 + x * 60) + 'ms">' + esc(n) + '</span>'; }).join('') + '</div>' : '');
+    sisu.innerHTML = html;
+    if (km) mahutaNimed(max);
+  }
+  // Iga nimi saab tulbas ühe "korruse": korruse kõrgus = kõrgeima tulba kõrgus / vastanute arv selles.
+  // Kui korrus jääb liiga madalaks (palju vastajaid), pannakse nimed kahte veergu.
+  function mahutaNimed(max) {
+    var ala = document.querySelector('.tulp-ala'); if (!ala) return;
+    var h = ala.clientHeight - (document.querySelector('.tulp-arv') || { offsetHeight: 0 }).offsetHeight - 8;
+    var korrus = h / max, kaks = korrus < 22;
+    if (kaks) korrus = h / Math.ceil(max / 2);
+    document.querySelectorAll('.tulp').forEach(function (t) {
+      t.style.setProperty('--slot', korrus + 'px');
+      t.style.setProperty('--nf', Math.max(10, Math.min(34, korrus * 0.55)) + 'px');
+      if (kaks) t.classList.add('nimed-2');
+    });
+  }
+  window.addEventListener('resize', function () { if (O && O.olek === 'tulemus' && O.kes_mida) mahutaNimed(Math.max.apply(null, (O.jaotus || []).concat([1]))); });
+
   function uuendaNumbrid() {
     var el = document.getElementById('vastanuid');
     if (el && O) el.textContent = O.vastanuid || 0;
