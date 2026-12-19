@@ -88,6 +88,25 @@
   .mangud-tabel td, .mangud-tabel th { text-align: left; padding: 8px 6px; border-top: 1px solid var(--vk-piir); vertical-align: top; }
   .mangud-tabel .r { text-align: right; }
   details.tulem summary { cursor: pointer; font-weight: 700; }
+  /* Valdkonnad (kategooriad) */
+  .kat-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .kat-chip { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--vk-piir); background: #fff; border-radius: 999px; padding: 4px 11px; font-size: 13px; font-weight: 700; cursor: pointer; color: var(--vk-tekst); }
+  .kat-chip i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .kat-chip.ak { border-color: var(--vk-must); background: var(--vk-must); color: #fff; }
+  .kat-chip.valitud { color: #fff; border-color: transparent; }
+  .kat-chip.valitud i { background: #fff !important; }
+  .kat-chip .arv { opacity: .6; font-weight: 600; }
+  .klist .kat-silt { display: block; font-size: 11px; font-weight: 800; margin-top: 3px; letter-spacing: .02em; }
+  .kat-rida { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .kat-uus { margin-top: 8px; padding: 10px; border: 1.5px dashed var(--vk-piir); border-radius: 12px; display: grid; gap: 8px; }
+  .swatchid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .swatch { width: 26px; height: 26px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; padding: 0; }
+  .swatch.ak { border-color: var(--vk-must); box-shadow: 0 0 0 2px #fff inset; }
+  .kat-halda { margin-top: 8px; font-size: 13px; }
+  .kat-halda summary { cursor: pointer; font-weight: 700; color: var(--vk-tekst2); }
+  .kat-halda .hrida { display: flex; gap: 6px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+  .kat-halda .hrida input { flex: 1; min-width: 120px; padding: 6px 9px; font-size: 14px; }
+  .ev-kat { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 9px; color: #fff; align-self: flex-start; }
   .lugemiseks { background: #EEF4FF; border: 1px solid #C9D9FB; color: #1E3E8A; border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 600; margin-bottom: 12px; }
 </style>
 </head>
@@ -100,6 +119,7 @@
 (function () {
   var esc = VK.esc, leht = document.getElementById('leht');
   var TOKEN = '', SEADED = null;
+  var KAT = [], VARVID = [], katFilter = null, uusVarv = null;
   var V = null, valitud = 0, muudetud = false, salvestan = false, salvViga = '', salvTaimer = null, viimaneTulemus = null;
   var AJAD = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
 
@@ -203,7 +223,7 @@
       + '<button class="vk-nupp pea" id="alusta">▶ Alusta mängu</button></div>'
       + (lugeda ? '<div class="lugemiseks">See on näidisviktoriin — seda saab mängida, aga muutmiseks tee koopia (nupp „Kopeeri“).</div>' : '')
       + '<div id="probleemid"></div>'
-      + '<div class="toimetaja"><div><ul class="klist" id="klist"></ul>'
+      + '<div class="toimetaja"><div><div class="kat-filter" id="katFilter"></div><ul class="klist" id="klist"></ul>'
       + (lugeda ? '' : '<div class="lisa-nupud"><button class="vk-nupp" id="lisaValik">+ Küsimus</button><button class="vk-nupp" id="lisaOV">+ Õige / vale</button></div>')
       + '</div><div class="kaart" id="kmuuda" style="margin:0"></div>'
       + '<div class="eelvaade-veerg"><div class="hall" style="text-align:center;margin-bottom:8px;font-weight:700">Eelvaade: mängija telefon</div><div class="telefon"><div class="ekraan" id="eelvaade"></div></div></div></div>'
@@ -221,9 +241,15 @@
     };
     document.getElementById('alusta').onclick = function (e) { alustaMang(V.id, e.currentTarget); };
     naitaSalvOlek();
+    await laeKategooriad();
     joonistaKoik();
     laeMangud();
   }
+  async function laeKategooriad() {
+    var r = await api('/kategooriad');
+    if (r.ok) { KAT = r.kategooriad; VARVID = r.varvid; }
+  }
+  function kat(id) { for (var i = 0; i < KAT.length; i++) if (KAT[i].id === id) return KAT[i]; return null; }
 
   function joonistaKoik() { joonistaList(); joonistaKysimus(); joonistaEelvaade(); naitaProbleemid(null); }
 
@@ -253,12 +279,29 @@
     el.querySelectorAll('a[data-i]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); valitud = Number(a.dataset.i); joonistaKoik(); }; });
   }
 
+  // Valdkonna filter küsimuste nimekirja kohal: Kõik / iga kasutusel valdkond / Ilma valdkonnata
+  function joonistaFilter() {
+    var el = document.getElementById('katFilter'); if (!el) return;
+    var arvud = {}, ilma = 0;
+    V.kysimused.forEach(function (k) { var c = kat(k.kategooria); if (c) arvud[c.id] = (arvud[c.id] || 0) + 1; else ilma++; });
+    var kasutusel = KAT.filter(function (c) { return arvud[c.id]; });
+    if (!kasutusel.length) { el.innerHTML = ''; katFilter = null; return; }
+    el.innerHTML = '<button class="kat-chip' + (katFilter === null ? ' ak' : '') + '" data-f="">Kõik <span class="arv">' + V.kysimused.length + '</span></button>'
+      + kasutusel.map(function (c) { return '<button class="kat-chip' + (katFilter === c.id ? ' ak' : '') + '" data-f="' + c.id + '"><i style="background:' + esc(c.varv) + '"></i>' + esc(c.nimi) + ' <span class="arv">' + arvud[c.id] + '</span></button>'; }).join('')
+      + (ilma ? '<button class="kat-chip' + (katFilter === 0 ? ' ak' : '') + '" data-f="0">Valdkonnata <span class="arv">' + ilma + '</span></button>' : '');
+    el.querySelectorAll('[data-f]').forEach(function (b) { b.onclick = function () { katFilter = b.dataset.f === '' ? null : Number(b.dataset.f); joonistaList(); }; });
+  }
   function joonistaList() {
     var lugeda = !V.saab_muuta;
+    joonistaFilter();
     document.getElementById('klist').innerHTML = V.kysimused.map(function (k, i) {
+      var c = kat(k.kategooria);
+      if (katFilter !== null && (katFilter === 0 ? !!c : !c || c.id !== katFilter)) return '';
       var vead = kysimuseVead(k);
-      return '<li><button class="k' + (i === valitud ? ' ak' : '') + '" data-i="' + i + '"' + (vead.length ? ' title="' + esc(vead.join(', ')) + '"' : '') + '>'
-        + '<span class="nr">' + (i + 1) + '</span><span class="kt' + (k.tekst ? '' : ' tuhi') + '">' + esc(k.tekst || 'Uus küsimus') + '</span>'
+      return '<li><button class="k' + (i === valitud ? ' ak' : '') + '" data-i="' + i + '"' + (vead.length ? ' title="' + esc(vead.join(', ')) + '"' : '')
+        + (c ? ' style="border-left:6px solid ' + esc(c.varv) + '"' : '') + '>'
+        + '<span class="nr">' + (i + 1) + '</span><span style="flex:1;min-width:0"><span class="kt' + (k.tekst ? '' : ' tuhi') + '">' + esc(k.tekst || 'Uus küsimus') + '</span>'
+        + (c ? '<span class="kat-silt" style="color:' + esc(c.varv) + '">' + esc(c.nimi) + '</span>' : '') + '</span>'
         + (vead.length ? '<span class="hoiatus" aria-label="Puudulik">!</span>' : '') + '</button></li>';
     }).join('') || '<li class="hall">Küsimusi pole</li>';
     document.querySelectorAll('#klist button.k').forEach(function (b) { b.onclick = function () { valitud = Number(b.dataset.i); joonistaKoik(); }; });
@@ -278,6 +321,7 @@
       + '<label class="v" for="ktekst">Küsimus</label><textarea class="kysimus" id="ktekst" maxlength="300" placeholder="Kirjuta küsimus…"' + dis + '>' + esc(k.tekst) + '</textarea>'
       + '<label class="v">Tüüp</label><div class="tyyp" role="group"><button data-t="valik" class="' + (k.tyyp === 'valik' ? 'ak' : '') + '"' + dis + '>Valikvastus (2–4)</button>'
       + '<button data-t="oigevale" class="' + (k.tyyp === 'oigevale' ? 'ak' : '') + '"' + dis + '>Õige / vale</button></div>'
+      + '<label class="v">Valdkond</label><div id="katValik"></div>'
       + '<label class="v">Vastusevariandid — märgi üks õige</label><div id="vread">';
     k.vastused.forEach(function (t, i) {
       var v = VK.variant(k, i);
@@ -302,6 +346,7 @@
     }
     html += '</div>';
     el.innerHTML = html;
+    joonistaKatValik(k, lugeda);
     if (lugeda) return;
     var ta = document.getElementById('ktekst');
     ta.oninput = function () { k.tekst = ta.value; muuda(); joonistaList(); joonistaEelvaade(); };
@@ -352,6 +397,60 @@
     var ep = document.getElementById('eemaldaPilt');
     if (ep) ep.onclick = function () { k.pilt = ''; muuda(); joonistaKoik(); };
   }
+  // Valdkonna valik küsimusele: värvilised nupud + "Uus valdkond" (nimi + värv) + valdkondade haldus
+  function joonistaKatValik(k, lugeda) {
+    var el = document.getElementById('katValik'); if (!el) return;
+    var c = kat(k.kategooria);
+    if (lugeda) { el.innerHTML = c ? '<span class="kat-chip valitud" style="background:' + esc(c.varv) + '"><i></i>' + esc(c.nimi) + '</span>' : '<span class="hall">—</span>'; return; }
+    if (!uusVarv) uusVarv = VARVID[KAT.length % (VARVID.length || 1)] || '#2563EB';
+    el.innerHTML = '<div class="kat-rida">'
+      + '<button class="kat-chip' + (!c ? ' ak' : '') + '" data-k="">— puudub —</button>'
+      + KAT.map(function (x) {
+          var sees = c && c.id === x.id;
+          return '<button class="kat-chip' + (sees ? ' valitud' : '') + '" data-k="' + x.id + '"' + (sees ? ' style="background:' + esc(x.varv) + '"' : '') + '><i style="background:' + esc(x.varv) + '"></i>' + esc(x.nimi) + '</button>';
+        }).join('')
+      + '<button class="kat-chip" id="katUusNupp">+ Uus valdkond</button></div>'
+      + '<div class="kat-uus peidus" id="katUus"><input type="text" id="katNimi" maxlength="40" placeholder="nt Ajalugu, Sport, Muusika">'
+      + '<div class="swatchid">' + VARVID.map(function (v) { return '<button class="swatch' + (v === uusVarv ? ' ak' : '') + '" data-v="' + v + '" style="background:' + v + '" aria-label="Värv ' + v + '"></button>'; }).join('') + '</div>'
+      + '<div class="rida"><button class="vk-nupp vaike must" id="katLisa">Lisa ja vali</button><button class="vk-nupp vaike" id="katLoobu">Loobu</button><span class="hall" id="katViga"></span></div></div>'
+      + (KAT.length ? '<details class="kat-halda" id="katHalda"><summary>Muuda valdkondi</summary>' + KAT.map(function (x) {
+          return '<div class="hrida" data-id="' + x.id + '"><input type="color" value="' + esc(x.varv) + '" aria-label="Värv" style="width:42px;height:32px;padding:2px">'
+            + '<input type="text" value="' + esc(x.nimi) + '" maxlength="40" aria-label="Nimi"><button class="vk-nupp vaike" data-salv>Salvesta</button><button class="vk-nupp vaike ohtlik" data-kust>Kustuta</button></div>';
+        }).join('') + '<p class="hall" style="margin:6px 0 0">Valdkonnad on ühised kõigile viktoriinidele. Kustutatud valdkonnaga küsimused jäävad alles, lihtsalt valdkonnata.</p></details>' : '');
+    el.querySelectorAll('[data-k]').forEach(function (b) {
+      b.onclick = function () { k.kategooria = b.dataset.k ? Number(b.dataset.k) : null; muuda(); joonistaKoik(); };
+    });
+    var uus = document.getElementById('katUus');
+    document.getElementById('katUusNupp').onclick = function () { uus.classList.remove('peidus'); document.getElementById('katNimi').focus(); };
+    document.getElementById('katLoobu').onclick = function () { uus.classList.add('peidus'); };
+    uus.querySelectorAll('.swatch').forEach(function (b) {
+      b.onclick = function () { uusVarv = b.dataset.v; uus.querySelectorAll('.swatch').forEach(function (x) { x.classList.toggle('ak', x === b); }); };
+    });
+    async function lisa() {
+      var nimi = document.getElementById('katNimi').value.trim();
+      if (!nimi) { document.getElementById('katViga').textContent = 'Kirjuta nimi'; return; }
+      var r = await api('/kategooriad', { keha: { nimi: nimi, varv: uusVarv } });
+      if (!r.ok) { document.getElementById('katViga').textContent = r.veateade; return; }
+      await laeKategooriad(); uusVarv = null;
+      k.kategooria = r.id; muuda(); joonistaKoik();
+    }
+    document.getElementById('katLisa').onclick = lisa;
+    document.getElementById('katNimi').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); lisa(); } };
+    var h = document.getElementById('katHalda');
+    if (h) h.querySelectorAll('.hrida').forEach(function (rida) {
+      var kid = Number(rida.dataset.id), ins = rida.querySelectorAll('input');
+      rida.querySelector('[data-salv]').onclick = async function () {
+        var r = await api('/kategooriad/' + kid, { meetod: 'PUT', keha: { varv: ins[0].value, nimi: ins[1].value } });
+        if (!r.ok) return alert(r.veateade);
+        await laeKategooriad(); joonistaKoik(); var hh = document.getElementById('katHalda'); if (hh) hh.open = true;
+      };
+      rida.querySelector('[data-kust]').onclick = async function () {
+        if (!confirm('Kustutada valdkond „' + ins[1].value + '“? Küsimused jäävad alles.')) return;
+        await api('/kategooriad/' + kid, { meetod: 'DELETE' });
+        await laeKategooriad(); joonistaKoik();
+      };
+    });
+  }
   function liiguta(suund) {
     var j = valitud + suund;
     if (j < 0 || j >= V.kysimused.length) return;
@@ -361,7 +460,8 @@
   function lisaKysimus(tyyp) {
     if (V.kysimused.length >= 100) return alert('Kuni 100 küsimust');
     V.kysimused.splice(valitud + 1, 0, { id: Math.random().toString(36).slice(2, 10), tyyp: tyyp, tekst: '',
-      vastused: tyyp === 'oigevale' ? ['Õige', 'Vale'] : ['', '', '', ''], oige: null, aeg: SEADED.vaikimisi_aeg, pilt: '' });
+      vastused: tyyp === 'oigevale' ? ['Õige', 'Vale'] : ['', '', '', ''], oige: null, aeg: SEADED.vaikimisi_aeg, pilt: '',
+      kategooria: V.kysimused[valitud] ? V.kysimused[valitud].kategooria || null : null });
     valitud = V.kysimused.length === 1 ? 0 : valitud + 1;
     muuda(); joonistaKoik();
     document.getElementById('ktekst').focus();
@@ -372,6 +472,7 @@
     if (!el) return;
     if (!k) { el.innerHTML = '<div class="kt tuhi">Küsimusi pole</div>'; return; }
     el.innerHTML = '<div class="tp"><span>Küsimus ' + (valitud + 1) + ' / ' + V.kysimused.length + '</span><span class="aeg">' + k.aeg + '</span></div>'
+      + (kat(k.kategooria) ? '<span class="ev-kat" style="background:' + esc(kat(k.kategooria).varv) + '">' + esc(kat(k.kategooria).nimi) + '</span>' : '')
       + '<div class="kt' + (k.tekst ? '' : ' tuhi') + '">' + esc(k.tekst || 'Küsimuse tekst') + '</div>'
       + (k.pilt ? '<img src="' + esc(k.pilt) + '" alt="">' : '')
       + k.vastused.map(function (t, i) {

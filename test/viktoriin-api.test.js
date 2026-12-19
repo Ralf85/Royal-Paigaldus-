@@ -213,6 +213,26 @@ const P = tok => (m, t, k) => req(m, '/api/viktoriin' + t, k, { 'x-vk-mangija': 
   ok('tähtaja möödudes lukustab server vastamise ise');
   await J2('lopeta');
 
+  // ── Valdkonnad: küsimusel on valdkond (nimi + värv), mängus lukustub koopia ──
+  const kat = await A('POST', '/kategooriad', { nimi: 'Ajalugu ' + suf, varv: '#D63B2F' });
+  assert.ok(kat.ok && kat.id);
+  assert.strictEqual((await A('POST', '/kategooriad', { nimi: 'ajalugu ' + suf })).id, kat.id, 'sama nimi -> sama valdkond');
+  const kop = await A('POST', '/viktoriinid/' + naidis.id + '/kopeeri', {});
+  let kv = await A('GET', '/viktoriinid/' + kop.id);
+  kv.kysimused[0].kategooria = kat.id;
+  kv = await A('PUT', '/viktoriinid/' + kop.id, { nimi: kv.nimi, versioon: kv.versioon, kysimused: kv.kysimused });
+  assert.strictEqual(kv.kysimused[0].kategooria, kat.id);
+  const m3 = await A('POST', '/viktoriinid/' + kop.id + '/alusta', {});
+  const q3 = await req('POST', '/api/viktoriin/liitu', { pin: m3.pin, nimi: 'Valdkond' });
+  await A('POST', '/juht/' + m3.mang_id + '/tegevus', { tegevus: 'jargmine', nr: -1 });
+  await A('PUT', '/kategooriad/' + kat.id, { nimi: 'Muudetud', varv: '#17915A' });
+  const vo = await P(q3.token)('GET', '/mina/olek');
+  assert.deepStrictEqual(vo.kysimus.kat, { nimi: 'Ajalugu ' + suf, varv: '#D63B2F' });
+  await A('POST', '/juht/' + m3.mang_id + '/tegevus', { tegevus: 'lopeta' });
+  await A('DELETE', '/kategooriad/' + kat.id);
+  assert.ok(!(await A('GET', '/kategooriad')).kategooriad.some(x => x.id === kat.id));
+  ok('valdkonnad: küsimusele määratud, mängus näha, hilisem muutmine käivat mängu ei muuda');
+
   // ── PIN-i proovimise piirang (lukustab selle IP 10 minutiks!) ──
   let viimane;
   for (let i = 0; i < 21; i++) viimane = await req('GET', '/api/viktoriin/pin/' + String(100000 + i));

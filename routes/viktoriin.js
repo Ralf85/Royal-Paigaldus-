@@ -99,6 +99,13 @@ async function looTabelid() {
       PRIMARY KEY (mangija_id, nr)
     );
     CREATE INDEX IF NOT EXISTS vk_vastused_mang ON vk_vastused(mang_id);
+    CREATE TABLE IF NOT EXISTS vk_kategooriad (            -- küsimuste valdkonnad (nimi + värv), ühised kõigile koostajatele
+      id SERIAL PRIMARY KEY,
+      nimi VARCHAR(40) NOT NULL,
+      varv VARCHAR(7) NOT NULL DEFAULT '#2563EB',
+      loodud TIMESTAMPTZ DEFAULT NOW(),
+      kustutatud TIMESTAMPTZ
+    );
   `);
   // Unustatud (lõpetamata) mängud vabastavad oma PIN-i
   await pool.query(`UPDATE vk_mangud SET olek='lopp', lopetatud=NOW() WHERE olek <> 'lopp' AND loodud < NOW() - INTERVAL '${MANG_KEHTIB_H} hours'`);
@@ -148,7 +155,8 @@ function puhastaKysimus(k) {
   let aeg = int(k.aeg);
   aeg = aeg === null ? VAIKIMISI_AEG : Math.min(MAX_AEG, Math.max(MIN_AEG, aeg));
   const pilt = /^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]+\/image\/upload\/[A-Za-z0-9_\/.,-]+$/.test(String(k.pilt || '')) ? String(k.pilt) : '';
-  return { id: /^[a-z0-9]{1,12}$/.test(String(k.id || '')) ? String(k.id) : uusId(), tyyp, tekst: tekst(k.tekst, 300), vastused, oige, aeg, pilt };
+  const kat = id(k.kategooria);
+  return { id: /^[a-z0-9]{1,12}$/.test(String(k.id || '')) ? String(k.id) : uusId(), tyyp, tekst: tekst(k.tekst, 300), vastused, oige, aeg, pilt, kategooria: kat };
 }
 // Mängu käivitamise eelkontroll: tagastab vigade loetelu (tühi = korras)
 function puudused(kysimused) {
@@ -304,6 +312,42 @@ router.get('/mangud/:id/tulemused', koostaja, async (req, res) => {
       return { tekst: k.tekst, vastused: k.vastused, oige: k.oige, jaotus: jaotus(M, i), vastanuid: vs.length, oigeid: vs.filter(x => x.oige).length };
     }) });
 });
+
+// ── VALDKONNAD (küsimuste kategooriad: nimi + värv) ──
+const VARVID = ['#2563EB', '#17915A', '#D63B2F', '#E59A16', '#7C3AED', '#0891B2', '#DB2777', '#65A30D', '#92400E', '#475569'];
+const onVarv = v => /^#[0-9a-fA-F]{6}$/.test(String(v || ''));
+router.get('/kategooriad', koostaja, async (req, res) => {
+  const r = await pool.query('SELECT id, nimi, varv FROM vk_kategooriad WHERE kustutatud IS NULL ORDER BY lower(nimi)');
+  res.json({ ok: true, kategooriad: r.rows, varvid: VARVID });
+});
+router.post('/kategooriad', koostaja, async (req, res) => {
+  const nimi = tekst((req.body || {}).nimi, 40);
+  if (!nimi) return viga(res, 400, 'Sisesta valdkonna nimi');
+  const olemas = await pool.query('SELECT id, nimi, varv FROM vk_kategooriad WHERE kustutatud IS NULL AND lower(nimi)=lower($1)', [nimi]);
+  if (olemas.rowCount) return res.json(Object.assign({ ok: true, olemas: true }, olemas.rows[0]));
+  const varv = onVarv(req.body.varv) ? req.body.varv : VARVID[0];
+  const r = await pool.query('INSERT INTO vk_kategooriad (nimi, varv) VALUES ($1,$2) RETURNING id, nimi, varv', [nimi, varv]);
+  res.json(Object.assign({ ok: true }, r.rows[0]));
+});
+router.put('/kategooriad/:id', koostaja, async (req, res) => {
+  const kid = id(req.params.id), b = req.body || {};
+  const nimi = tekst(b.nimi, 40);
+  if (!kid || !nimi || !onVarv(b.varv)) return viga(res, 400, 'Vigane valdkond');
+  const r = await pool.query('UPDATE vk_kategooriad SET nimi=$1, varv=$2 WHERE id=$3 AND kustutatud IS NULL RETURNING id, nimi, varv', [nimi, b.varv, kid]);
+  if (!r.rowCount) return viga(res, 404, 'Valdkonda ei leitud');
+  res.json(Object.assign({ ok: true }, r.rows[0]));
+});
+// Kustutamine peidab valdkonna; küsimused jäävad alles (valdkonnata)
+router.delete('/kategooriad/:id', koostaja, async (req, res) => {
+  await pool.query('UPDATE vk_kategooriad SET kustutatud=NOW() WHERE id=$1', [id(req.params.id)]);
+  res.json({ ok: true });
+});
+// Mängu avamisel kopeeritakse valdkonna nimi ja värv küsimuse juurde (hilisem ümbernimetamine käivat mängu ei muuda)
+async function lisaValdkonnad(kysimused) {
+  const r = await pool.query('SELECT id, nimi, varv FROM vk_kategooriad WHERE kustutatud IS NULL');
+  const m = new Map(r.rows.map(x => [x.id, { nimi: x.nimi, varv: x.varv }]));
+  return kysimused.map(k => Object.assign({}, k, { kat: (k.kategooria && m.get(k.kategooria)) || null }));
+}
 
 // Admin: millised töötajad saavad viktoriine koostada ja mängida
 router.get('/admin/lubatud', noudaAdmin, async (req, res) => {
@@ -464,7 +508,7 @@ function yldOlek(M) {
     ajaboonus: M.ajaboonus, mangijaid: aktiivsed(M).length };
   if (M.nr >= 0 && M.olek !== 'ootel') {
     const k = M.kysimused[M.nr];
-    o.kysimus = { tekst: k.tekst, tyyp: k.tyyp, vastused: k.vastused, pilt: k.pilt || '', aeg: k.aeg };
+    o.kysimus = { tekst: k.tekst, tyyp: k.tyyp, vastused: k.vastused, pilt: k.pilt || '', aeg: k.aeg, kat: k.kat || null };
     o.algus = M.algus; o.tahtaeg = M.tahtaeg;
     o.vastanuid = aktiivsedVastused(M, M.nr).length;
     if (M.olek === 'tulemus' || M.olek === 'edetabel') { o.kysimus.oige = k.oige; o.jaotus = jaotus(M, M.nr); }
@@ -567,7 +611,7 @@ async function juhiMang(req, res) {
 // "Alusta mängu": lukustab küsimused, loob PIN-i ja projektori lingi
 router.post('/viktoriinid/:id/alusta', koostaja, async (req, res) => {
   const v = await leiaViktoriin(req, res, false); if (!v) return;
-  const kysimused = v.kysimused.map(puhastaKysimus);
+  const kysimused = await lisaValdkonnad(v.kysimused.map(puhastaKysimus));
   const vead = puudused(kysimused);
   if (vead.length) return viga(res, 400, 'Viktoriin pole veel valmis', { probleemid: vead });
   // Ajaboonus on Ralfi soovil vaikimisi SEES (ooteruumis saab välja lülitada); välja ainult siis, kui päring ütleb ajaboonus:false
@@ -635,8 +679,8 @@ async function mustandiInfo(M) {
   if (!M.viktoriin_id) return null;
   const r = await pool.query('SELECT kysimused FROM vk_viktoriinid WHERE id=$1 AND kustutatud IS NULL', [M.viktoriin_id]);
   if (!r.rowCount) return null;
-  const uued = r.rows[0].kysimused.map(puhastaKysimus);
-  const kuju = l => JSON.stringify(l.map(k => [k.tyyp, k.tekst, k.vastused, k.oige, k.aeg, k.pilt]));
+  const uued = await lisaValdkonnad(r.rows[0].kysimused.map(puhastaKysimus));
+  const kuju = l => JSON.stringify(l.map(k => [k.tyyp, k.tekst, k.vastused, k.oige, k.aeg, k.pilt, k.kat ? k.kat.nimi + k.kat.varv : '']));
   return { uued, erineb: kuju(uued) !== kuju(M.kysimused), kysimusi: uued.length, probleemid: puudused(uued) };
 }
 router.get('/juht/:id/mustand', koostaja, async (req, res) => {

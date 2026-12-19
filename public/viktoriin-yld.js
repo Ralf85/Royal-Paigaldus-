@@ -97,6 +97,12 @@
     return { klass: 'vv-' + i, mark: VK.TAHED[i] };
   };
 
+  // Küsimuse valdkonna silt (nimi valdkonna värvis), kui küsimusel on valdkond
+  VK.katSilt = function (k, klass) {
+    if (!k || !k.kat || !/^#[0-9a-fA-F]{6}$/.test(k.kat.varv)) return '';
+    return '<span class="vk-kat ' + (klass || '') + '" style="background:' + k.kat.varv + '">' + VK.esc(k.kat.nimi) + '</span>';
+  };
+
   // Ühenduse riba ("Ühendus katkes — taastan…")
   VK.yhendusRiba = function () {
     var el = document.createElement('div');

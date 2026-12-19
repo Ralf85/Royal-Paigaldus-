@@ -204,7 +204,7 @@
       return naita.map(function (x) { viivitus += 60; return '<span style="animation-delay:' + viivitus + 'ms">' + esc(x.nimi) + '<i>' + String(x.s).replace('.', ',') + ' s</i></span>'; }).join('')
         + (l.length > naita.length ? '<span>+' + (l.length - naita.length) + '</span>' : '');
     }
-    var html = '<div class="kysimus-rida"><h1 class="ktekst">' + esc(k.tekst) + '</h1></div>'
+    var html = (k.kat ? '<div>' + VK.katSilt(k) + '</div>' : '') + '<div class="kysimus-rida"><h1 class="ktekst">' + esc(k.tekst) + '</h1></div>'
       + '<div class="kesk-rida' + (km ? ' kompaktne' : '') + '">'
       + (tulemus ? '<div class="vastanuid" style="text-align:left"><b>' + kokku + '</b>vastust</div>'
                  : '<div class="taimer" id="taimer" aria-hidden="true">' + k.aeg + '</div>')
@@ -232,7 +232,7 @@
     var o = O, k = o.kysimus, j = o.jaotus || [], km = o.kes_mida || { valikud: [], ei_vastanud: [] };
     var kokku = j.reduce(function (a, b) { return a + b; }, 0);
     var max = Math.max.apply(null, j.concat([1]));
-    var html = '<div class="kysimus-rida"><h1 class="ktekst" style="font-size:clamp(22px,2.6vw,58px)">' + esc(k.tekst) + '</h1></div>'
+    var html = (k.kat ? '<div>' + VK.katSilt(k) + '</div>' : '') + '<div class="kysimus-rida"><h1 class="ktekst" style="font-size:clamp(22px,2.6vw,58px)">' + esc(k.tekst) + '</h1></div>'
       + '<div class="oige-rida">Õige vastus: <b>' + esc(k.vastused[k.oige]) + '</b><span>' + kokku + ' vastust ' + o.mangijaid + '-st</span></div>'
       + '<div class="tulbad" id="tulbad" style="grid-template-columns:repeat(' + k.vastused.length + ',minmax(0,1fr))">'
       + k.vastused.map(function (t, i) {
