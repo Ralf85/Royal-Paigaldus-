@@ -528,6 +528,11 @@ function mangijaOlek(M, P) {
     // õigsus ja saadud punktid alles pärast seda, kui juht näitas vastuseid (mitte 'kysimus' ega 'suletud' ajal)
     if (M.olek === 'tulemus' || M.olek === 'edetabel' || M.olek === 'lopp') { o.mina.oige = x ? x.oige : false; o.mina.said = x ? x.punktid : 0; }
   }
+  // Pingerida telefonis (kui juht vajutas "Näita pingerida"): esikümme + mängija ise, kui ta pole esikümnes
+  if (M.olek === 'edetabel') {
+    const r = tabel.filter((x, i) => i < 10 || x.id === P.id);
+    o.pingerida = r.map(x => ({ koht: x.koht, nimi: x.nimi, punktid: x.punktid, mina: x.id === P.id }));
+  }
   if (M.olek === 'lopp') o.top3 = tabel.filter(r => r.koht <= 3).map(({ koht, nimi, punktid }) => ({ koht, nimi, punktid }));
   return o;
 }

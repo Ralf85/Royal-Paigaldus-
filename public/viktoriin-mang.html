@@ -65,6 +65,13 @@
   .poodium { display: grid; gap: 8px; text-align: left; }
   .poodium div { background: #1C1C21; border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; font-weight: 800; font-size: 17px; }
   .poodium div.mina-rida { outline: 2px solid var(--vk-kollane); }
+  .pingerida { display: grid; gap: 6px; text-align: left; }
+  .pingerida div { background: #1C1C21; border-radius: 12px; padding: 11px 14px; display: flex; gap: 10px; font-weight: 800; font-size: 16px; }
+  .pingerida div .k { width: 2.2em; color: var(--vk-kollane); }
+  .pingerida div .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pingerida div.mina-rida { background: var(--vk-kollane); color: var(--vk-must); }
+  .pingerida div.mina-rida .k { color: var(--vk-must); }
+  .pingerida .vahe-rida { background: none; padding: 0 14px; color: #6D6D76; justify-content: center; }
 </style>
 </head>
 <body>
@@ -204,8 +211,10 @@
       joonistaKysimus();
     } else if (o.olek === 'suletud') {
       joonistaSuletud();
-    } else if (o.olek === 'tulemus' || o.olek === 'edetabel') {
+    } else if (o.olek === 'tulemus') {
       joonistaTulemus();
+    } else if (o.olek === 'edetabel') {
+      joonistaPingerida();
     } else if (o.olek === 'lopp') {
       joonistaLopp();
     }
@@ -315,6 +324,21 @@
       + '<p class="alam">' + (o.nr + 1 < o.kokku ? 'Järgmine küsimus tuleb varsti…' : 'See oli viimane küsimus!') + '</p></div>';
   }
 
+  // Hetke pingerida pärast iga küsimust (sama, mis suurel ekraanil), oma rida kollane
+  function joonistaPingerida() {
+    var o = O, m = o.mina, read = o.pingerida || [], eel = 0;
+    var html = '';
+    read.forEach(function (r) {
+      if (eel && r.koht - eel > 1 && r.mina && read.indexOf(r) >= 10) html += '<div class="vahe-rida">…</div>';
+      html += '<div class="' + (r.mina ? 'mina-rida' : '') + '"><span class="k">' + r.koht + '.</span><span class="n">' + esc(r.nimi) + '</span><span>' + r.punktid + '</span></div>';
+      eel = r.koht;
+    });
+    sisu.innerHTML = '<div class="kesk" style="justify-content:flex-start;padding-top:8px">'
+      + '<h1>Pingerida</h1>'
+      + '<div class="numbrid"><div><b>' + (m.koht || '–') + '.</b><span>sinu koht ' + (m.mangijaid || 0) + '-st</span></div><div><b>' + (m.punktid || 0) + '</b><span>punkti</span></div></div>'
+      + '<div class="pingerida">' + html + '</div>'
+      + '<p class="alam">' + (o.nr + 1 < o.kokku ? 'Järgmine küsimus tuleb varsti…' : 'See oli viimane küsimus — lõpptulemused kohe!') + '</p></div>';
+  }
   function joonistaLopp() {
     var o = O, m = o.mina;
     var medal = m.koht === 1 ? '🥇' : m.koht === 2 ? '🥈' : m.koht === 3 ? '🥉' : '🏁';
