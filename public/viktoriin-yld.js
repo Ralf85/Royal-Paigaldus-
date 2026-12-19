@@ -100,7 +100,15 @@
   // Küsimuse valdkonna silt (nimi valdkonna värvis), kui küsimusel on valdkond
   VK.katSilt = function (k, klass) {
     if (!k || !k.kat || !/^#[0-9a-fA-F]{6}$/.test(k.kat.varv)) return '';
-    return '<span class="vk-kat ' + (klass || '') + '" style="background:' + k.kat.varv + '">' + VK.esc(k.kat.nimi) + '</span>';
+    var seis = k.kat.kokku ? ' <b style="font-weight:900;margin-left:.4em">' + k.kat.nr + ' / ' + k.kat.kokku + '</b>' : '';
+    return '<span class="vk-kat ' + (klass || '') + '" style="background:' + k.kat.varv + '">' + VK.esc(k.kat.nimi) + seis + '</span>';
+  };
+
+  // Valdkonna seis tekstina suurele ekraanile: "2 vastatud · 5 veel" (käimasolev küsimus pole kumbagi hulgas)
+  VK.katSeis = function (k, olek) {
+    if (!k || !k.kat || !k.kat.kokku) return '';
+    var vastatud = k.kat.nr - (olek === 'kysimus' ? 1 : 0), veel = k.kat.kokku - k.kat.nr;
+    return '<span class="vk-kat-seis">' + vastatud + ' vastatud · ' + (veel ? veel + ' veel' : 'viimane ' + VK.esc(k.kat.nimi).toLowerCase() + 'küsimus') + '</span>';
   };
 
   // Ühenduse riba ("Ühendus katkes — taastan…")

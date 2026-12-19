@@ -509,6 +509,11 @@ function yldOlek(M) {
   if (M.nr >= 0 && M.olek !== 'ootel') {
     const k = M.kysimused[M.nr];
     o.kysimus = { tekst: k.tekst, tyyp: k.tyyp, vastused: k.vastused, pilt: k.pilt || '', aeg: k.aeg, kat: k.kat || null };
+    // Valdkonna seis: mitmes selle valdkonna küsimus see on ja mitu on kokku (nt Geograafia 3 / 8)
+    if (k.kat) {
+      const sama = x => x.kat && x.kat.nimi === k.kat.nimi && x.kat.varv === k.kat.varv;
+      o.kysimus.kat = Object.assign({}, k.kat, { nr: M.kysimused.slice(0, M.nr + 1).filter(sama).length, kokku: M.kysimused.filter(sama).length });
+    }
     o.algus = M.algus; o.tahtaeg = M.tahtaeg;
     o.vastanuid = aktiivsedVastused(M, M.nr).length;
     if (M.olek === 'tulemus' || M.olek === 'edetabel') { o.kysimus.oige = k.oige; o.jaotus = jaotus(M, M.nr); }

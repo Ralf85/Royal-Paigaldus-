@@ -227,7 +227,7 @@ const P = tok => (m, t, k) => req(m, '/api/viktoriin' + t, k, { 'x-vk-mangija': 
   await A('POST', '/juht/' + m3.mang_id + '/tegevus', { tegevus: 'jargmine', nr: -1 });
   await A('PUT', '/kategooriad/' + kat.id, { nimi: 'Muudetud', varv: '#17915A' });
   const vo = await P(q3.token)('GET', '/mina/olek');
-  assert.deepStrictEqual(vo.kysimus.kat, { nimi: 'Ajalugu ' + suf, varv: '#D63B2F' });
+  assert.deepStrictEqual(vo.kysimus.kat, { nimi: 'Ajalugu ' + suf, varv: '#D63B2F', nr: 1, kokku: 1 });
   await A('POST', '/juht/' + m3.mang_id + '/tegevus', { tegevus: 'lopeta' });
   await A('DELETE', '/kategooriad/' + kat.id);
   assert.ok(!(await A('GET', '/kategooriad')).kategooriad.some(x => x.id === kat.id));

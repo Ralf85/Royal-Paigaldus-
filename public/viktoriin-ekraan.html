@@ -19,6 +19,10 @@
   .logo b { color: var(--vk-kollane); }
   .pin-vaike { background: #222227; border-radius: 999px; padding: .35em 1em; color: #fff; }
   .pin-vaike b { color: var(--vk-kollane); letter-spacing: .08em; }
+  #ylaparem { display: flex; align-items: center; gap: 1vw; }
+  .uldnr { background: var(--vk-kollane); color: var(--vk-must); border-radius: 999px; padding: .3em 1em; font-size: 1.25em; font-weight: 800; }
+  .uldnr b { font-weight: 900; font-variant-numeric: tabular-nums; }
+  .kat-rida { display: flex; align-items: center; font-size: 1.15em; }
   .sisu { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2vh; }
   /* ooteruum */
   .ooteruum { flex: 1; display: grid; grid-template-columns: 1.25fr 1fr; gap: 3vw; align-items: center; min-height: 0; }
@@ -155,9 +159,9 @@
     var o = O;
     document.getElementById('mnimi').textContent = '· ' + o.nimi;
     document.title = o.nimi + ' — suur ekraan';
-    ylaparem.innerHTML = (o.olek !== 'ootel' && o.pin)
-      ? '<span class="pin-vaike">Liitu: ' + esc(o.liitumisaadress) + ' · PIN <b>' + esc(o.pin) + '</b></span>'
-      : (o.olek !== 'ootel' && o.nr >= 0 ? '<span>Küsimus ' + (o.nr + 1) + ' / ' + o.kokku + '</span>' : '');
+    // Paremal üleval alati üldnumber (nt Küsimus 12 / 45); mängu ajal ka liitumise PIN hilinejatele
+    ylaparem.innerHTML = (o.olek !== 'ootel' && o.olek !== 'lopp' && o.pin ? '<span class="pin-vaike">Liitu: ' + esc(o.liitumisaadress) + ' · PIN <b>' + esc(o.pin) + '</b></span>' : '')
+      + (o.olek !== 'ootel' && o.olek !== 'lopp' && o.nr >= 0 ? '<span class="uldnr">Küsimus <b>' + (o.nr + 1) + ' / ' + o.kokku + '</b></span>' : '');
     // Vastanute arv muutub tihti — uuendame ainult numbrit, mitte kogu vaadet
     var vaade = [o.olek, o.nr, (o.jaotus || []).join(','), o.kes_mida ? o.kes_mida.ei_vastanud.join(',') : '', o.olek === 'ootel' ? (o.nimed || []).join(',') : '', o.olek === 'ootel' ? o.pin : ''].join('|');
     if (vaade === eelmineVaade) { uuendaNumbrid(); return; }
@@ -204,7 +208,7 @@
       return naita.map(function (x) { viivitus += 60; return '<span style="animation-delay:' + viivitus + 'ms">' + esc(x.nimi) + '<i>' + String(x.s).replace('.', ',') + ' s</i></span>'; }).join('')
         + (l.length > naita.length ? '<span>+' + (l.length - naita.length) + '</span>' : '');
     }
-    var html = (k.kat ? '<div>' + VK.katSilt(k) + '</div>' : '') + '<div class="kysimus-rida"><h1 class="ktekst">' + esc(k.tekst) + '</h1></div>'
+    var html = (k.kat ? '<div class="kat-rida">' + VK.katSilt(k) + VK.katSeis(k, O.olek) + '</div>' : '') + '<div class="kysimus-rida"><h1 class="ktekst">' + esc(k.tekst) + '</h1></div>'
       + '<div class="kesk-rida' + (km ? ' kompaktne' : '') + '">'
       + (tulemus ? '<div class="vastanuid" style="text-align:left"><b>' + kokku + '</b>vastust</div>'
                  : '<div class="taimer" id="taimer" aria-hidden="true">' + k.aeg + '</div>')
@@ -232,7 +236,7 @@
     var o = O, k = o.kysimus, j = o.jaotus || [], km = o.kes_mida || { valikud: [], ei_vastanud: [] };
     var kokku = j.reduce(function (a, b) { return a + b; }, 0);
     var max = Math.max.apply(null, j.concat([1]));
-    var html = (k.kat ? '<div>' + VK.katSilt(k) + '</div>' : '') + '<div class="kysimus-rida"><h1 class="ktekst" style="font-size:clamp(22px,2.6vw,58px)">' + esc(k.tekst) + '</h1></div>'
+    var html = (k.kat ? '<div class="kat-rida">' + VK.katSilt(k) + VK.katSeis(k, O.olek) + '</div>' : '') + '<div class="kysimus-rida"><h1 class="ktekst" style="font-size:clamp(22px,2.6vw,58px)">' + esc(k.tekst) + '</h1></div>'
       + '<div class="oige-rida">Õige vastus: <b>' + esc(k.vastused[k.oige]) + '</b><span>' + kokku + ' vastust ' + o.mangijaid + '-st</span></div>'
       + '<div class="tulbad" id="tulbad" style="grid-template-columns:repeat(' + k.vastused.length + ',minmax(0,1fr))">'
       + k.vastused.map(function (t, i) {
