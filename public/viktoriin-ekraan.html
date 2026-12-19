@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Viktoriin — suur ekraan</title>
+<link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/viktoriin.css">
+<style>
+  html, body { height: 100%; }
+  body { background: var(--vk-must); color: #fff; overflow: hidden; font-size: clamp(14px, 1.45vw, 30px); }
+  .ekraan { position: fixed; inset: 0; display: flex; flex-direction: column; padding: 2.2vh 2.6vw; gap: 2vh; }
+  .ylariba { display: flex; justify-content: space-between; align-items: center; gap: 2vw; font-weight: 800; color: #B9B9C2; font-size: .95em; }
+  .logo { color: #fff; font-weight: 900; letter-spacing: -.02em; font-size: 1.2em; }
+  .logo b { color: var(--vk-kollane); }
+  .pin-vaike { background: #222227; border-radius: 999px; padding: .35em 1em; color: #fff; }
+  .pin-vaike b { color: var(--vk-kollane); letter-spacing: .08em; }
+  .sisu { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2vh; }
+  /* ooteruum */
+  .ooteruum { flex: 1; display: grid; grid-template-columns: 1.25fr 1fr; gap: 3vw; align-items: center; min-height: 0; }
+  .liitu-tekst { font-size: 2.1em; font-weight: 800; line-height: 1.2; }
+  .liitu-tekst b { color: var(--vk-kollane); }
+  .suur-pin-silt { margin-top: 3vh; font-size: 1.3em; font-weight: 800; color: #B9B9C2; }
+  .suur-pin { white-space: nowrap; font-size: clamp(56px, min(9.5vw, 22vh), 240px); font-weight: 900; letter-spacing: .06em; line-height: 1; color: var(--vk-kollane); font-variant-numeric: tabular-nums; }
+  .qr { background: #fff; border-radius: 2vh; padding: 1.5vh; width: min(38vh, 34vw); aspect-ratio: 1; justify-self: center; }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .qr-silt { text-align: center; color: #B9B9C2; font-weight: 700; margin-top: 1.2vh; }
+  .nimed { display: flex; flex-wrap: wrap; gap: .5em; align-content: flex-start; max-height: 22vh; overflow: hidden; }
+  .nimed span { background: #222227; border-radius: 999px; padding: .35em .9em; font-weight: 800; animation: sisse .3s ease-out; }
+  .nimed-pea { font-weight: 800; color: #B9B9C2; }
+  .nimed-pea b { color: #fff; font-size: 1.4em; }
+  @keyframes sisse { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* küsimus */
+  .kysimus-rida { display: flex; gap: 2.5vw; align-items: center; }
+  .ktekst { flex: 1; font-size: clamp(26px, 3.4vw, 76px); font-weight: 900; line-height: 1.12; letter-spacing: -.015em; margin: 0; overflow-wrap: anywhere; }
+  .kesk-rida { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: space-between; gap: 2.5vw; }
+  .taimer { flex: none; width: clamp(110px, 15vh, 220px); height: clamp(110px, 15vh, 220px); border-radius: 50%; background: var(--vk-kollane); color: var(--vk-must);
+    display: flex; align-items: center; justify-content: center; font-size: clamp(54px, 8vh, 130px); font-weight: 900; font-variant-numeric: tabular-nums; }
+  .taimer.vahe { background: var(--vk-punane); color: #fff; }
+  .vastanuid { flex: none; text-align: center; font-weight: 800; color: #B9B9C2; }
+  .vastanuid b { display: block; color: #fff; font-size: clamp(48px, 7vh, 120px); line-height: 1; font-variant-numeric: tabular-nums; }
+  .kpilt { flex: 1; min-width: 0; height: 100%; max-height: 34vh; object-fit: contain; border-radius: 1.4vh; }
+  .valmistu { flex: 1; text-align: center; font-weight: 900; color: var(--vk-kollane); font-size: clamp(40px, 6vw, 120px); }
+  .vastused { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4vh 1.2vw; }
+  .vastus { display: flex; align-items: center; gap: 1vw; border-radius: 1.4vh; padding: 2vh 1.6vw; min-height: 12vh; font-size: clamp(20px, 2.3vw, 52px); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; position: relative; transition: opacity .3s, filter .3s; }
+  .vastus .vk-mark { width: 1.7em; height: 1.7em; }
+  .vastus .arv { margin-left: auto; font-weight: 900; font-variant-numeric: tabular-nums; padding-left: 1vw; }
+  .vastus.tume { opacity: .25; filter: grayscale(.6); }
+  .vastus.oige-v { box-shadow: 0 0 0 .5vh #fff; }
+  .vastus .oige-mark { font-size: 1.1em; margin-left: .3em; }
+  .riba-bar { position: absolute; left: 0; bottom: 0; height: .9vh; background: rgba(255,255,255,.75); border-radius: 0 .5vh .5vh 0; transition: width .6s; }
+  .vv-0 .riba-bar { background: rgba(0,0,0,.45); }
+  /* edetabel */
+  .pealkiri { font-size: clamp(30px, 4vw, 86px); font-weight: 900; letter-spacing: -.02em; margin: 0; }
+  .tabel { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 1vh; max-height: 72vh; }
+  .trida { display: flex; align-items: center; gap: 1.5vw; background: #1C1C21; border-radius: 1.2vh; padding: 0 1.6vw; font-size: clamp(18px, 2.1vw, 46px); font-weight: 800; }
+  .trida .k { width: 2.2em; color: var(--vk-kollane); font-weight: 900; }
+  .trida .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trida .p { font-variant-numeric: tabular-nums; }
+  /* lõpp */
+  .poodium { flex: 1; display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: end; gap: 2vw; padding: 0 6vw; min-height: 0; }
+  .post { text-align: center; }
+  .post .nimi { font-size: clamp(22px, 2.8vw, 62px); font-weight: 900; overflow-wrap: anywhere; line-height: 1.1; }
+  .post .pkt { color: #B9B9C2; font-weight: 800; margin: .4em 0 .8em; }
+  .post .alus { border-radius: 1.5vh 1.5vh 0 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 2vh; font-size: clamp(40px, 6vw, 130px); font-weight: 900; color: var(--vk-must); animation: tous .8s ease-out both; }
+  .post.k1 .alus { height: 40vh; background: var(--vk-kollane); animation-delay: .9s; }
+  .post.k2 .alus { height: 28vh; background: #D9D9DE; animation-delay: .45s; }
+  .post.k3 .alus { height: 20vh; background: #C98B4E; }
+  @keyframes tous { from { transform: scaleY(0); transform-origin: bottom; } to { transform: scaleY(1); transform-origin: bottom; } }
+  .taisekraan { position: fixed; right: 1.2vw; bottom: 1.2vh; opacity: .5; }
+  .taisekraan:hover { opacity: 1; }
+  .teade-suur { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 2em; font-weight: 800; color: #B9B9C2; }
+</style>
+</head>
+<body>
+<div class="ekraan">
+  <div class="ylariba"><div class="logo">Royal <b>Viktoriin</b> <span id="mnimi" style="color:#B9B9C2;font-weight:700"></span></div><div id="ylaparem"></div></div>
+  <div class="sisu" id="sisu"><div class="teade-suur">Laen…</div></div>
+</div>
+<button class="vk-nupp vaike must taisekraan" id="taisekraan" title="Täisekraan (F)">⛶ Täisekraan</button>
+
+<script src="/vendor/qrcode/qrcode.js"></script>
+<script src="/viktoriin-yld.js"></script>
+<script>
+(function () {
+  var voti = location.pathname.split('/').pop();
+  var sisu = document.getElementById('sisu'), ylaparem = document.getElementById('ylaparem');
+  var esc = VK.esc, O = null, eelmineVaade = '';
+  var yhendus = VK.yhendusRiba();
+
+  function taisekraan() {
+    var d = document.documentElement;
+    if (!document.fullscreenElement) (d.requestFullscreen || d.webkitRequestFullscreen || function () {}).call(d);
+    else (document.exitFullscreen || function () {}).call(document);
+  }
+  document.getElementById('taisekraan').onclick = taisekraan;
+  document.addEventListener('keydown', function (e) { if (e.key === 'f' || e.key === 'F') taisekraan(); });
+  document.addEventListener('fullscreenchange', function () { document.getElementById('taisekraan').classList.toggle('peidus', !!document.fullscreenElement); });
+
+  VK.kuula({
+    url: function () { return '/api/viktoriin/ekraan/' + voti + '/olek'; },
+    yhendus: yhendus,
+    olek: function (j) { O = j; joonista(); },
+    viga: function (j) {
+      if (j._staatus === 404) { sisu.innerHTML = '<div class="teade-suur">Mängu ei leitud. Ava projektorivaade uuesti mängujuhi lehelt.</div>'; return true; }
+      return false;
+    }
+  });
+
+  function joonista() {
+    var o = O;
+    document.getElementById('mnimi').textContent = '· ' + o.nimi;
+    document.title = o.nimi + ' — suur ekraan';
+    ylaparem.innerHTML = (o.olek !== 'ootel' && o.pin)
+      ? '<span class="pin-vaike">Liitu: ' + esc(o.liitumisaadress) + ' · PIN <b>' + esc(o.pin) + '</b></span>'
+      : (o.olek !== 'ootel' && o.nr >= 0 ? '<span>Küsimus ' + (o.nr + 1) + ' / ' + o.kokku + '</span>' : '');
+    // Vastanute arv muutub tihti — uuendame ainult numbrit, mitte kogu vaadet
+    var vaade = [o.olek, o.nr, o.olek === 'ootel' ? (o.nimed || []).join(',') : '', o.olek === 'ootel' ? o.pin : ''].join('|');
+    if (vaade === eelmineVaade) { uuendaNumbrid(); return; }
+    eelmineVaade = vaade;
+    if (o.olek === 'ootel') joonistaOoteruum();
+    else if (o.olek === 'kysimus') joonistaKysimus(false);
+    else if (o.olek === 'tulemus') joonistaKysimus(true);
+    else if (o.olek === 'edetabel') joonistaEdetabel();
+    else if (o.olek === 'lopp') joonistaLopp();
+  }
+
+  var qrTekst = '';
+  function joonistaOoteruum() {
+    var o = O, nimed = o.nimed || [];
+    sisu.innerHTML = '<div class="ooteruum"><div>'
+      + '<div class="liitu-tekst">Ava telefonis <b>' + esc(o.liitumisaadress) + '</b><br>või skanni QR-kood</div>'
+      + '<div class="suur-pin-silt">Mängu PIN</div><div class="suur-pin">' + esc(o.pin.slice(0, 3) + ' ' + o.pin.slice(3)) + '</div>'
+      + '</div><div><div class="qr" id="qr"></div><div class="qr-silt">Skanni ja liitu</div></div></div>'
+      + '<div class="nimed-pea">Mängijad: <b>' + nimed.length + '</b>' + (nimed.length ? '' : ' — ootame esimest liitujat…') + '</div>'
+      + '<div class="nimed">' + nimed.map(function (n) { return '<span>' + esc(n) + '</span>'; }).join('') + '</div>';
+    qrTekst = o.liitumislink;
+    VK.qr(document.getElementById('qr'), qrTekst);
+  }
+
+  function joonistaKysimus(tulemus) {
+    var o = O, k = o.kysimus;
+    var kokku = tulemus ? (o.jaotus || []).reduce(function (a, b) { return a + b; }, 0) : 0;
+    var html = '<div class="kysimus-rida"><h1 class="ktekst">' + esc(k.tekst) + '</h1></div>'
+      + '<div class="kesk-rida">'
+      + (tulemus ? '<div class="vastanuid" style="text-align:left"><b>' + kokku + '</b>vastust</div>'
+                 : '<div class="taimer" id="taimer" aria-hidden="true">' + k.aeg + '</div>')
+      + (k.pilt ? '<img class="kpilt" src="' + esc(k.pilt) + '" alt="">' : (tulemus ? '<div class="valmistu" style="font-size:1.6em;color:#fff">Õige vastus: <span style="color:var(--vk-kollane)">' + esc(k.vastused[k.oige]) + '</span></div>' : '<div class="valmistu" id="valmistu"></div>'))
+      + (tulemus ? '<div></div>' : '<div class="vastanuid"><b id="vastanuid">' + (o.vastanuid || 0) + '</b>vastanud <span id="mangijaid">' + o.mangijaid + '</span>-st</div>')
+      + '</div>'
+      + '<div class="vastused">' + k.vastused.map(function (t, i) {
+          var v = VK.variant(k, i);
+          var oige = tulemus && i === k.oige;
+          var arv = tulemus ? (o.jaotus[i] || 0) : null;
+          return '<div class="vastus ' + v.klass + (tulemus ? (oige ? ' oige-v' : ' tume') : '') + '">'
+            + '<span class="vk-mark" aria-hidden="true">' + v.mark + '</span><span>' + esc(t) + (oige ? '<span class="oige-mark"> ✓</span>' : '') + '</span>'
+            + (tulemus ? '<span class="arv">' + arv + '</span><span class="riba-bar" style="width:' + (kokku ? Math.round(arv / kokku * 100) : 0) + '%"></span>' : '')
+            + '</div>';
+        }).join('') + '</div>';
+    sisu.innerHTML = html;
+    tiks();
+  }
+  function uuendaNumbrid() {
+    var el = document.getElementById('vastanuid');
+    if (el && O) el.textContent = O.vastanuid || 0;
+    var m = document.getElementById('mangijaid');
+    if (m && O) m.textContent = O.mangijaid;
+  }
+  function tiks() {
+    if (!O || O.olek !== 'kysimus') return;
+    var t = document.getElementById('taimer'), v = document.getElementById('valmistu');
+    if (!t) return;
+    var eel = VK.eelaeg(O);
+    if (eel > 0) { t.textContent = O.kysimus.aeg; t.classList.remove('vahe'); if (v) v.textContent = 'Valmistu… ' + eel; }
+    else { var j = VK.jaanud(O); t.textContent = j; t.classList.toggle('vahe', j <= 5); if (v) v.textContent = j > 0 ? '' : 'Aeg läbi!'; }
+  }
+  setInterval(tiks, 200);
+
+  function joonistaEdetabel() {
+    var o = O, read = (o.edetabel || []).slice(0, 8);
+    sisu.innerHTML = '<h1 class="pealkiri">Edetabel</h1><div class="tabel" style="grid-template-rows:repeat(' + Math.max(read.length, 5) + ', minmax(0,1fr))">'
+      + read.map(function (r) { return '<div class="trida"><span class="k">' + r.koht + '.</span><span class="n">' + esc(r.nimi) + '</span><span class="p">' + r.punktid + '</span></div>'; }).join('')
+      + (read.length ? '' : '<div class="teade-suur">Mängijaid pole</div>') + '</div>';
+  }
+
+  function joonistaLopp() {
+    var t = O.edetabel || [];
+    function post(koht) {
+      var r = t.filter(function (x) { return x.koht === koht; });
+      if (!r.length) return '<div class="post k' + koht + '"></div>';
+      return '<div class="post k' + koht + '"><div class="nimi">' + r.map(function (x) { return esc(x.nimi); }).join('<br>') + '</div>'
+        + '<div class="pkt">' + r[0].punktid + ' p</div><div class="alus">' + koht + '</div></div>';
+    }
+    sisu.innerHTML = '<h1 class="pealkiri" style="text-align:center">Mäng läbi!</h1>'
+      + '<div class="poodium">' + post(2) + post(1) + post(3) + '</div>';
+  }
+})();
+</script>
+</body>
+</html>

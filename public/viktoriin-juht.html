@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Viktoriin — mängujuht</title>
+<link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/viktoriin.css">
+<style>
+  body { background: var(--vk-paber); }
+  .pea-riba { background: var(--vk-must); color: #fff; padding: 12px 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .pea-riba a { color: #DADADF; text-decoration: none; font-weight: 700; font-size: 14px; }
+  .pea-riba h1 { font-size: 19px; margin: 0; font-weight: 900; flex: 1; min-width: 200px; }
+  .olek-silt { background: var(--vk-kollane); color: var(--vk-must); font-weight: 800; font-size: 13px; border-radius: 999px; padding: 4px 12px; }
+  .paigutus { max-width: 1240px; margin: 0 auto; padding: 18px 20px 40px; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; }
+  @media (max-width: 900px) { .paigutus { grid-template-columns: 1fr; } }
+  .kaart { background: var(--vk-valge); border: 1px solid var(--vk-piir); border-radius: 16px; padding: 18px; }
+  .kaart h2 { font-size: 16px; margin: 0 0 12px; font-weight: 800; }
+  .hall { color: var(--vk-tekst2); font-size: 14px; }
+  .pin-rida { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+  .pin { font-size: 56px; font-weight: 900; letter-spacing: .05em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .qr { width: 132px; height: 132px; border: 1px solid var(--vk-piir); border-radius: 10px; padding: 4px; background: #fff; }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .link { font-size: 14px; word-break: break-all; }
+  .nupud { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; align-items: center; }
+  .vk-nupp.suur { font-size: 18px; padding: 14px 22px; border-radius: 12px; }
+  .lyliti { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1.5px solid var(--vk-piir); border-radius: 12px; cursor: pointer; margin-top: 16px; }
+  .lyliti input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--vk-must); flex: none; }
+  .lyliti b { display: block; }
+  .ktekst { font-size: 24px; font-weight: 900; line-height: 1.2; margin: 6px 0 14px; }
+  .knum { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--vk-tekst2); font-weight: 700; font-size: 14px; }
+  .taimer { font-size: 34px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--vk-must); }
+  .taimer.vahe { color: var(--vk-punane); }
+  .vastused { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  @media (max-width: 560px) { .vastused { grid-template-columns: 1fr; } }
+  .vastus { display: flex; align-items: center; gap: 10px; border-radius: 12px; padding: 12px 14px; font-weight: 800; font-size: 16px; position: relative; overflow: hidden; }
+  .vastus .vk-mark { width: 30px; height: 30px; }
+  .vastus .arv { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .vastus.oige-v { box-shadow: 0 0 0 3px var(--vk-must); }
+  .vastus .oige-silt { font-size: 12px; background: rgba(255,255,255,.85); color: var(--vk-must); border-radius: 999px; padding: 2px 8px; }
+  .mangijad { list-style: none; margin: 0; padding: 0; max-height: 62vh; overflow: auto; }
+  .mangijad li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--vk-piir); font-weight: 700; font-size: 15px; }
+  .mangijad li:first-child { border-top: 0; }
+  .mangijad .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mangijad .p { font-variant-numeric: tabular-nums; color: var(--vk-tekst2); font-size: 14px; }
+  .mangijad .vastas { color: var(--vk-roheline); font-size: 13px; }
+  .eemalda { border: 0; background: none; color: #A3A3AC; cursor: pointer; font-size: 17px; padding: 2px 6px; border-radius: 6px; }
+  .eemalda:hover { color: var(--vk-punane); background: #FDECEA; }
+  table.tulemused { width: 100%; border-collapse: collapse; font-size: 15px; }
+  table.tulemused td, table.tulemused th { text-align: left; padding: 8px 6px; border-top: 1px solid var(--vk-piir); }
+  table.tulemused td.r, table.tulemused th.r { text-align: right; font-variant-numeric: tabular-nums; }
+  #teade:empty { display: none; }
+</style>
+</head>
+<body>
+<div class="pea-riba"><a href="/viktoriin">← Minu viktoriinid</a><h1 id="pealkiri">Mängujuht</h1><span class="olek-silt" id="oleksilt">…</span></div>
+<div class="paigutus" id="paigutus">
+  <div>
+    <div id="teade" class="vk-teade viga" role="alert"></div>
+    <div class="kaart" id="lava"><p class="hall">Laen…</p></div>
+  </div>
+  <div>
+    <div class="kaart">
+      <h2 id="mpea">Mängijad</h2>
+      <ul class="mangijad" id="mangijad"></ul>
+    </div>
+    <div class="nupud"><button class="vk-nupp ohtlik vaike" id="lopetaMang">Lõpeta mäng</button>
+      <button class="vk-nupp vaike" id="projektor">🖥 Ava projektorivaade</button></div>
+  </div>
+</div>
+
+<script src="/vendor/qrcode/qrcode.js"></script>
+<script src="/viktoriin-yld.js"></script>
+<script>
+(function () {
+  var mid = location.pathname.split('/').pop();
+  var esc = VK.esc, O = null, TOKEN = '', tegevusKaib = false, eelmineVaade = '';
+  var lava = document.getElementById('lava'), teade = document.getElementById('teade');
+  var yhendus = VK.yhendusRiba();
+  var OLEKUD = { ootel: 'Ooteruum', kysimus: 'Küsimus käib', tulemus: 'Vastused', edetabel: 'Edetabel', lopp: 'Mäng läbi' };
+
+  (async function () {
+    var k = await VK.leiaKoostaja();
+    if (!k) { VK.keelatud(document.getElementById('paigutus')); return; }
+    TOKEN = k.token;
+    VK.kuula({
+      url: function () { return '/api/viktoriin/juht/' + mid + '/olek'; },
+      pais: function () { return { 'x-session-token': TOKEN }; },
+      yhendus: yhendus,
+      olek: function (j) { O = j; joonista(); },
+      viga: function (j) {
+        if (j._staatus === 401 || j._staatus === 403 || j._staatus === 404) { lava.innerHTML = '<p>' + esc(j.veateade) + '</p>'; return true; }
+        return false;
+      }
+    });
+  })();
+
+  function avaProjektor() {
+    if (!O) return;
+    var w = window.open(O.ekraan, 'vk-ekraan-' + mid, 'popup,width=1280,height=720');
+    if (!w) location.href = O.ekraan;   // hüpikaknad keelatud -> ava samas aknas
+  }
+  document.getElementById('projektor').onclick = avaProjektor;
+  document.getElementById('lopetaMang').onclick = function () {
+    if (!O || O.olek === 'lopp') return;
+    if (confirm('Lõpetada mäng kohe? Tulemused salvestatakse, aga rohkem küsimusi ei näidata.')) tegevus('lopeta');
+  };
+
+  async function tegevus(t, lisa) {
+    if (tegevusKaib || !O) return;
+    tegevusKaib = true; teade.textContent = '';
+    lava.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    try {
+      var j = await VK.paring('/api/viktoriin/juht/' + mid + '/tegevus', { pais: { 'x-session-token': TOKEN }, keha: Object.assign({ tegevus: t, nr: O.nr }, lisa || {}) });
+      if (!j.ok) teade.textContent = j.veateade || 'Ei õnnestunud';
+      else if (j.v !== O.v) { O = j; joonista(); }
+    } catch (e) { teade.textContent = 'Ühendus puudub — proovi uuesti'; }
+    tegevusKaib = false;
+    lava.querySelectorAll('button').forEach(function (b) { b.disabled = !!b.dataset.keelatud; });
+  }
+
+  function joonista() {
+    var o = O;
+    document.getElementById('pealkiri').textContent = o.nimi;
+    document.getElementById('oleksilt').textContent = OLEKUD[o.olek] + (o.nr >= 0 && o.olek !== 'ootel' && o.olek !== 'lopp' ? ' · ' + (o.nr + 1) + '/' + o.kokku : '');
+    document.title = o.nimi + ' — mängujuht';
+    document.getElementById('lopetaMang').classList.toggle('peidus', o.olek === 'lopp');
+    joonistaMangijad();
+    var vaade = [o.olek, o.nr, o.ajaboonus, o.olek === 'ootel' ? o.mangijaid : ''].join('|');
+    if (vaade === eelmineVaade && o.olek === 'kysimus') { uuendaJaotus(); return; }
+    eelmineVaade = vaade;
+    if (o.olek === 'ootel') joonistaOoteruum();
+    else if (o.olek === 'kysimus' || o.olek === 'tulemus' || o.olek === 'edetabel') joonistaKysimus();
+    else joonistaLopp();
+  }
+
+  function joonistaMangijad() {
+    var o = O, l = o.mangijad || [];
+    var vastanuid = l.filter(function (p) { return p.vastas; }).length;
+    document.getElementById('mpea').textContent = 'Mängijad (' + l.length + ')' + (o.olek === 'kysimus' ? ' · vastanud ' + vastanuid : '');
+    var jarjestus = o.olek === 'ootel' ? l.slice().reverse() : l.slice().sort(function (a, b) { return b.punktid - a.punktid; });
+    document.getElementById('mangijad').innerHTML = jarjestus.length ? jarjestus.map(function (p) {
+      return '<li><span class="n">' + esc(p.nimi) + '</span>'
+        + (o.olek === 'kysimus' && p.vastas ? '<span class="vastas" title="Vastas">✓</span>' : '')
+        + (o.olek !== 'ootel' ? '<span class="p">' + p.punktid + '</span>' : '')
+        + (o.olek !== 'lopp' ? '<button class="eemalda" data-id="' + p.id + '" data-nimi="' + esc(p.nimi) + '" title="Eemalda mängija" aria-label="Eemalda ' + esc(p.nimi) + '">✕</button>' : '')
+        + '</li>';
+    }).join('') : '<li class="hall">Keegi pole veel liitunud</li>';
+    document.querySelectorAll('.eemalda').forEach(function (b) {
+      b.onclick = async function () {
+        if (!confirm('Eemaldada „' + b.dataset.nimi + '“? Mängija näeb teadet ja saab uue nimega uuesti liituda.')) return;
+        b.disabled = true;
+        var j = await VK.paring('/api/viktoriin/juht/' + mid + '/eemalda/' + b.dataset.id, { pais: { 'x-session-token': TOKEN }, keha: {} });
+        if (!j.ok) teade.textContent = j.veateade;
+      };
+    });
+  }
+
+  function joonistaOoteruum() {
+    var o = O;
+    lava.innerHTML = '<h2>Ooteruum — mängijad liituvad</h2>'
+      + '<div class="pin-rida"><div><div class="hall">Mängu PIN</div><div class="pin">' + esc(o.pin) + '</div>'
+      + '<div class="link"><a href="' + esc(o.liitumislink) + '" target="_blank" rel="noopener">' + esc(o.liitumislink) + '</a></div></div>'
+      + '<div class="qr" id="qr"></div></div>'
+      + '<label class="lyliti"><input type="checkbox" id="ajaboonus"' + (o.ajaboonus ? ' checked' : '') + '>'
+      + '<span><b>Ajaboonus</b><span class="hall">Kiirem õige vastus annab kuni 500 lisapunkti (õige vastus = 1000 p). Vaikimisi väljas.</span></span></label>'
+      + '<div class="nupud"><button class="vk-nupp must suur" id="projektor2">🖥 Ava projektorivaade</button>'
+      + '<button class="vk-nupp pea suur" id="alusta"' + (o.mangijaid ? '' : ' disabled data-keelatud="1"') + '>Alusta 1. küsimusega →</button></div>'
+      + '<p class="hall">' + (o.mangijaid ? o.mangijaid + ' mängijat valmis. ' : 'Nupp muutub aktiivseks, kui keegi on liitunud. ') + 'Küsimusi: ' + o.kokku + '.</p>';
+    VK.qr(document.getElementById('qr'), o.liitumislink);
+    document.getElementById('projektor2').onclick = avaProjektor;
+    document.getElementById('alusta').onclick = function () { tegevus('jargmine'); };
+    document.getElementById('ajaboonus').onchange = function (e) { tegevus('ajaboonus', { sees: e.target.checked }); };
+  }
+
+  function joonistaKysimus() {
+    var o = O, k = o.kysimus, viimane = o.nr + 1 >= o.kokku;
+    var nupud = '';
+    if (o.olek === 'kysimus') nupud = '<button class="vk-nupp must suur" id="t-lopeta_aeg">Lõpeta vastamine</button>';
+    if (o.olek === 'tulemus') nupud = '<button class="vk-nupp pea suur" id="t-edetabel">Näita edetabelit →</button>'
+      + (viimane ? '<button class="vk-nupp suur" id="t-lopeta">Lõpptulemused</button>' : '<button class="vk-nupp suur" id="t-jargmine">Järgmine küsimus</button>');
+    if (o.olek === 'edetabel') nupud = viimane ? '<button class="vk-nupp pea suur" id="t-lopeta">Näita lõpptulemusi 🏆</button>'
+      : '<button class="vk-nupp pea suur" id="t-jargmine">Järgmine küsimus →</button>';
+    lava.innerHTML = '<div class="knum"><span>Küsimus ' + (o.nr + 1) + ' / ' + o.kokku + (o.ajaboonus ? ' · ajaboonus sees' : '') + '</span>'
+      + (o.olek === 'kysimus' ? '<span class="taimer" id="taimer"></span>' : '<span>' + OLEKUD[o.olek] + '</span>') + '</div>'
+      + '<div class="ktekst">' + esc(k.tekst) + '</div>'
+      + '<div class="vastused" id="vastused"></div>'
+      + '<p class="hall" id="vastanuid"></p>'
+      + '<div class="nupud">' + nupud + '</div>'
+      + (o.olek === 'edetabel' ? edetabelHtml(o.edetabel.slice(0, 10)) : '');
+    uuendaJaotus();
+    ['lopeta_aeg', 'edetabel', 'jargmine', 'lopeta'].forEach(function (t) {
+      var b = document.getElementById('t-' + t);
+      if (b) b.onclick = function () { tegevus(t); };
+    });
+    tiks();
+  }
+  function uuendaJaotus() {
+    var o = O, k = o.kysimus, el = document.getElementById('vastused');
+    if (!el || !k) return;
+    var j = o.jaotus_live || [];
+    el.innerHTML = k.vastused.map(function (t, i) {
+      var v = VK.variant(k, i);
+      return '<div class="vastus ' + v.klass + (i === k.oige ? ' oige-v' : '') + '"><span class="vk-mark" aria-hidden="true">' + v.mark + '</span>'
+        + '<span>' + esc(t) + '</span>' + (i === k.oige ? '<span class="oige-silt">õige</span>' : '') + '<span class="arv">' + (j[i] || 0) + '</span></div>';
+    }).join('');
+    var v = document.getElementById('vastanuid');
+    if (v) v.textContent = 'Vastanud ' + (o.vastanuid || 0) + ' / ' + o.mangijaid + '. Õige vastus on näha ainult sinu ekraanil — projektor näitab seda pärast vastamise lõppu.';
+  }
+  function tiks() {
+    var t = document.getElementById('taimer');
+    if (!t || !O || O.olek !== 'kysimus') return;
+    var eel = VK.eelaeg(O);
+    if (eel > 0) { t.textContent = 'valmistu ' + eel; t.classList.remove('vahe'); }
+    else { var s = VK.jaanud(O); t.textContent = s + ' s'; t.classList.toggle('vahe', s <= 5); }
+  }
+  setInterval(tiks, 200);
+
+  function edetabelHtml(read) {
+    return '<table class="tulemused" style="margin-top:16px"><thead><tr><th>Koht</th><th>Mängija</th><th class="r">Punktid</th></tr></thead><tbody>'
+      + read.map(function (r) { return '<tr><td>' + r.koht + '.</td><td>' + esc(r.nimi) + '</td><td class="r">' + r.punktid + '</td></tr>'; }).join('')
+      + '</tbody></table>';
+  }
+  function joonistaLopp() {
+    var o = O;
+    lava.innerHTML = '<h2>🏆 Mäng läbi — lõpptulemused</h2><p class="hall">Tulemused on salvestatud. Neid näeb hiljem ka viktoriini lehelt („Mängud“).</p>'
+      + edetabelHtml(o.edetabel || [])
+      + '<div class="nupud"><a class="vk-nupp" href="/viktoriin#/muuda/' + o.viktoriin_id + '">← Tagasi viktoriini juurde</a></div>';
+  }
+})();
+</script>
+</body>
+</html>

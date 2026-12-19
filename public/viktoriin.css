@@ -1,0 +1,49 @@
+/* viktoriin.css — Royal Viktoriin: ühine välimus (koostaja, mängujuht, projektor, mängija).
+   Royal "päikese" stiil: päikesekollane + must, Geologica kiri. Vastusevariandid eristuvad värvi JA tähega (A–D). */
+:root {
+  --vk-kollane: #FECA00; --vk-must: #111111; --vk-tume: #17171A; --vk-tume2: #222227; --vk-hall: #8A8A93;
+  --vk-paber: #F6F5F1; --vk-valge: #FFFFFF; --vk-piir: #E4E2DC; --vk-tekst: #17171A; --vk-tekst2: #5D5D66;
+  --vk-roheline: #17915A; --vk-punane: #D63B2F;
+  --vv-0: #FECA00; --vv-0-t: #111111;   /* A */
+  --vv-1: #FF5A3D; --vv-1-t: #FFFFFF;   /* B */
+  --vv-2: #10958F; --vv-2-t: #FFFFFF;   /* C */
+  --vv-3: #6A4BE0; --vv-3-t: #FFFFFF;   /* D */
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: 'Geologica', 'Manrope', -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--vk-tekst); background: var(--vk-paber); -webkit-font-smoothing: antialiased; }
+button { font: inherit; }
+.vk-nupp { font: inherit; font-weight: 700; font-size: 15px; border: 1.5px solid var(--vk-piir); background: var(--vk-valge); color: var(--vk-tekst);
+  border-radius: 10px; padding: 10px 16px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; line-height: 1.2; }
+.vk-nupp:hover { border-color: var(--vk-must); }
+.vk-nupp:disabled { opacity: .45; cursor: not-allowed; }
+.vk-nupp.pea { background: var(--vk-kollane); border-color: var(--vk-kollane); color: var(--vk-must); }
+.vk-nupp.must { background: var(--vk-must); border-color: var(--vk-must); color: #fff; }
+.vk-nupp.vaike { font-size: 13px; padding: 6px 11px; border-radius: 8px; }
+.vk-nupp.ohtlik { color: var(--vk-punane); }
+.vk-nupp:focus-visible, .vk-vastus:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #2B6CFF; outline-offset: 2px; }
+
+/* Vastusevariandi värvid ja tähemärk */
+.vv-0 { background: var(--vv-0); color: var(--vv-0-t); }
+.vv-1 { background: var(--vv-1); color: var(--vv-1-t); }
+.vv-2 { background: var(--vv-2); color: var(--vv-2-t); }
+.vv-3 { background: var(--vv-3); color: var(--vv-3-t); }
+.vv-oige { background: var(--vk-roheline); color: #fff; }
+.vv-vale { background: var(--vk-punane); color: #fff; }
+.vk-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.9em; height: 1.9em; border-radius: 50%;
+  background: rgba(0,0,0,.18); font-weight: 900; }
+.vv-0 .vk-mark { background: rgba(0,0,0,.12); }
+/* Eraldiseisev märk (toimetaja, õige vastuse silt): märgil endal on variandi värv */
+.vk-mark.vv-0 { background: var(--vv-0); } .vk-mark.vv-1 { background: var(--vv-1); } .vk-mark.vv-2 { background: var(--vv-2); } .vk-mark.vv-3 { background: var(--vv-3); }
+.vk-mark.vv-oige { background: var(--vk-roheline); } .vk-mark.vv-vale { background: var(--vk-punane); }
+
+/* Ühenduse riba */
+.vk-yhendus { position: fixed; left: 50%; top: 10px; transform: translate(-50%, -150%); transition: transform .25s; z-index: 50;
+  background: var(--vk-punane); color: #fff; font-weight: 700; font-size: 14px; padding: 8px 16px; border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+.vk-yhendus.naha { transform: translate(-50%, 0); }
+
+.peidus { display: none !important; }
+.vk-teade { padding: 10px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; margin: 10px 0; }
+.vk-teade.viga { background: #FDECEA; color: #8E2219; }
+.vk-teade.ok { background: #E6F4EC; color: #0F5E3A; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

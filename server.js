@@ -188,6 +188,15 @@ app.get(['/kulujagaja-admin', '/kulujagaja'], kulujagaja.leht);
 app.get('/kulujagaja/:id(\\d+)', kulujagaja.leht);
 app.get('/kj/:voti([a-f0-9]{32})', kulujagaja.leht);
 app.get('/k/:kood', kulujagaja.lyhilink);   // lühike kutselink: www.royalco.ee/k/raul-x7k2m9
+// VIKTORIIN — live-viktoriin: koostaja (admin või lubatud töötaja) /viktoriin, mängujuht /viktoriin/juht/<id>,
+// projektor /viktoriin/ekraan/<salajane võti>, mängija telefon /v (PIN) või /v/<PIN> (QR-kood).
+// Mängija liitub kontota hüüdnimega; tema võti avab ainult selle mängu. Oma tabelid (vk_*), vt routes/viktoriin.js.
+const viktoriin = require('./routes/viktoriin');
+app.use('/api/viktoriin', viktoriin);
+app.get('/viktoriin', viktoriin.lehed.koostaja);
+app.get('/viktoriin/juht/:id(\\d+)', viktoriin.lehed.juht);
+app.get('/viktoriin/ekraan/:voti([a-f0-9]{32})', viktoriin.lehed.ekraan);
+app.get(['/v', '/v/:pin(\\d{6})'], viktoriin.lehed.mangija);
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/tootaja', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tootaja.html')));
 app.get('/admin-login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-login.html')));

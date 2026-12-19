@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#111111">
+<title>Viktoriin — liitu</title>
+<link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/viktoriin.css">
+<style>
+  body { background: var(--vk-must); color: #fff; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+  .riba { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top)); }
+  .logo { font-weight: 900; letter-spacing: -.02em; font-size: 17px; }
+  .logo b { color: var(--vk-kollane); }
+  .mina { font-size: 14px; font-weight: 700; color: #DADADF; text-align: right; line-height: 1.25; }
+  .mina span { color: var(--vk-kollane); }
+  main { flex: 1; display: flex; flex-direction: column; padding: 8px 16px 20px; padding-bottom: max(20px, env(safe-area-inset-bottom)); max-width: 560px; width: 100%; margin: 0 auto; }
+  .kesk { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: stretch; text-align: center; gap: 14px; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 0; font-weight: 900; letter-spacing: -.02em; }
+  .alam { color: #B9B9C2; font-size: 16px; line-height: 1.45; margin: 0; }
+  label.silt { display: block; text-align: left; font-size: 14px; font-weight: 700; color: #B9B9C2; margin-bottom: 6px; }
+  input.suur { width: 100%; font: inherit; font-size: 30px; font-weight: 800; text-align: center; letter-spacing: .12em; padding: 14px; border-radius: 14px;
+    border: 2px solid #3A3A42; background: #1C1C21; color: #fff; }
+  input.suur.nimi { letter-spacing: 0; font-size: 24px; }
+  input.suur:focus { border-color: var(--vk-kollane); outline: none; }
+  .vk-nupp.taislaius { width: 100%; justify-content: center; font-size: 20px; padding: 16px; border-radius: 14px; }
+  .viga { color: #FF8A7A; font-weight: 700; font-size: 15px; min-height: 1.4em; }
+  .mangunimi { display: inline-block; background: #222227; border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 14px; color: var(--vk-kollane); }
+  /* küsimus */
+  .kpea { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; color: #B9B9C2; font-weight: 700; font-size: 14px; }
+  .aeg { min-width: 54px; height: 54px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900;
+    background: var(--vk-kollane); color: var(--vk-must); }
+  .aeg.vahe { background: var(--vk-punane); color: #fff; }
+  .ktekst { font-size: 22px; font-weight: 800; line-height: 1.25; margin: 0 0 12px; overflow-wrap: anywhere; }
+  .kpilt { width: 100%; max-height: 28vh; object-fit: contain; border-radius: 12px; margin-bottom: 12px; background: #1C1C21; }
+  .vastused { display: grid; gap: 10px; flex: 1; align-content: start; }
+  .vk-vastus { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; border: 0; border-radius: 16px; padding: 14px 16px; text-align: left;
+    font-size: 19px; font-weight: 800; line-height: 1.2; cursor: pointer; overflow-wrap: anywhere; transition: transform .08s, opacity .2s; }
+  .vk-vastus .vk-mark { width: 40px; height: 40px; font-size: 20px; }
+  .vk-vastus:active { transform: scale(.98); }
+  .vk-vastus:disabled { cursor: default; }
+  .vastused.lukus .vk-vastus:not(.valitud) { opacity: .28; }
+  .vk-vastus.valitud { box-shadow: 0 0 0 4px #fff; }
+  .valmistu { font-size: 64px; font-weight: 900; color: var(--vk-kollane); }
+  .lukus-silt { margin-top: 14px; background: #222227; border-radius: 14px; padding: 14px; font-size: 18px; font-weight: 800; text-align: center; }
+  .lukus-silt small { display: block; font-size: 14px; color: #B9B9C2; font-weight: 600; margin-top: 4px; }
+  /* tulemus */
+  .tulemus-ikoon { width: 110px; height: 110px; border-radius: 50%; margin: 0 auto; display: flex; align-items: center; justify-content: center; font-size: 60px; font-weight: 900; }
+  .tulemus-ikoon.oige { background: var(--vk-roheline); }
+  .tulemus-ikoon.vale { background: var(--vk-punane); }
+  .tulemus-ikoon.ei { background: #3A3A42; }
+  .said { font-size: 34px; font-weight: 900; color: var(--vk-kollane); }
+  .numbrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .numbrid div { background: #1C1C21; border-radius: 14px; padding: 14px 8px; }
+  .numbrid b { display: block; font-size: 28px; font-weight: 900; }
+  .numbrid span { color: #B9B9C2; font-size: 13px; font-weight: 700; }
+  .oige-vastus { background: #1C1C21; border-radius: 14px; padding: 12px; font-size: 16px; font-weight: 700; text-align: left; display: flex; gap: 10px; align-items: center; }
+  .oige-vastus .vk-mark { width: 34px; height: 34px; }
+  .poodium { display: grid; gap: 8px; text-align: left; }
+  .poodium div { background: #1C1C21; border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; font-weight: 800; font-size: 17px; }
+  .poodium div.mina-rida { outline: 2px solid var(--vk-kollane); }
+</style>
+</head>
+<body>
+<div class="riba">
+  <div class="logo">Royal <b>Viktoriin</b></div>
+  <div class="mina" id="mina"></div>
+</div>
+<main id="sisu"><div class="kesk"><p class="alam">Laen…</p></div></main>
+
+<script src="/viktoriin-yld.js"></script>
+<script>
+(function () {
+  var VOTI = 'vk_mangija';
+  var urlPin = (location.pathname.match(/^\/v\/(\d{6})/) || [])[1] || '';
+  var sisu = document.getElementById('sisu');
+  var minaEl = document.getElementById('mina');
+  var salv = loeSalv();
+  var O = null;             // viimane olek serverist
+  var kuulaja = null;
+  var saadan = null;        // { nr, valik } — vastus teel serverisse
+  var kohalikViga = '';
+  var yhendus = VK.yhendusRiba();
+
+  function loeSalv() { try { return JSON.parse(localStorage.getItem(VOTI) || 'null'); } catch (e) { return null; } }
+  function kirjutaSalv(s) { salv = s; try { s ? localStorage.setItem(VOTI, JSON.stringify(s)) : localStorage.removeItem(VOTI); } catch (e) {} }
+  var esc = VK.esc;
+
+  // ── LIITUMINE ──
+  function naitaPin(veateade, pin) {
+    minaEl.textContent = '';
+    sisu.innerHTML = '<form class="kesk" id="pinVorm" autocomplete="off">'
+      + '<h1>Liitu viktoriiniga</h1><p class="alam">Sisesta suurel ekraanil olev mängu PIN.</p>'
+      + '<div><label class="silt" for="pin">Mängu PIN</label>'
+      + '<input class="suur" id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="000000" value="' + esc(pin || '') + '"></div>'
+      + '<div class="viga" id="viga" role="alert">' + esc(veateade || '') + '</div>'
+      + '<button class="vk-nupp pea taislaius" id="edasi">Edasi</button></form>';
+    var inp = document.getElementById('pin');
+    inp.addEventListener('input', function () { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); });
+    document.getElementById('pinVorm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var p = inp.value.replace(/\D/g, '');
+      if (p.length !== 6) { document.getElementById('viga').textContent = 'PIN on kuuekohaline number'; return; }
+      document.getElementById('edasi').disabled = true;
+      await kontrolliPin(p);
+    });
+    if (!pin) setTimeout(function () { inp.focus(); }, 50);
+  }
+  async function kontrolliPin(p) {
+    try {
+      var j = await VK.paring('/api/viktoriin/pin/' + p);
+      if (!j.ok) return naitaPin(j.veateade || 'PIN ei sobi', p);
+      naitaNimi(p, j.nimi);
+    } catch (e) { naitaPin('Ühendus puudub — proovi uuesti', p); }
+  }
+  function naitaNimi(pin, mangunimi, veateade, nimi) {
+    sisu.innerHTML = '<form class="kesk" id="nimiVorm" autocomplete="off">'
+      + '<div><span class="mangunimi">' + esc(mangunimi || 'Viktoriin') + '</span></div>'
+      + '<h1>Vali hüüdnimi</h1><p class="alam">Kontot pole vaja. Nimi on näha suurel ekraanil.</p>'
+      + '<div><label class="silt" for="nimi">Hüüdnimi</label>'
+      + '<input class="suur nimi" id="nimi" maxlength="20" autocomplete="nickname" placeholder="nt Mari" value="' + esc(nimi || '') + '"></div>'
+      + '<div class="viga" id="viga" role="alert">' + esc(veateade || '') + '</div>'
+      + '<button class="vk-nupp pea taislaius" id="liitu">Liitu mänguga</button>'
+      + '<button type="button" class="vk-nupp taislaius" id="muudaPin" style="background:none;color:#B9B9C2;border-color:#3A3A42;font-size:16px">Muuda PIN-i</button></form>';
+    var inp = document.getElementById('nimi');
+    setTimeout(function () { inp.focus(); }, 50);
+    document.getElementById('muudaPin').onclick = function () { naitaPin('', ''); };
+    document.getElementById('nimiVorm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var n = inp.value.replace(/\s+/g, ' ').trim();
+      if (!n) { document.getElementById('viga').textContent = 'Kirjuta hüüdnimi'; return; }
+      var nupp = document.getElementById('liitu'); nupp.disabled = true; nupp.textContent = 'Liitun…';
+      try {
+        var j = await VK.paring('/api/viktoriin/liitu', { keha: { pin: pin, nimi: n } });
+        if (!j.ok) {
+          if (j.vale_pin || j.lukus) return naitaPin(j.veateade, '');
+          return naitaNimi(pin, mangunimi, j.veateade, n);
+        }
+        kirjutaSalv({ token: j.token, pin: pin, nimi: j.nimi });
+        alustaKuulamist();
+      } catch (e2) { naitaNimi(pin, mangunimi, 'Ühendus puudub — proovi uuesti', n); }
+    });
+  }
+
+  // ── MÄNG ──
+  function alustaKuulamist() {
+    if (kuulaja) kuulaja.peata();
+    viimaneVaade = '';
+    sisu.innerHTML = '<div class="kesk"><p class="alam">Ühendan…</p></div>';
+    kuulaja = VK.kuula({
+      url: function () { return '/api/viktoriin/mina/olek'; },
+      pais: function () { return { 'x-vk-mangija': salv ? salv.token : '' }; },
+      yhendus: yhendus,
+      olek: function (j) { O = j; joonista(); },
+      viga: function (j) {
+        if (j.aegunud) { kirjutaSalv(null); yhendus(true); naitaPin('Mäng on lõppenud või link aegus. Liitu uuesti.', urlPin); return true; }
+        return false;
+      }
+    });
+  }
+
+  function joonistaMina() {
+    if (!O || !O.mina) { minaEl.textContent = ''; return; }
+    var m = O.mina;
+    minaEl.innerHTML = esc(m.nimi) + (m.eemaldatud ? '' : '<br><span>' + (m.punktid || 0) + ' p</span>');
+  }
+
+  var viimaneVaade = '';
+  function joonista() {
+    joonistaMina();
+    var o = O, m = o.mina || {};
+    // Teiste mängijate vastused muudavad olekut, aga minu vaade jääb samaks — ära joonista nuppe asjata ümber
+    var vaade = [o.olek, o.nr, m.eemaldatud, m.vastus, m.punktid, m.koht, m.mangijaid, o.olek === 'ootel' ? m.mangijaid : ''].join('|');
+    if (vaade === viimaneVaade) return;
+    viimaneVaade = vaade;
+    if (m.eemaldatud) {
+      kuulaja && kuulaja.peata();
+      sisu.innerHTML = '<div class="kesk"><h1>Mängujuht eemaldas sinu hüüdnime</h1><p class="alam">Võid liituda uuesti teise nimega.</p>'
+        + '<button class="vk-nupp pea taislaius" id="uuesti">Liitu uue nimega</button></div>';
+      document.getElementById('uuesti').onclick = function () { var p = salv && salv.pin; kirjutaSalv(null); naitaNimi(p, o.nimi); };
+      return;
+    }
+    document.title = 'Viktoriin — ' + (o.nimi || '');
+    if (o.olek === 'ootel') {
+      sisu.innerHTML = '<div class="kesk"><div><span class="mangunimi">' + esc(o.nimi) + '</span></div>'
+        + '<h1>Oled sees, ' + esc(m.nimi) + '!</h1><p class="alam">Vaata suurt ekraani — mängujuht alustab varsti.</p>'
+        + '<p class="alam">Mängijaid: <b style="color:#fff">' + (m.mangijaid || 1) + '</b></p></div>';
+    } else if (o.olek === 'kysimus') {
+      joonistaKysimus();
+    } else if (o.olek === 'tulemus' || o.olek === 'edetabel') {
+      joonistaTulemus();
+    } else if (o.olek === 'lopp') {
+      joonistaLopp();
+    }
+  }
+
+  function joonistaKysimus() {
+    var o = O, k = o.kysimus, m = o.mina;
+    var minuValik = m.vastus != null ? m.vastus : (saadan && saadan.nr === o.nr ? saadan.valik : null);
+    var html = '<div class="kpea"><span>Küsimus ' + (o.nr + 1) + ' / ' + o.kokku + '</span><span class="aeg" id="aeg" aria-live="off"></span></div>'
+      + '<h2 class="ktekst">' + esc(k.tekst) + '</h2>'
+      + (k.pilt ? '<img class="kpilt" src="' + esc(k.pilt) + '" alt="">' : '')
+      + '<div id="valmistu" class="kesk peidus" style="flex:0"><div class="alam">Valmistu…</div><div class="valmistu" id="valmistuNr"></div></div>'
+      + '<div class="vastused' + (minuValik != null ? ' lukus' : '') + '" id="vastused" role="group" aria-label="Vastusevariandid">'
+      + k.vastused.map(function (t, i) {
+          var v = VK.variant(k, i);
+          return '<button class="vk-vastus ' + v.klass + (minuValik === i ? ' valitud' : '') + '" data-i="' + i + '"'
+            + (minuValik != null ? ' disabled' : '') + ' aria-label="' + esc(v.mark + ': ' + t) + '">'
+            + '<span class="vk-mark" aria-hidden="true">' + v.mark + '</span><span>' + esc(t) + '</span></button>';
+        }).join('')
+      + '</div><div id="olekSilt"></div>';
+    sisu.innerHTML = html;
+    sisu.querySelectorAll('.vk-vastus').forEach(function (b) {
+      b.addEventListener('click', function () { vasta(Number(b.dataset.i)); });
+    });
+    uuendaKysimuseAega();
+  }
+  function olekSilt() {
+    var o = O, k = o.kysimus, m = o.mina;
+    var el = document.getElementById('olekSilt'); if (!el) return;
+    var valik = m.vastus != null ? m.vastus : (saadan && saadan.nr === o.nr ? saadan.valik : null);
+    if (kohalikViga) el.innerHTML = '<div class="lukus-silt">' + esc(kohalikViga) + '</div>';
+    else if (valik != null) {
+      var v = VK.variant(k, valik);
+      el.innerHTML = '<div class="lukus-silt">🔒 Vastus lukus: ' + esc(v.mark) + '<small>'
+        + (m.vastus != null ? 'Ootame teisi mängijaid…' : 'Saadan…') + '</small></div>';
+    } else if (o.tahtaeg && VK.nyyd() >= o.tahtaeg) el.innerHTML = '<div class="lukus-silt">⏱ Aeg sai otsa<small>Ootame tulemusi…</small></div>';
+    else el.innerHTML = '';
+  }
+  function uuendaKysimuseAega() {
+    if (!O || O.olek !== 'kysimus') return;
+    var eel = VK.eelaeg(O), j = VK.jaanud(O);
+    var aeg = document.getElementById('aeg'), vastused = document.getElementById('vastused'), valm = document.getElementById('valmistu');
+    if (!aeg) return;
+    var valik = O.mina.vastus != null || (saadan && saadan.nr === O.nr);
+    if (eel > 0) {
+      aeg.textContent = O.kysimus.aeg; valm.classList.remove('peidus'); vastused.classList.add('peidus');
+      document.getElementById('valmistuNr').textContent = eel;
+    } else {
+      valm.classList.add('peidus'); vastused.classList.remove('peidus');
+      aeg.textContent = j; aeg.classList.toggle('vahe', j <= 5);
+      if (j <= 0 && !valik) vastused.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    }
+    olekSilt();
+  }
+  setInterval(uuendaKysimuseAega, 200);
+
+  async function vasta(i) {
+    var o = O;
+    if (!o || o.olek !== 'kysimus' || o.mina.vastus != null || saadan) return;
+    if (VK.nyyd() < o.algus) return;
+    saadan = { nr: o.nr, valik: i }; kohalikViga = '';
+    var vastused = document.getElementById('vastused');
+    vastused.classList.add('lukus');
+    vastused.querySelectorAll('button').forEach(function (b) { b.disabled = true; b.classList.toggle('valitud', Number(b.dataset.i) === i); });
+    olekSilt();
+    if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) {}
+    // Korduv saatmine on ohutu: server võtab ühe vastuse küsimuse kohta ja annab korduse peale sama vastuse
+    for (var katse = 0; katse < 6; katse++) {
+      try {
+        var j = await VK.paring('/api/viktoriin/mina/vasta', { keha: { nr: saadan.nr, valik: i }, pais: { 'x-vk-mangija': salv.token } });
+        if (j.ok) { if (O && O.nr === saadan.nr) O.mina.vastus = j.valik; break; }
+        if (j.hilja) { kohalikViga = '⏱ Aeg sai otsa — vastust ei arvestatud'; break; }
+        if (j.vara) { await VK.oota(300); continue; }
+        kohalikViga = j.veateade || 'Vastust ei saanud saata'; break;
+      } catch (e) { await VK.oota(500 + katse * 500); }
+    }
+    var nr = saadan.nr; saadan = null;
+    if (O && O.olek === 'kysimus' && O.nr === nr) {
+      if (kohalikViga && O.mina.vastus == null) { joonistaKysimus(); }
+      olekSilt();
+    }
+  }
+
+  function joonistaTulemus() {
+    var o = O, k = o.kysimus, m = o.mina;
+    kohalikViga = '';
+    var vastas = m.vastus != null;
+    var ikoon = !vastas ? '<div class="tulemus-ikoon ei" aria-hidden="true">–</div>' : m.oige ? '<div class="tulemus-ikoon oige" aria-hidden="true">✓</div>' : '<div class="tulemus-ikoon vale" aria-hidden="true">✗</div>';
+    var pealkiri = !vastas ? 'Sa ei vastanud' : m.oige ? 'Õige!' : 'Vale';
+    var ov = VK.variant(k, k.oige);
+    sisu.innerHTML = '<div class="kesk">' + ikoon + '<h1>' + pealkiri + '</h1>'
+      + '<div class="said">+' + (m.said || 0) + ' p</div>'
+      + '<div class="oige-vastus"><span class="vk-mark ' + ov.klass + '" aria-hidden="true">' + ov.mark + '</span><span>Õige vastus: ' + esc(k.vastused[k.oige]) + '</span></div>'
+      + '<div class="numbrid"><div><b>' + (m.punktid || 0) + '</b><span>punkti kokku</span></div>'
+      + '<div><b>' + (m.koht || '–') + '.</b><span>koht ' + (m.mangijaid || 0) + '-st</span></div></div>'
+      + '<p class="alam">' + (o.nr + 1 < o.kokku ? 'Järgmine küsimus tuleb varsti…' : 'See oli viimane küsimus!') + '</p></div>';
+  }
+
+  function joonistaLopp() {
+    var o = O, m = o.mina;
+    var medal = m.koht === 1 ? '🥇' : m.koht === 2 ? '🥈' : m.koht === 3 ? '🥉' : '🏁';
+    sisu.innerHTML = '<div class="kesk"><div style="font-size:72px" aria-hidden="true">' + medal + '</div>'
+      + '<h1>Mäng läbi!</h1><p class="alam">Sinu koht: <b style="color:#fff">' + (m.koht || '–') + '. / ' + (m.mangijaid || 0) + '</b> · ' + (m.punktid || 0) + ' punkti</p>'
+      + '<div class="poodium">' + (o.top3 || []).map(function (r) {
+          return '<div class="' + (r.nimi === m.nimi ? 'mina-rida' : '') + '"><span>' + r.koht + '. ' + esc(r.nimi) + '</span><span>' + r.punktid + '</span></div>';
+        }).join('') + '</div>'
+      + '<button class="vk-nupp taislaius" id="uus" style="background:none;color:#fff;border-color:#3A3A42">Liitu uue mänguga</button></div>';
+    document.getElementById('uus').onclick = function () { kuulaja && kuulaja.peata(); kirjutaSalv(null); history.replaceState(null, '', '/v'); urlPin = ''; naitaPin('', ''); };
+  }
+
+  // ── KÄIVITUS ──
+  (async function () {
+    if (salv && salv.token && (!urlPin || urlPin === salv.pin)) {
+      // Värskendus või lühike katkestus: sama telefon jätkab sama mängijana
+      alustaKuulamist();
+      return;
+    }
+    if (salv && urlPin && urlPin !== salv.pin) kirjutaSalv(null);
+    if (urlPin) await kontrolliPin(urlPin); else naitaPin('', '');
+  })();
+})();
+</script>
+</body>
+</html>
