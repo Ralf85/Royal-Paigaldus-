@@ -602,6 +602,34 @@ router.post('/juht/:id/tegevus', koostaja, async (req, res) => {
   res.json(juhiOlek(M, req));
 });
 
+// Ooteruumis: kas viktoriini mustandit on pärast mängu avamist muudetud? (Küsimused lukustuvad mängu avamisel.)
+async function mustandiInfo(M) {
+  if (!M.viktoriin_id) return null;
+  const r = await pool.query('SELECT kysimused FROM vk_viktoriinid WHERE id=$1 AND kustutatud IS NULL', [M.viktoriin_id]);
+  if (!r.rowCount) return null;
+  const uued = r.rows[0].kysimused.map(puhastaKysimus);
+  const kuju = l => JSON.stringify(l.map(k => [k.tyyp, k.tekst, k.vastused, k.oige, k.aeg, k.pilt]));
+  return { uued, erineb: kuju(uued) !== kuju(M.kysimused), kysimusi: uued.length, probleemid: puudused(uued) };
+}
+router.get('/juht/:id/mustand', koostaja, async (req, res) => {
+  const M = await juhiMang(req, res); if (!M) return;
+  const info = M.olek === 'ootel' ? await mustandiInfo(M) : null;
+  res.json({ ok: true, erineb: !!(info && info.erineb), kysimusi: info ? info.kysimusi : null, mangus: M.kysimused.length, probleemid: info ? info.probleemid : [] });
+});
+// "Võta uued küsimused": ainult ooteruumis, enne esimest küsimust (keegi pole veel vastanud)
+router.post('/juht/:id/uuenda-kysimused', koostaja, async (req, res) => {
+  const M = await juhiMang(req, res); if (!M) return;
+  if (M.olek !== 'ootel') return viga(res, 409, 'Küsimusi saab uuendada ainult ooteruumis, enne esimest küsimust');
+  const info = await mustandiInfo(M);
+  if (!info) return viga(res, 404, 'Viktoriini ei leitud');
+  if (info.probleemid.length) return viga(res, 400, 'Viktoriinis on puudusi', { probleemid: info.probleemid });
+  if (M.olek !== 'ootel') return viga(res, 409, 'Mäng juba algas');
+  await pool.query('UPDATE vk_mangud SET kysimused=$1 WHERE id=$2', [JSON.stringify(info.uued), M.id]);
+  M.kysimused = info.uued;
+  muutus(M);
+  res.json(juhiOlek(M, req));
+});
+
 // Sobimatu hüüdnime eemaldamine (mängija telefon näeb „Mängujuht eemaldas sind“; uue nimega saab uuesti liituda)
 router.post('/juht/:id/eemalda/:mangija', koostaja, async (req, res) => {
   const M = await juhiMang(req, res); if (!M) return;

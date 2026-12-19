@@ -170,11 +170,31 @@
       + '<span><b>Ajaboonus</b><span class="hall">Kiirem õige vastus annab kuni 500 lisapunkti (õige vastus = 1000 p). Vaikimisi väljas.</span></span></label>'
       + '<div class="nupud"><button class="vk-nupp must suur" id="projektor2">🖥 Ava projektorivaade</button>'
       + '<button class="vk-nupp pea suur" id="alusta"' + (o.mangijaid ? '' : ' disabled data-keelatud="1"') + '>Alusta 1. küsimusega →</button></div>'
-      + '<p class="hall">' + (o.mangijaid ? o.mangijaid + ' mängijat valmis. ' : 'Nupp muutub aktiivseks, kui keegi on liitunud. ') + 'Küsimusi: ' + o.kokku + '.</p>';
+      + '<p class="hall">' + (o.mangijaid ? o.mangijaid + ' mängijat valmis. ' : 'Nupp muutub aktiivseks, kui keegi on liitunud. ') + 'Küsimusi mängus: <b>' + o.kokku + '</b>.</p>'
+      + '<div id="mustand"></div>';
     VK.qr(document.getElementById('qr'), o.liitumislink);
     document.getElementById('projektor2').onclick = avaProjektor;
     document.getElementById('alusta').onclick = function () { tegevus('jargmine'); };
     document.getElementById('ajaboonus').onchange = function (e) { tegevus('ajaboonus', { sees: e.target.checked }); };
+    kontrolliMustandit();
+  }
+  // Kui viktoriini on pärast mängu avamist muudetud, saab ooteruumis uued küsimused mängu võtta
+  async function kontrolliMustandit() {
+    var el = document.getElementById('mustand'); if (!el) return;
+    var j = await VK.paring('/api/viktoriin/juht/' + mid + '/mustand', { pais: { 'x-session-token': TOKEN } });
+    el = document.getElementById('mustand');
+    if (!el || !j.ok || !j.erineb) { if (el) el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="vk-teade" style="background:#FFF6E0;color:#6B4A00">Viktoriini on pärast mängu avamist muudetud: viktoriinis on <b>'
+      + j.kysimusi + '</b> küsimust, mängus <b>' + j.mangus + '</b>.'
+      + (j.probleemid.length ? '<br>Enne uuendamist paranda viktoriinis: ' + j.probleemid.map(esc).join('; ')
+        : '<div class="nupud" style="margin-top:10px"><button class="vk-nupp must" id="uuenda">↻ Võta uued küsimused</button></div>') + '</div>';
+    var b = document.getElementById('uuenda');
+    if (b) b.onclick = async function () {
+      b.disabled = true;
+      var r = await VK.paring('/api/viktoriin/juht/' + mid + '/uuenda-kysimused', { pais: { 'x-session-token': TOKEN }, keha: {} });
+      if (!r.ok) { teade.textContent = r.veateade + (r.probleemid ? ': ' + r.probleemid.join('; ') : ''); b.disabled = false; return; }
+      O = r; eelmineVaade = ''; joonista();
+    };
   }
 
   function joonistaKysimus() {

@@ -177,7 +177,8 @@
 
   async function alustaMang(id, nupp) {
     if (nupp) nupp.disabled = true;
-    if (V && V.id === id && muudetud) { var ok = await salvesta(); if (!ok) { if (nupp) nupp.disabled = false; return; } }
+    // Oota ära ka parajasti käiv automaatne salvestus — muidu võtaks mäng küsimused vanast versioonist
+    if (V && V.id === id && (muudetud || salvestan)) { var ok = await salvesta(); if (!ok) { if (nupp) nupp.disabled = false; return; } }
     var r = await api('/viktoriinid/' + id + '/alusta', { keha: {} });
     if (nupp) nupp.disabled = false;
     if (r.ok) { location.href = '/viktoriin/juht/' + r.mang_id; return; }
@@ -425,6 +426,15 @@
     var j = await api('/viktoriinid/' + V.id + '/mangud');
     if (!el) return;
     if (!j.ok || !j.mangud.length) { el.innerHTML = 'Seda viktoriini pole veel mängitud.'; return; }
+    // Hoiatus: avatud mäng kasutab küsimusi, mis olid mängu avamise hetkel
+    var avatud = j.mangud.filter(function (m) { return m.olek !== 'lopp'; });
+    var pr = document.getElementById('probleemid');
+    if (avatud.length && pr && !document.getElementById('avatudMang')) {
+      var d = document.createElement('div'); d.id = 'avatudMang'; d.className = 'lugemiseks';
+      d.innerHTML = 'See viktoriin on avatud mängus. Mäng kasutab küsimusi, mis olid mängu avamise hetkel. '
+        + 'Kui mäng on veel ooteruumis, ava <a href="/viktoriin/juht/' + avatud[0].id + '">mängujuhi leht</a> ja vajuta „Võta uued küsimused“ — või alusta uus mäng.';
+      pr.parentNode.insertBefore(d, pr);
+    }
     el.innerHTML = '<table class="mangud-tabel"><thead><tr><th>Aeg</th><th>Olek</th><th class="r">Mängijaid</th><th></th></tr></thead><tbody>'
       + j.mangud.map(function (m) {
           var kaib = m.olek !== 'lopp';
