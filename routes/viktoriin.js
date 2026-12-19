@@ -570,7 +570,8 @@ router.post('/viktoriinid/:id/alusta', koostaja, async (req, res) => {
   const kysimused = v.kysimused.map(puhastaKysimus);
   const vead = puudused(kysimused);
   if (vead.length) return viga(res, 400, 'Viktoriin pole veel valmis', { probleemid: vead });
-  const ajaboonus = !!(req.body || {}).ajaboonus;
+  // Ajaboonus on Ralfi soovil vaikimisi SEES (ooteruumis saab välja lülitada); välja ainult siis, kui päring ütleb ajaboonus:false
+  const ajaboonus = (req.body || {}).ajaboonus !== false;
   await pool.query(`UPDATE vk_mangud SET olek='lopp', lopetatud=NOW() WHERE olek <> 'lopp' AND loodud < NOW() - INTERVAL '${MANG_KEHTIB_H} hours'`);
   for (let katse = 0; katse < 15; katse++) {
     const pin = String(crypto.randomInt(100000, 1000000));

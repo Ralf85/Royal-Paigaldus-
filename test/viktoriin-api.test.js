@@ -65,7 +65,7 @@ const P = tok => (m, t, k) => req(m, '/api/viktoriin' + t, k, { 'x-vk-mangija': 
   ok('õige/vale kiirvalik: variandid alati Õige / Vale');
 
   // ── Mäng ──
-  const m = await W1('POST', '/viktoriinid/' + oma.id + '/alusta', {});
+  const m = await W1('POST', '/viktoriinid/' + oma.id + '/alusta', { ajaboonus: false });
   assert.ok(m.ok && /^\d{6}$/.test(m.pin));
   const J = (t, k) => W1('POST', '/juht/' + m.mang_id + '/tegevus', Object.assign({ tegevus: t }, k || {}));
   assert.strictEqual((await W2('GET', '/juht/' + m.mang_id + '/olek'))._s, 403);
@@ -188,6 +188,8 @@ const P = tok => (m, t, k) => req(m, '/api/viktoriin' + t, k, { 'x-vk-mangija': 
   const naidis = (await A('GET', '/viktoriinid')).viktoriinid.find(x => x.naidis);
   const m2 = await A('POST', '/viktoriinid/' + naidis.id + '/alusta', {});
   const J2 = (t, k) => A('POST', '/juht/' + m2.mang_id + '/tegevus', Object.assign({ tegevus: t }, k || {}));
+  assert.strictEqual((await A('GET', '/juht/' + m2.mang_id + '/olek')).ajaboonus, true, 'ajaboonus vaikimisi sees');
+  assert.strictEqual((await J2('ajaboonus', { nr: -1, sees: false })).ajaboonus, false);
   assert.ok((await J2('ajaboonus', { nr: -1, sees: true })).ajaboonus);
   const q1 = await req('POST', '/api/viktoriin/liitu', { pin: m2.pin, nimi: 'Kiire' });
   const q2 = await req('POST', '/api/viktoriin/liitu', { pin: m2.pin, nimi: 'Aeglane' });
