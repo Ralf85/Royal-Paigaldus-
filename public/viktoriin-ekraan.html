@@ -74,7 +74,7 @@
   .tulp-ala { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; }
   .tulp-arv { text-align: center; font-size: clamp(26px, 3vw, 66px); font-weight: 900; line-height: 1.1; margin-bottom: .6vh; font-variant-numeric: tabular-nums; }
   .tulp { border-radius: 1.2vh 1.2vh 0 0; transform-origin: bottom; animation: tous .7s cubic-bezier(.2,.8,.2,1) both; position: relative;
-    display: flex; flex-direction: column-reverse; align-content: center; padding: .5vh .6vw; overflow: hidden; min-height: .8vh; }
+    display: flex; flex-direction: column; align-content: center; padding: .5vh .6vw; overflow: hidden; min-height: .8vh; }
   /* Õige vastuse tulp on alati roheline (oma kohal, nt C kolmas) */
   .tulp.oige-t { background: var(--vk-roheline) !important; color: #fff !important; box-shadow: 0 0 0 .5vh #fff; }
   .tulp.oige-t .tnimi { border-top-color: rgba(255,255,255,.3); }
@@ -88,7 +88,7 @@
     font-size: var(--nf); line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 .2em;
     border-top: 1px solid rgba(255,255,255,.28); animation: sisse .35s ease-out both; }
   .vv-0 .tnimi { border-top-color: rgba(0,0,0,.18); }
-  .tnimi:last-child { border-top: 0; }
+  .tnimi:first-child { border-top: 0; }
   .tulp.nimed-2 .tnimi { height: var(--slot); border-top: 0; border-bottom: 1px solid rgba(255,255,255,.28); }
   .tnimi i { font-style: normal; opacity: .7; font-weight: 600; margin-left: .3em; font-size: .8em; }
   .tulp-silt { display: flex; align-items: center; gap: .6vw; padding: 1vh .2vw 0; font-size: clamp(16px, 1.7vw, 40px); font-weight: 800; line-height: 1.15; border-top: .4vh solid #3A3A42; }
@@ -159,7 +159,7 @@
       ? '<span class="pin-vaike">Liitu: ' + esc(o.liitumisaadress) + ' · PIN <b>' + esc(o.pin) + '</b></span>'
       : (o.olek !== 'ootel' && o.nr >= 0 ? '<span>Küsimus ' + (o.nr + 1) + ' / ' + o.kokku + '</span>' : '');
     // Vastanute arv muutub tihti — uuendame ainult numbrit, mitte kogu vaadet
-    var vaade = [o.olek, o.nr, o.kes_mida ? 'nimed' : '', o.olek === 'ootel' ? (o.nimed || []).join(',') : '', o.olek === 'ootel' ? o.pin : ''].join('|');
+    var vaade = [o.olek, o.nr, (o.jaotus || []).join(','), o.kes_mida ? o.kes_mida.ei_vastanud.join(',') : '', o.olek === 'ootel' ? (o.nimed || []).join(',') : '', o.olek === 'ootel' ? o.pin : ''].join('|');
     if (vaade === eelmineVaade) { uuendaNumbrid(); return; }
     eelmineVaade = vaade;
     if (o.olek === 'ootel') joonistaOoteruum();
@@ -216,9 +216,9 @@
     sisu.innerHTML = html;
     tiks();
   }
-  // Tulemused tulpdiagrammina: tulba kõrgus = vastanute arv; nimed (kui juht lubas) laotakse tulba sisse
+  // Tulemused tulpdiagrammina: tulba kõrgus = vastanute arv; nimed tulba sees, kiireim üleval
   function joonistaTulemus() {
-    var o = O, k = o.kysimus, j = o.jaotus || [], km = o.kes_mida;
+    var o = O, k = o.kysimus, j = o.jaotus || [], km = o.kes_mida || { valikud: [], ei_vastanud: [] };
     var kokku = j.reduce(function (a, b) { return a + b; }, 0);
     var max = Math.max.apply(null, j.concat([1]));
     var html = '<div class="kysimus-rida"><h1 class="ktekst" style="font-size:clamp(22px,2.6vw,58px)">' + esc(k.tekst) + '</h1></div>'

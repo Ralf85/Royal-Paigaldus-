@@ -435,7 +435,6 @@ function arvutaPunktid(M, k, oige, vastuseAeg) {
 function avaKysimus(M, nr) {
   const k = M.kysimused[nr];
   M.olek = 'kysimus'; M.nr = nr;
-  M.naitaNimed = false;   // "kes mida vastas" on iga küsimuse juures alguses peidus
   M.algus = Date.now() + EELAEG_MS;
   M.tahtaeg = M.algus + k.aeg * 1000;
   planeeriTaimer(M);
@@ -489,8 +488,8 @@ function ekraaniOlek(M, req) {
     o.pin = M.pin; o.liitumislink = avalikUrl(req) + '/v/' + M.pin; o.liitumisaadress = avalikUrl(req).replace(/^https?:\/\//, '') + '/v';
   }
   if (M.olek === 'ootel') o.nimed = aktiivsed(M).map(P => P.nimi);
-  // Projektor näeb nimesid ainult siis, kui mängujuht vajutas "Näita, kes mida vastas"
-  if (M.olek === 'tulemus' && M.naitaNimed) o.kes_mida = kesMida(M, M.nr);
+  // Pärast vastamist näeb suur ekraan alati, kes mida vastas (nimed tulpades, kiireim üleval)
+  if (M.olek === 'tulemus') o.kes_mida = kesMida(M, M.nr);
   if (M.olek === 'tulemus' || M.olek === 'edetabel' || M.olek === 'lopp') o.edetabel = edetabel(M).slice(0, 10).map(({ koht, nimi, punktid }) => ({ koht, nimi, punktid }));
   return o;
 }
@@ -508,7 +507,6 @@ function juhiOlek(M, req) {
     o.jaotus_live = jaotus(M, M.nr);
   }
   o.edetabel = edetabel(M);
-  o.naita_nimed = !!M.naitaNimed;
   if (M.olek === 'tulemus' || M.olek === 'edetabel') o.kes_mida = kesMida(M, M.nr);   // juht näeb alati
   return o;
 }
@@ -606,9 +604,6 @@ router.post('/juht/:id/tegevus', koostaja, async (req, res) => {
   } else if (t === 'lopeta_aeg') {
     if (M.olek !== 'kysimus') return viga(res, 409, 'Küsimus pole avatud');
     sulgeKysimus(M);
-  } else if (t === 'nimed') {
-    if (M.olek !== 'tulemus') return viga(res, 409, 'Nimesid saab näidata pärast vastamise lõppu');
-    M.naitaNimed = !!b.sees; muutus(M);
   } else if (t === 'edetabel') {
     if (M.olek !== 'tulemus') return viga(res, 409, 'Edetabelit saab näidata pärast vastuste avaldamist');
     M.olek = 'edetabel'; salvestaOlek(M); muutus(M);

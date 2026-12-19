@@ -142,14 +142,11 @@ const P = tok => (m, t, k) => req(m, '/api/viktoriin' + t, k, { 'x-vk-mangija': 
   assert.strictEqual(eo.kysimus.oige, 1); assert.deepStrictEqual(eo.jaotus, [1, 1, 0]);
   ok('hilinenud vastus tagasi lükatud; 1000/0 punkti; võrdsed jagavad 2. kohta; tulemustes jaotus ja õige vastus');
 
-  // "Kes mida vastas": projektor näeb nimesid alles pärast juhi nuppu
-  assert.strictEqual(eo.kes_mida, undefined);
-  assert.strictEqual((await J('nimed', { nr: 0, sees: true })).naita_nimed, true);
-  eo = await req('GET', '/api/viktoriin/ekraan/' + ekraan + '/olek');
+  // "Kes mida vastas": pärast vastamist alati suurel ekraanil, kiireim ees
   assert.deepStrictEqual(eo.kes_mida.valikud.map(l => l.map(x => x.nimi)), [['Jüri'], ['Mari'], []]);
   assert.deepStrictEqual(eo.kes_mida.ei_vastanud, ['Kati']);
   assert.ok(!JSON.stringify(await M2('GET', '/mina/olek')).includes('kes_mida'), 'mängija telefon nimesid ei saa');
-  ok('"kes mida vastas" ainult juhi loal suurel ekraanil');
+  ok('"kes mida vastas" tulemustes suurel ekraanil, telefonidesse nimesid ei saadeta');
 
   // juhi lehe värskendus = sama mäng samas olekus
   jo = await W1('GET', '/juht/' + m.mang_id + '/olek');
