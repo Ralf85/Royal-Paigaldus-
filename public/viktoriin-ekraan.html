@@ -80,7 +80,9 @@
   .tulp.oige-t .tnimi { border-top-color: rgba(255,255,255,.3); }
   .tulp-arv.oige-a { color: #3DDC84; }
   .tulp-silt.oige-s { border-top-color: var(--vk-roheline); color: #3DDC84; }
-  .tulp.vale-t { opacity: .55; }
+  /* Valed vastused punased, õige roheline */
+  .tulp.vale-r { background: var(--vk-punane) !important; color: #fff !important; }
+  .tulp.vale-r .tnimi { border-top-color: rgba(255,255,255,.3); }
   .tulp.nimed-2 { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: row; align-content: end; gap: 0 .4vw; direction: ltr; }
   .tnimi { flex: 1 1 0; max-height: var(--slot); min-height: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 800;
     font-size: var(--nf); line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 .2em;
@@ -227,7 +229,7 @@
           var nimed = km ? (km.valikud[i] || []) : [];
           return '<div class="tulp-veerg"><div class="tulp-ala">'
             + '<div class="tulp-arv' + (oige ? ' oige-a' : '') + '">' + (oige ? '✓ ' : '') + arv + '</div>'
-            + '<div class="tulp ' + v.klass + (oige ? ' oige-t' : (km ? '' : ' vale-t')) + '" data-arv="' + arv + '" style="height:' + (arv ? (arv / max * 100) : 0) + '%;animation-delay:' + (i * 90) + 'ms">'
+            + '<div class="tulp ' + v.klass + (oige ? ' oige-t' : ' vale-r') + '" data-arv="' + arv + '" style="height:' + (arv ? (arv / max * 100) : 0) + '%;animation-delay:' + (i * 90) + 'ms">'
             + nimed.map(function (x, n) { return '<div class="tnimi" style="animation-delay:' + (500 + n * 70) + 'ms">' + esc(x.nimi) + '<i>' + String(x.s).replace('.', ',') + ' s</i></div>'; }).join('')
             + '</div></div>'
             + '<div class="tulp-silt' + (oige ? ' oige-s' : '') + '"><span class="vk-mark ' + v.klass + '" aria-hidden="true">' + v.mark + '</span><span class="t">' + esc(t) + '</span></div></div>';
