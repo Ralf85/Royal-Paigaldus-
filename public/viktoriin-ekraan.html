@@ -54,6 +54,17 @@
   .vastus .oige-mark { font-size: 1.1em; margin-left: .3em; }
   .riba-bar { position: absolute; left: 0; bottom: 0; height: .9vh; background: rgba(255,255,255,.75); border-radius: 0 .5vh .5vh 0; transition: width .6s; }
   .vv-0 .riba-bar { background: rgba(0,0,0,.45); }
+  /* "Kes mida vastas" */
+  .vastus.nimedega { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: .9vh; }
+  .vastus.nimedega .ylem { display: flex; align-items: center; gap: 1vw; }
+  .kes { display: flex; flex-wrap: wrap; gap: .45em; font-size: .52em; font-weight: 800; }
+  .kes span { background: rgba(0,0,0,.28); color: #fff; border-radius: 999px; padding: .25em .75em; animation: sisse .35s ease-out both; }
+  .vv-0 .kes span { background: rgba(0,0,0,.78); }
+  .kes span i { font-style: normal; opacity: .7; font-weight: 600; margin-left: .35em; }
+  .kes .tyhi { background: none !important; opacity: .65; padding-left: 0; }
+  .ei-vastanud { font-size: clamp(16px, 1.5vw, 32px); font-weight: 800; color: #B9B9C2; }
+  .ei-vastanud span { display: inline-block; background: #2A2A30; color: #fff; border-radius: 999px; padding: .2em .8em; margin: .2em .3em 0 0; animation: sisse .35s ease-out both; }
+  .kesk-rida.kompaktne { flex: 0 0 auto; }
   /* edetabel */
   .pealkiri { font-size: clamp(30px, 4vw, 86px); font-weight: 900; letter-spacing: -.02em; margin: 0; }
   .tabel { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 1vh; max-height: 72vh; }
@@ -119,7 +130,7 @@
       ? '<span class="pin-vaike">Liitu: ' + esc(o.liitumisaadress) + ' · PIN <b>' + esc(o.pin) + '</b></span>'
       : (o.olek !== 'ootel' && o.nr >= 0 ? '<span>Küsimus ' + (o.nr + 1) + ' / ' + o.kokku + '</span>' : '');
     // Vastanute arv muutub tihti — uuendame ainult numbrit, mitte kogu vaadet
-    var vaade = [o.olek, o.nr, o.olek === 'ootel' ? (o.nimed || []).join(',') : '', o.olek === 'ootel' ? o.pin : ''].join('|');
+    var vaade = [o.olek, o.nr, o.kes_mida ? 'nimed' : '', o.olek === 'ootel' ? (o.nimed || []).join(',') : '', o.olek === 'ootel' ? o.pin : ''].join('|');
     if (vaade === eelmineVaade) { uuendaNumbrid(); return; }
     eelmineVaade = vaade;
     if (o.olek === 'ootel') joonistaOoteruum();
@@ -145,22 +156,34 @@
   function joonistaKysimus(tulemus) {
     var o = O, k = o.kysimus;
     var kokku = tulemus ? (o.jaotus || []).reduce(function (a, b) { return a + b; }, 0) : 0;
+    var km = tulemus ? o.kes_mida : null;   // mängujuht lülitas "kes mida vastas" sisse
+    var viivitus = 0;
+    function nimed(l) {
+      if (!l.length) return '<span class="tyhi">— keegi —</span>';
+      var naita = l.slice(0, 14);
+      return naita.map(function (x) { viivitus += 60; return '<span style="animation-delay:' + viivitus + 'ms">' + esc(x.nimi) + '<i>' + String(x.s).replace('.', ',') + ' s</i></span>'; }).join('')
+        + (l.length > naita.length ? '<span>+' + (l.length - naita.length) + '</span>' : '');
+    }
     var html = '<div class="kysimus-rida"><h1 class="ktekst">' + esc(k.tekst) + '</h1></div>'
-      + '<div class="kesk-rida">'
+      + '<div class="kesk-rida' + (km ? ' kompaktne' : '') + '">'
       + (tulemus ? '<div class="vastanuid" style="text-align:left"><b>' + kokku + '</b>vastust</div>'
                  : '<div class="taimer" id="taimer" aria-hidden="true">' + k.aeg + '</div>')
-      + (k.pilt ? '<img class="kpilt" src="' + esc(k.pilt) + '" alt="">' : (tulemus ? '<div class="valmistu" style="font-size:1.6em;color:#fff">Õige vastus: <span style="color:var(--vk-kollane)">' + esc(k.vastused[k.oige]) + '</span></div>' : '<div class="valmistu" id="valmistu"></div>'))
+      + (k.pilt && !km ? '<img class="kpilt" src="' + esc(k.pilt) + '" alt="">' : (tulemus ? '<div class="valmistu" style="font-size:1.6em;color:#fff">Õige vastus: <span style="color:var(--vk-kollane)">' + esc(k.vastused[k.oige]) + '</span></div>' : '<div class="valmistu" id="valmistu"></div>'))
       + (tulemus ? '<div></div>' : '<div class="vastanuid"><b id="vastanuid">' + (o.vastanuid || 0) + '</b>vastanud <span id="mangijaid">' + o.mangijaid + '</span>-st</div>')
       + '</div>'
       + '<div class="vastused">' + k.vastused.map(function (t, i) {
           var v = VK.variant(k, i);
           var oige = tulemus && i === k.oige;
           var arv = tulemus ? (o.jaotus[i] || 0) : null;
-          return '<div class="vastus ' + v.klass + (tulemus ? (oige ? ' oige-v' : ' tume') : '') + '">'
-            + '<span class="vk-mark" aria-hidden="true">' + v.mark + '</span><span>' + esc(t) + (oige ? '<span class="oige-mark"> ✓</span>' : '') + '</span>'
-            + (tulemus ? '<span class="arv">' + arv + '</span><span class="riba-bar" style="width:' + (kokku ? Math.round(arv / kokku * 100) : 0) + '%"></span>' : '')
+          var sisuHtml = '<span class="vk-mark" aria-hidden="true">' + v.mark + '</span><span>' + esc(t) + (oige ? '<span class="oige-mark"> ✓</span>' : '') + '</span>'
+            + (tulemus ? '<span class="arv">' + arv + '</span>' : '');
+          if (km) return '<div class="vastus nimedega ' + v.klass + (oige ? ' oige-v' : '') + '"><div class="ylem">' + sisuHtml + '</div>'
+            + '<div class="kes">' + nimed(km.valikud[i] || []) + '</div></div>';
+          return '<div class="vastus ' + v.klass + (tulemus ? (oige ? ' oige-v' : ' tume') : '') + '">' + sisuHtml
+            + (tulemus ? '<span class="riba-bar" style="width:' + (kokku ? Math.round(arv / kokku * 100) : 0) + '%"></span>' : '')
             + '</div>';
-        }).join('') + '</div>';
+        }).join('') + '</div>'
+      + (km && km.ei_vastanud.length ? '<div class="ei-vastanud">😴 Ei vastanud: ' + km.ei_vastanud.map(function (n) { viivitus += 60; return '<span style="animation-delay:' + viivitus + 'ms">' + esc(n) + '</span>'; }).join('') + '</div>' : '');
     sisu.innerHTML = html;
     tiks();
   }

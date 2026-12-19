@@ -435,6 +435,7 @@ function arvutaPunktid(M, k, oige, vastuseAeg) {
 function avaKysimus(M, nr) {
   const k = M.kysimused[nr];
   M.olek = 'kysimus'; M.nr = nr;
+  M.naitaNimed = false;   // "kes mida vastas" on iga küsimuse juures alguses peidus
   M.algus = Date.now() + EELAEG_MS;
   M.tahtaeg = M.algus + k.aeg * 1000;
   planeeriTaimer(M);
@@ -469,12 +470,27 @@ function yldOlek(M) {
   }
   return o;
 }
+// "Kes mida vastas": iga variandi all vastanute nimed (kiireim ees) + need, kes ei vastanud
+function kesMida(M, nr) {
+  const k = M.kysimused[nr];
+  const valikud = k.vastused.map(() => []);
+  const ei = [];
+  for (const P of aktiivsed(M)) {
+    const x = M.vastused.get(nr) && M.vastused.get(nr).get(P.id);
+    if (x && valikud[x.valik]) valikud[x.valik].push({ nimi: P.nimi, s: Math.round(x.aeg_ms / 100) / 10 });
+    else ei.push(P.nimi);
+  }
+  valikud.forEach(l => l.sort((a, b) => a.s - b.s));
+  return { valikud, ei_vastanud: ei.sort((a, b) => a.localeCompare(b, 'et')) };
+}
 function ekraaniOlek(M, req) {
   const o = yldOlek(M);
   if (M.olek === 'ootel' || M.olek === 'kysimus') {
     o.pin = M.pin; o.liitumislink = avalikUrl(req) + '/v/' + M.pin; o.liitumisaadress = avalikUrl(req).replace(/^https?:\/\//, '') + '/v';
   }
   if (M.olek === 'ootel') o.nimed = aktiivsed(M).map(P => P.nimi);
+  // Projektor näeb nimesid ainult siis, kui mängujuht vajutas "Näita, kes mida vastas"
+  if (M.olek === 'tulemus' && M.naitaNimed) o.kes_mida = kesMida(M, M.nr);
   if (M.olek === 'tulemus' || M.olek === 'edetabel' || M.olek === 'lopp') o.edetabel = edetabel(M).slice(0, 10).map(({ koht, nimi, punktid }) => ({ koht, nimi, punktid }));
   return o;
 }
@@ -492,6 +508,8 @@ function juhiOlek(M, req) {
     o.jaotus_live = jaotus(M, M.nr);
   }
   o.edetabel = edetabel(M);
+  o.naita_nimed = !!M.naitaNimed;
+  if (M.olek === 'tulemus' || M.olek === 'edetabel') o.kes_mida = kesMida(M, M.nr);   // juht näeb alati
   return o;
 }
 function mangijaOlek(M, P) {
@@ -588,6 +606,9 @@ router.post('/juht/:id/tegevus', koostaja, async (req, res) => {
   } else if (t === 'lopeta_aeg') {
     if (M.olek !== 'kysimus') return viga(res, 409, 'Küsimus pole avatud');
     sulgeKysimus(M);
+  } else if (t === 'nimed') {
+    if (M.olek !== 'tulemus') return viga(res, 409, 'Nimesid saab näidata pärast vastamise lõppu');
+    M.naitaNimed = !!b.sees; muutus(M);
   } else if (t === 'edetabel') {
     if (M.olek !== 'tulemus') return viga(res, 409, 'Edetabelit saab näidata pärast vastuste avaldamist');
     M.olek = 'edetabel'; salvestaOlek(M); muutus(M);

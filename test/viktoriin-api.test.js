@@ -142,11 +142,21 @@ const P = tok => (m, t, k) => req(m, '/api/viktoriin' + t, k, { 'x-vk-mangija': 
   assert.strictEqual(eo.kysimus.oige, 1); assert.deepStrictEqual(eo.jaotus, [1, 1, 0]);
   ok('hilinenud vastus tagasi lükatud; 1000/0 punkti; võrdsed jagavad 2. kohta; tulemustes jaotus ja õige vastus');
 
+  // "Kes mida vastas": projektor näeb nimesid alles pärast juhi nuppu
+  assert.strictEqual(eo.kes_mida, undefined);
+  assert.strictEqual((await J('nimed', { nr: 0, sees: true })).naita_nimed, true);
+  eo = await req('GET', '/api/viktoriin/ekraan/' + ekraan + '/olek');
+  assert.deepStrictEqual(eo.kes_mida.valikud.map(l => l.map(x => x.nimi)), [['Jüri'], ['Mari'], []]);
+  assert.deepStrictEqual(eo.kes_mida.ei_vastanud, ['Kati']);
+  assert.ok(!JSON.stringify(await M2('GET', '/mina/olek')).includes('kes_mida'), 'mängija telefon nimesid ei saa');
+  ok('"kes mida vastas" ainult juhi loal suurel ekraanil');
+
   // juhi lehe värskendus = sama mäng samas olekus
   jo = await W1('GET', '/juht/' + m.mang_id + '/olek');
   assert.ok(jo.olek === 'tulemus' && jo.nr === 0);
   assert.strictEqual((await J('edetabel', { nr: 0 })).olek, 'edetabel');
   assert.strictEqual((await J('jargmine', { nr: 0 })).olek, 'kysimus');
+  assert.strictEqual((await req('GET', '/api/viktoriin/ekraan/' + ekraan + '/olek')).kes_mida, undefined, 'uus küsimus: nimed jälle peidus');
   // eemaldamine: Kati eemaldatakse, ülejäänud kaks vastavad -> küsimus sulgub ise
   const kati = jo.mangijad.find(x => x.nimi === 'Kati');
   await W1('POST', '/juht/' + m.mang_id + '/eemalda/' + kati.id, {});

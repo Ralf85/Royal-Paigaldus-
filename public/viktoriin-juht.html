@@ -130,7 +130,7 @@
     document.title = o.nimi + ' — mängujuht';
     document.getElementById('lopetaMang').classList.toggle('peidus', o.olek === 'lopp');
     joonistaMangijad();
-    var vaade = [o.olek, o.nr, o.ajaboonus, o.olek === 'ootel' ? o.mangijaid : ''].join('|');
+    var vaade = [o.olek, o.nr, o.ajaboonus, o.naita_nimed, o.olek === 'ootel' ? o.mangijaid : ''].join('|');
     if (vaade === eelmineVaade && o.olek === 'kysimus') { uuendaJaotus(); return; }
     eelmineVaade = vaade;
     if (o.olek === 'ootel') joonistaOoteruum();
@@ -201,7 +201,8 @@
     var o = O, k = o.kysimus, viimane = o.nr + 1 >= o.kokku;
     var nupud = '';
     if (o.olek === 'kysimus') nupud = '<button class="vk-nupp must suur" id="t-lopeta_aeg">Lõpeta vastamine</button>';
-    if (o.olek === 'tulemus') nupud = '<button class="vk-nupp pea suur" id="t-edetabel">Näita edetabelit →</button>'
+    if (o.olek === 'tulemus') nupud = '<button class="vk-nupp suur" id="t-nimed">' + (o.naita_nimed ? '🙈 Peida nimed ekraanilt' : '😄 Näita ekraanil, kes mida vastas') + '</button>'
+      + '<button class="vk-nupp pea suur" id="t-edetabel">Näita edetabelit →</button>'
       + (viimane ? '<button class="vk-nupp suur" id="t-lopeta">Lõpptulemused</button>' : '<button class="vk-nupp suur" id="t-jargmine">Järgmine küsimus</button>');
     if (o.olek === 'edetabel') nupud = viimane ? '<button class="vk-nupp pea suur" id="t-lopeta">Näita lõpptulemusi 🏆</button>'
       : '<button class="vk-nupp pea suur" id="t-jargmine">Järgmine küsimus →</button>';
@@ -213,6 +214,8 @@
       + '<div class="nupud">' + nupud + '</div>'
       + (o.olek === 'edetabel' ? edetabelHtml(o.edetabel.slice(0, 10)) : '');
     uuendaJaotus();
+    var tn = document.getElementById('t-nimed');
+    if (tn) tn.onclick = function () { tegevus('nimed', { sees: !O.naita_nimed }); };
     ['lopeta_aeg', 'edetabel', 'jargmine', 'lopeta'].forEach(function (t) {
       var b = document.getElementById('t-' + t);
       if (b) b.onclick = function () { tegevus(t); };
@@ -225,9 +228,13 @@
     var j = o.jaotus_live || [];
     el.innerHTML = k.vastused.map(function (t, i) {
       var v = VK.variant(k, i);
-      return '<div class="vastus ' + v.klass + (i === k.oige ? ' oige-v' : '') + '"><span class="vk-mark" aria-hidden="true">' + v.mark + '</span>'
-        + '<span>' + esc(t) + '</span>' + (i === k.oige ? '<span class="oige-silt">õige</span>' : '') + '<span class="arv">' + (j[i] || 0) + '</span></div>';
-    }).join('');
+      var km = o.kes_mida && o.kes_mida.valikud[i];
+      return '<div class="vastus ' + v.klass + (i === k.oige ? ' oige-v' : '') + '" style="flex-wrap:wrap"><span class="vk-mark" aria-hidden="true">' + v.mark + '</span>'
+        + '<span>' + esc(t) + '</span>' + (i === k.oige ? '<span class="oige-silt">õige</span>' : '') + '<span class="arv">' + (j[i] || 0) + '</span>'
+        + (km && km.length ? '<div style="flex-basis:100%;font-size:13px;font-weight:700;opacity:.9">' + km.map(function (x) { return esc(x.nimi); }).join(', ') + '</div>' : '')
+        + '</div>';
+    }).join('')
+      + (o.kes_mida && o.kes_mida.ei_vastanud.length ? '<div class="hall" style="grid-column:1/-1">Ei vastanud: ' + o.kes_mida.ei_vastanud.map(esc).join(', ') + '</div>' : '');
     var v = document.getElementById('vastanuid');
     if (v) v.textContent = 'Vastanud ' + (o.vastanuid || 0) + ' / ' + o.mangijaid + '. Õige vastus on näha ainult sinu ekraanil — projektor näitab seda pärast vastamise lõppu.';
   }
