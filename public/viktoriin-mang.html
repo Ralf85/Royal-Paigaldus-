@@ -33,14 +33,23 @@
   .viga { color: #FF8A7A; font-weight: 700; font-size: 15px; min-height: 1.4em; }
   .mangunimi { display: inline-block; background: #222227; border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 14px; color: var(--vk-kollane); }
   /* küsimus */
-  .kpea { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; color: #B9B9C2; font-weight: 700; font-size: 14px; }
-  .aeg { min-width: 54px; height: 54px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900;
+  /* Küsimuse ajal mahub kõik ühele ekraanile: küsimus + taimer üleval, vastused täidavad ülejäänud ruumi (ei pea kerima) */
+  body.kys-vaade { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+  body.kys-vaade .riba { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 4px; }
+  body.kys-vaade main { min-height: 0; padding-top: 4px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  body.kys-vaade #sisu, .kys-sisu { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .kpea { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .kpea .ktekst { margin: 0; flex: 1; }
+  .ktekst.pikk { font-size: 19px; } .ktekst.vaga-pikk { font-size: 16px; }
+  .aeg { flex: none; min-width: 50px; height: 50px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900;
     background: var(--vk-kollane); color: var(--vk-must); }
   .aeg.vahe { background: var(--vk-punane); color: #fff; }
-  .ktekst { font-size: 22px; font-weight: 800; line-height: 1.25; margin: 0 0 12px; overflow-wrap: anywhere; }
-  .kpilt { width: 100%; max-height: 28vh; object-fit: contain; border-radius: 12px; margin-bottom: 12px; background: #1C1C21; }
-  .vastused { display: grid; gap: 10px; flex: 1; align-content: start; }
-  .vk-vastus { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; border: 0; border-radius: 16px; padding: 14px 16px; text-align: left;
+  .ktekst { font-size: 22px; font-weight: 800; line-height: 1.22; margin: 0 0 12px; overflow-wrap: anywhere; }
+  .kpilt { width: 100%; max-height: 22vh; flex: none; object-fit: contain; border-radius: 12px; margin-bottom: 12px; background: #1C1C21; }
+  .vastused { display: grid; gap: 10px; flex: 1; min-height: 0; grid-auto-rows: minmax(56px, 1fr); max-height: 520px; }
+  .vastused.ruut { grid-template-columns: 1fr 1fr; }
+  .vastused.ruut .vk-vastus { flex-direction: column; justify-content: center; text-align: center; gap: 8px; font-size: 20px; }
+  .vk-vastus { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; border: 0; border-radius: 16px; padding: 14px 16px; text-align: left;
     font-size: 19px; font-weight: 800; line-height: 1.2; cursor: pointer; overflow-wrap: anywhere; transition: transform .08s, opacity .2s; }
   .vk-vastus .vk-mark { width: 40px; height: 40px; font-size: 20px; }
   .vk-vastus:active { transform: scale(.98); }
@@ -48,7 +57,7 @@
   .vastused.lukus .vk-vastus:not(.valitud) { opacity: .28; }
   .vk-vastus.valitud { box-shadow: 0 0 0 4px #fff; }
   .valmistu { font-size: 64px; font-weight: 900; color: var(--vk-kollane); }
-  .lukus-silt { margin-top: 14px; background: #222227; border-radius: 14px; padding: 14px; font-size: 18px; font-weight: 800; text-align: center; }
+  .lukus-silt { margin-top: 10px; flex: none; background: #222227; border-radius: 14px; padding: 14px; font-size: 18px; font-weight: 800; text-align: center; }
   .lukus-silt small { display: block; font-size: 14px; color: #B9B9C2; font-weight: 600; margin-top: 4px; }
   /* tulemus */
   .tulemus-ikoon { width: 110px; height: 110px; border-radius: 50%; margin: 0 auto; display: flex; align-items: center; justify-content: center; font-size: 60px; font-weight: 900; }
@@ -191,6 +200,7 @@
   var viimaneVaade = '';
   function joonista() {
     joonistaMina();
+    document.body.classList.toggle('kys-vaade', !!(O && O.olek === 'kysimus' && O.mina && !O.mina.eemaldatud));
     var o = O, m = o.mina || {};
     // Teiste mängijate vastused muudavad olekut, aga minu vaade jääb samaks — ära joonista nuppe asjata ümber
     var vaade = [o.olek, o.nr, m.eemaldatud, m.vastus, m.punktid, m.koht, m.mangijaid, o.olek === 'ootel' ? m.mangijaid : ''].join('|');
@@ -224,18 +234,21 @@
   function joonistaKysimus() {
     var o = O, k = o.kysimus, m = o.mina;
     var minuValik = m.vastus != null ? m.vastus : (saadan && saadan.nr === o.nr ? saadan.valik : null);
-    var html = '<div class="kpea"><span>Vali vastus</span><span class="aeg" id="aeg" aria-live="off"></span></div>'
-      + '<h2 class="ktekst">' + esc(k.tekst) + '</h2>'
+    var pikkus = k.tekst.length;
+    // Lühikesed vastused 2×2 ruudustikus (nagu suurel ekraanil), pikemad üksteise all — mõlemal juhul mahuvad kõik ekraanile
+    var ruut = k.vastused.length >= 2 && k.vastused.every(function (t) { return String(t).length <= 16; });
+    var html = '<div class="kys-sisu"><div class="kpea"><h2 class="ktekst' + (pikkus > 110 ? ' vaga-pikk' : pikkus > 65 ? ' pikk' : '') + '">' + esc(k.tekst) + '</h2>'
+      + '<span class="aeg" id="aeg" aria-live="off"></span></div>'
       + (k.pilt ? '<img class="kpilt" src="' + esc(k.pilt) + '" alt="">' : '')
       + '<div id="valmistu" class="kesk peidus" style="flex:0"><div class="alam">Valmistu…</div><div class="valmistu" id="valmistuNr"></div></div>'
-      + '<div class="vastused' + (minuValik != null ? ' lukus' : '') + '" id="vastused" role="group" aria-label="Vastusevariandid">'
+      + '<div class="vastused' + (ruut ? ' ruut' : '') + (minuValik != null ? ' lukus' : '') + '" id="vastused" role="group" aria-label="Vastusevariandid">'
       + k.vastused.map(function (t, i) {
           var v = VK.variant(k, i);
           return '<button class="vk-vastus ' + v.klass + (minuValik === i ? ' valitud' : '') + '" data-i="' + i + '"'
             + (minuValik != null ? ' disabled' : '') + ' aria-label="' + esc(v.mark + ': ' + t) + '">'
             + '<span class="vk-mark" aria-hidden="true">' + v.mark + '</span><span>' + esc(t) + '</span></button>';
         }).join('')
-      + '</div><div id="olekSilt"></div>';
+      + '</div><div id="olekSilt"></div></div>';
     sisu.innerHTML = html;
     sisu.querySelectorAll('.vk-vastus').forEach(function (b) {
       b.addEventListener('click', function () { vasta(Number(b.dataset.i)); });
