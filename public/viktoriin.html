@@ -566,10 +566,8 @@
         + '</div>';
     });
     html += '</div>' + (k.tyyp === 'valik' && k.vastused.length < 4 && !lugeda ? '<button class="vk-nupp vaike" id="lisaV">+ Lisa variant</button>' : '')
-      + '<div class="seaded-rida" style="margin-top:6px"><div><label class="v" for="aeg">Vastamise aeg</label><select id="aeg"' + dis + '>'
-      + AJAD.concat(AJAD.indexOf(k.aeg) < 0 ? [k.aeg] : []).sort(function (a, b) { return a - b; }).map(function (s) {
-          return '<option value="' + s + '"' + (s === k.aeg ? ' selected' : '') + '>' + s + ' s' + (s === SEADED.vaikimisi_aeg ? ' (vaikimisi)' : '') + '</option>';
-        }).join('') + '</select></div>';
+      + aegHtml(k, lugeda)
+      + '<div class="seaded-rida" style="margin-top:6px">';
     if (SEADED.pilt || k.pilt) {
       html += '<div style="flex:1"><label class="v">Pilt (valikuline)</label>'
         + (k.pilt ? '<img class="pilt-eelvaade" src="' + esc(k.pilt) + '" alt="">' : '')
@@ -606,7 +604,7 @@
     });
     var lv = document.getElementById('lisaV');
     if (lv) lv.onclick = function () { k.vastused.push(''); muuda(); joonistaKoik(); var ins = el.querySelectorAll('input[data-v]'); ins[ins.length - 1].focus(); };
-    document.getElementById('aeg').onchange = function (e) { k.aeg = Number(e.target.value); muuda(); joonistaEelvaade(); };
+    lubaAeg(k);
     document.getElementById('yles').onclick = function () { liiguta(-1); };
     document.getElementById('alla').onclick = function () { liiguta(1); };
     document.getElementById('dubleeri').onclick = function () {
@@ -683,6 +681,49 @@
         await laeKategooriad(); joonistaKoik();
       };
     });
+  }
+  // Vastamise aeg: valik + "Muu…" (oma aeg) + "Pane kõigile küsimustele" / "ainult selle valdkonna küsimustele"
+  function aegHtml(k, lugeda) {
+    var dis = lugeda ? ' disabled' : '';
+    var fv = katFilter ? kat(katFilter) : null;
+    var fArv = fv ? V.kysimused.filter(function (q) { return q.kategooria === fv.id; }).length : 0;
+    return '<label class="v" for="aeg">Vastamise aeg</label><div class="rida">'
+      + '<select id="aeg" style="width:auto;min-width:150px"' + dis + '>'
+      + AJAD.concat(AJAD.indexOf(k.aeg) < 0 ? [k.aeg] : []).sort(function (a, b) { return a - b; }).map(function (s) {
+          return '<option value="' + s + '"' + (s === k.aeg ? ' selected' : '') + '>' + s + ' s' + (s === SEADED.vaikimisi_aeg ? ' (vaikimisi)' : '') + '</option>';
+        }).join('') + '<option value="muu">Muu…</option></select>'
+      + '<span id="aegMuu" class="peidus" style="display:inline-flex;align-items:center;gap:6px"><input type="number" id="aegArv" min="' + SEADED.min_aeg + '" max="' + SEADED.max_aeg + '" value="' + k.aeg + '" style="width:90px"> s'
+      + '<button class="vk-nupp vaike must" id="aegOk">OK</button></span>'
+      + (lugeda ? '' : '<button class="vk-nupp vaike" id="aegKoigile" title="Pane see aeg kõigile selle viktoriini küsimustele">⏱ Pane kõigile küsimustele (' + V.kysimused.length + ')</button>'
+        + (fv && fArv ? '<button class="vk-nupp vaike" id="aegValdkonnale">⏱ Ainult „' + esc(fv.nimi) + '“ küsimustele (' + fArv + ')</button>' : ''))
+      + '<span class="hall" id="aegTeade"></span></div>';
+  }
+  function lubaAeg(k) {
+    var sel = document.getElementById('aeg'); if (!sel) return;
+    var muu = document.getElementById('aegMuu'), arv = document.getElementById('aegArv');
+    function pane(sek) {
+      sek = Math.round(Number(sek));
+      if (!sek || sek < SEADED.min_aeg || sek > SEADED.max_aeg) { document.getElementById('aegTeade').textContent = 'Aeg peab olema ' + SEADED.min_aeg + '–' + SEADED.max_aeg + ' s'; return false; }
+      k.aeg = sek; muuda(); return true;
+    }
+    sel.onchange = function () {
+      if (sel.value === 'muu') { muu.classList.remove('peidus'); arv.focus(); arv.select(); return; }
+      pane(sel.value); joonistaEelvaade();
+    };
+    function kinnitaMuu() { if (pane(arv.value)) { joonistaKysimus(); joonistaEelvaade(); } }
+    document.getElementById('aegOk').onclick = kinnitaMuu;
+    arv.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); kinnitaMuu(); } };
+    function koigile(filter, kirjeldus) {
+      var hulk = V.kysimused.filter(filter);
+      if (!confirm('Panna ' + kirjeldus + ' (' + hulk.length + ') vastamise ajaks ' + k.aeg + ' s?')) return;
+      hulk.forEach(function (q) { q.aeg = k.aeg; });
+      muuda(); joonistaKoik();
+      var t = document.getElementById('aegTeade'); if (t) t.textContent = '✓ ' + hulk.length + ' küsimusele pandi ' + k.aeg + ' s';
+    }
+    var kb = document.getElementById('aegKoigile');
+    if (kb) kb.onclick = function () { koigile(function () { return true; }, 'kõigile küsimustele'); };
+    var vb = document.getElementById('aegValdkonnale');
+    if (vb) vb.onclick = function () { var fv = kat(katFilter); koigile(function (q) { return q.kategooria === fv.id; }, '„' + fv.nimi + '“ küsimustele'); };
   }
   function liiguta(suund) {
     var j = valitud + suund;
