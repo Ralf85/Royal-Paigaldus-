@@ -1,0 +1,941 @@
+// routes/pere.js — „MIS MEIL PUUDU ON?“: pere poenimekiri, koduvaru ja õhtusöögi soovitused.
+//
+//  * Oma tabelid (pere_*). Ei puuduta Arveid, töölauda ega teisi mooduleid.
+//  * Kasutaja = olemasolev Royal konto: töötaja PIN-konto (kasutaja 'w<id>') või admin (kasutaja 'admin').
+//  * Leibkond: admin loob, omanik kopeerib kutselingi /pere/kutse/<võti>. Teine täiskasvanu avab lingi,
+//    logib oma kontoga sisse ja liitub. Link üksi ligipääsu ei anna — IGA lugemine ja muudatus kontrollib
+//    serveris, kas kasutaja on selle leibkonna liige (noudaLiige). Omanik saab kutse tühistada ja liikme eemaldada.
+//  * Muudatused jõuavad teise pereliikme seadmesse kohe (Server-Sent Events, /api/pere/voog).
+//  * Võrguta töö: telefon saadab muudatused hiljem „toimingutena“, millel on oma id (op_id). Sama toimingut
+//    ei rakendata kaks korda ja uus rida kannab telefoni loodud id-d — nii ei teki taastumisel topeltridu.
+//    Muudatus puudutab ainult muudetud välju ühel real, seega eri ridade samaaegsed muudatused ei kirjuta üksteist üle.
+//  * Tšekk: kasutab olemasolevat AI-lugejat (ailugeja.js). Pilti ega makseinfot ei salvestata — ainult tooted
+//    ja tšeki sõrmejälg (topeltlisamise kaitse). E-poe tellimus läheb varusse alles „Kaup jõudis koju“ järel.
+const express = require('express');
+const router = express.Router();
+const crypto = require('crypto');
+const multer = require('multer');
+const { pool } = require('../db');
+const P = require('../public/pere-loogika');
+const { aiFailid, loeDokument, arv, puhasKuupaev } = require('../ailugeja');
+
+const AI_PIIR_PAEVAS = 40;   // tšekilugemisi ühe pere kohta 24 h jooksul
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith('image/') || file.mimetype === 'application/pdf') cb(null, true);
+    else cb(new Error('Ainult pildid või PDF!'));
+  }
+});
+
+// ── TABELID (luuakse esimesel kasutamisel; olemasolevaid tabeleid ei muudeta) ──
+async function looTabelid() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS pere_leibkonnad (
+      id SERIAL PRIMARY KEY,
+      nimi VARCHAR(80) NOT NULL,
+      loodud TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS pere_liikmed (
+      id SERIAL PRIMARY KEY,
+      leibkond_id INTEGER NOT NULL REFERENCES pere_leibkonnad(id) ON DELETE CASCADE,
+      kasutaja VARCHAR(20) NOT NULL UNIQUE,                     -- 'admin' või 'w<töötaja id>'; üks pere konto kohta
+      nimi VARCHAR(60) NOT NULL,
+      roll VARCHAR(10) NOT NULL DEFAULT 'liige',                -- 'omanik' | 'liige'
+      lisatud TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS pere_kutsed (
+      id SERIAL PRIMARY KEY,
+      leibkond_id INTEGER NOT NULL REFERENCES pere_leibkonnad(id) ON DELETE CASCADE,
+      voti VARCHAR(32) NOT NULL UNIQUE,
+      aktiivne BOOLEAN NOT NULL DEFAULT true,
+      loodud TIMESTAMPTZ DEFAULT NOW(),
+      tyhistatud TIMESTAMPTZ
+    );
+    CREATE TABLE IF NOT EXISTS pere_kaubad (
+      id VARCHAR(40) PRIMARY KEY,                               -- telefoni loodud id (topeltridade kaitse)
+      leibkond_id INTEGER NOT NULL REFERENCES pere_leibkonnad(id) ON DELETE CASCADE,
+      nimi VARCHAR(80) NOT NULL,
+      nimi_norm VARCHAR(80) NOT NULL,
+      kogus NUMERIC(10,3),
+      yhik VARCHAR(10) NOT NULL DEFAULT '',
+      markus VARCHAR(120) NOT NULL DEFAULT '',
+      kategooria VARCHAR(40) NOT NULL DEFAULT 'Muu',
+      ostetud BOOLEAN NOT NULL DEFAULT false,
+      ostetud_aeg TIMESTAMPTZ,
+      ostetud_kes VARCHAR(60),
+      kustutatud BOOLEAN NOT NULL DEFAULT false,
+      lisas VARCHAR(60) NOT NULL DEFAULT '',
+      loodud TIMESTAMPTZ DEFAULT NOW(),
+      muudetud TIMESTAMPTZ DEFAULT NOW(),
+      versioon INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE INDEX IF NOT EXISTS pere_kaubad_lk ON pere_kaubad(leibkond_id) WHERE NOT kustutatud;
+    CREATE TABLE IF NOT EXISTS pere_tavalised (
+      id SERIAL PRIMARY KEY,
+      leibkond_id INTEGER NOT NULL REFERENCES pere_leibkonnad(id) ON DELETE CASCADE,
+      nimi VARCHAR(80) NOT NULL,
+      nimi_norm VARCHAR(80) NOT NULL,
+      kogus NUMERIC(10,3),
+      yhik VARCHAR(10) NOT NULL DEFAULT '',
+      kategooria VARCHAR(40) NOT NULL DEFAULT 'Muu',
+      UNIQUE (leibkond_id, nimi_norm)
+    );
+    CREATE TABLE IF NOT EXISTS pere_toimingud (
+      op_id VARCHAR(60) PRIMARY KEY,                            -- sama toimingut ei rakendata kaks korda
+      leibkond_id INTEGER NOT NULL,
+      tulemus JSONB,
+      aeg TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS pere_opitud (
+      leibkond_id INTEGER NOT NULL REFERENCES pere_leibkonnad(id) ON DELETE CASCADE,
+      nimi_norm VARCHAR(80) NOT NULL,
+      kategooria VARCHAR(40) NOT NULL,
+      PRIMARY KEY (leibkond_id, nimi_norm)
+    );
+    CREATE TABLE IF NOT EXISTS pere_varu (
+      id SERIAL PRIMARY KEY,
+      leibkond_id INTEGER NOT NULL REFERENCES pere_leibkonnad(id) ON DELETE CASCADE,
+      nimi VARCHAR(80) NOT NULL,
+      nimi_norm VARCHAR(80) NOT NULL,
+      kogus NUMERIC(10,3),                                      -- NULL = kogus teadmata (näidatakse ausalt)
+      yhik VARCHAR(10) NOT NULL DEFAULT '',
+      olek VARCHAR(10) NOT NULL DEFAULT 'olemas',               -- 'olemas' | 'kontrolli' | 'otsas'
+      kontroll_paevi INTEGER,                                   -- nt 3: kui 3 päeva pole üle vaadatud -> „Kontrolli“
+      viimati_kontrollitud TIMESTAMPTZ DEFAULT NOW(),
+      paki_kuupaev DATE,                                        -- vabatahtlik, ainult käsitsi (tšekist ei tuletata)
+      kategooria VARCHAR(40) NOT NULL DEFAULT 'Muu',
+      loodud TIMESTAMPTZ DEFAULT NOW(),
+      muudetud TIMESTAMPTZ DEFAULT NOW(),
+      UNIQUE (leibkond_id, nimi_norm)
+    );
+    CREATE TABLE IF NOT EXISTS pere_tsekid (
+      id SERIAL PRIMARY KEY,
+      leibkond_id INTEGER NOT NULL REFERENCES pere_leibkonnad(id) ON DELETE CASCADE,
+      rasi VARCHAR(64) NOT NULL,                                -- faili sõrmejälg (sama fail uuesti)
+      sormejalg VARCHAR(64),                                    -- pood+kuupäev+kellaaeg+summa või tellimuse nr
+      tyyp VARCHAR(6) NOT NULL DEFAULT 'pood',                  -- 'pood' | 'epood'
+      pood VARCHAR(80) NOT NULL DEFAULT '',
+      kuupaev DATE,
+      olek VARCHAR(12) NOT NULL DEFAULT 'ulevaatusel',          -- 'ulevaatusel' | 'ootab' | 'lisatud' | 'loobutud'
+      read JSONB NOT NULL DEFAULT '[]',                         -- AI loetud tooted (ilma hindadeta)
+      valitud JSONB,                                            -- kasutaja kinnitatud read
+      lisas VARCHAR(60) NOT NULL DEFAULT '',
+      loodud TIMESTAMPTZ DEFAULT NOW(),
+      lisatud TIMESTAMPTZ,
+      UNIQUE (leibkond_id, rasi)
+    );
+    CREATE TABLE IF NOT EXISTS pere_ai_logi (id SERIAL PRIMARY KEY, leibkond_id INTEGER NOT NULL, aeg TIMESTAMPTZ DEFAULT NOW());
+    CREATE TABLE IF NOT EXISTS pere_inimesed (
+      id SERIAL PRIMARY KEY,
+      leibkond_id INTEGER NOT NULL REFERENCES pere_leibkonnad(id) ON DELETE CASCADE,
+      nimi VARCHAR(60) NOT NULL,
+      kasutaja VARCHAR(20),                                     -- täiskasvanu oma profiil; lapsel NULL (eraldi kontot pole)
+      laps BOOLEAN NOT NULL DEFAULT false,
+      lemmikud TEXT[] NOT NULL DEFAULT '{}',
+      ei_meeldi TEXT[] NOT NULL DEFAULT '{}',
+      ei_tohi TEXT[] NOT NULL DEFAULT '{}',                     -- range välistus (allergia)
+      loodud TIMESTAMPTZ DEFAULT NOW(),
+      muudetud TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS pere_inimesed_kasutaja ON pere_inimesed(leibkond_id, kasutaja) WHERE kasutaja IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS pere_road (
+      id SERIAL PRIMARY KEY,
+      leibkond_id INTEGER NOT NULL REFERENCES pere_leibkonnad(id) ON DELETE CASCADE,
+      nimi VARCHAR(80) NOT NULL,
+      aeg_min INTEGER,
+      portsjonid INTEGER NOT NULL DEFAULT 4,
+      koostis JSONB NOT NULL DEFAULT '[]',
+      sagedus VARCHAR(12) NOT NULL DEFAULT 'piiranguta',        -- pere ühine: 'piiranguta' | '1n' | '2n' | '1k2'
+      aktiivne BOOLEAN NOT NULL DEFAULT true,
+      loodud TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS pere_tehtud (
+      id SERIAL PRIMARY KEY,
+      leibkond_id INTEGER NOT NULL REFERENCES pere_leibkonnad(id) ON DELETE CASCADE,
+      roog_id INTEGER NOT NULL REFERENCES pere_road(id) ON DELETE CASCADE,
+      kuupaev DATE NOT NULL,
+      kes VARCHAR(60) NOT NULL DEFAULT '',
+      op_id VARCHAR(60) UNIQUE,                                 -- topeltvajutuse kaitse
+      loodud TIMESTAMPTZ DEFAULT NOW()
+    );
+  `);
+}
+let valmisLubadus = null;
+function valmis() {
+  if (!valmisLubadus) valmisLubadus = looTabelid().catch(e => { valmisLubadus = null; throw e; });
+  return valmisLubadus;
+}
+router.use((req, res, next) => { valmis().then(() => next(), next); });
+
+// ── ABID ──────────────────────────────────────────────────────────────────
+const tekst = (s, n) => String(s == null ? '' : s).replace(/</g, '‹').replace(/>/g, '›').replace(/\s+/g, ' ').trim().slice(0, n);
+const uusVoti = () => crypto.randomBytes(16).toString('hex');
+const idOk = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(s);
+const opOk = (s) => typeof s === 'string' && /^[A-Za-z0-9_.:-]{8,60}$/.test(s);
+function tana() { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Tallinn' }); }
+function kogusVoi(v) {
+  if (v == null || v === '') return null;
+  const n = P.arvuks(v);
+  return n != null && n < 1000000 ? n : null;
+}
+function loendVoi(v, n) {
+  return P.loend(v).map(x => tekst(x, 60)).filter(Boolean).slice(0, n || 30);
+}
+
+function kasutaja(req) {
+  if (req.session && req.session.isAdmin) return { kasutaja: 'admin', nimi: 'Admin' };
+  if (req.session && req.session.workerId) return { kasutaja: 'w' + req.session.workerId, nimi: req.session.workerNimi || 'Pereliige' };
+  return null;
+}
+async function liikmesus(kas) {
+  if (!kas) return null;
+  const r = await pool.query(
+    `SELECT l.id AS liige_id, l.leibkond_id, l.nimi, l.roll, k.nimi AS leibkonna_nimi
+     FROM pere_liikmed l JOIN pere_leibkonnad k ON k.id=l.leibkond_id WHERE l.kasutaja=$1`, [kas.kasutaja]);
+  return r.rows[0] || null;
+}
+function noudaKonto(req, res, next) {
+  req.kasutaja = kasutaja(req);
+  if (!req.kasutaja) return res.status(401).json({ ok: false, veateade: 'Palun logi sisse' });
+  next();
+}
+// Kontroll IGA lugemise ja muudatuse juures: kas see konto on pere liige. Kutselink üksi ei piisa.
+async function noudaLiige(req, res, next) {
+  req.kasutaja = kasutaja(req);
+  if (!req.kasutaja) return res.status(401).json({ ok: false, veateade: 'Palun logi sisse' });
+  req.liige = await liikmesus(req.kasutaja);
+  if (!req.liige) return res.status(403).json({ ok: false, veateade: 'Sa ei ole selle pere liige', pole_liige: true });
+  req.lk = req.liige.leibkond_id;
+  next();
+}
+function noudaOmanik(req, res, next) {
+  if (!req.liige || req.liige.roll !== 'omanik') return res.status(403).json({ ok: false, veateade: 'Seda saab teha ainult pere looja' });
+  next();
+}
+
+// ── REAALAJAS UUENDUSED (SSE) ───────────────────────────────────────────
+const voogudes = new Map();   // leibkond_id -> Set({ res, kasutaja })
+function saada(lk, syndmus, andmed) {
+  const l = voogudes.get(lk);
+  if (!l) return;
+  const sone = `event: ${syndmus}\ndata: ${JSON.stringify(andmed || {})}\n\n`;
+  for (const v of l) { try { v.res.write(sone); } catch (e) {} }
+}
+function sulgeKasutajaVood(kas) {
+  for (const [, l] of voogudes) for (const v of l) if (v.kasutaja === kas) { try { v.res.end(); } catch (e) {} l.delete(v); }
+}
+router.get('/voog', noudaLiige, (req, res) => {
+  res.set({
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache, no-transform',   // no-transform: compression ei puhverda voogu
+    'Connection': 'keep-alive',
+    'X-Accel-Buffering': 'no'
+  });
+  res.flushHeaders();
+  res.write(`retry: 3000\nevent: tere\ndata: {}\n\n`);
+  const kirje = { res, kasutaja: req.kasutaja.kasutaja };
+  if (!voogudes.has(req.lk)) voogudes.set(req.lk, new Set());
+  voogudes.get(req.lk).add(kirje);
+  const tukse = setInterval(() => { try { res.write(': tukse\n\n'); } catch (e) {} }, 25000);
+  req.on('close', () => {
+    clearInterval(tukse);
+    const l = voogudes.get(req.lk);
+    if (l) { l.delete(kirje); if (!l.size) voogudes.delete(req.lk); }
+  });
+});
+
+// ── KONTO, LEIBKOND, KUTSED ─────────────────────────────────────────────
+// Avalehe kaardi jaoks: kas näidata „Mis meil puudu on?“ plaati
+router.get('/kontroll', async (req, res) => {
+  const kas = kasutaja(req);
+  if (!kas) return res.json({ ok: true, lubatud: false });
+  const l = await liikmesus(kas);
+  if (!l) return res.json({ ok: true, lubatud: kas.kasutaja === 'admin', liige: false });
+  const r = await pool.query('SELECT COUNT(*)::int AS n FROM pere_kaubad WHERE leibkond_id=$1 AND NOT kustutatud AND NOT ostetud', [l.leibkond_id]);
+  res.json({ ok: true, lubatud: true, liige: true, osta: r.rows[0].n });
+});
+
+async function liikmedJaKutse(lk, omanik) {
+  const l = await pool.query('SELECT id, nimi, roll, kasutaja, lisatud FROM pere_liikmed WHERE leibkond_id=$1 ORDER BY roll DESC, lisatud', [lk]);
+  let kutse = null;
+  if (omanik) {
+    const k = await pool.query('SELECT voti, loodud FROM pere_kutsed WHERE leibkond_id=$1 AND aktiivne ORDER BY id DESC LIMIT 1', [lk]);
+    kutse = k.rows[0] || null;
+  }
+  return { liikmed: l.rows, kutse };
+}
+
+router.get('/mina', noudaKonto, async (req, res) => {
+  const l = await liikmesus(req.kasutaja);
+  if (!l) return res.json({ ok: true, konto: req.kasutaja, liige: null, saab_luua: req.kasutaja.kasutaja === 'admin' });
+  const lk = await liikmedJaKutse(l.leibkond_id, l.roll === 'omanik');
+  res.json({ ok: true, konto: req.kasutaja, liige: { id: l.liige_id, nimi: l.nimi, roll: l.roll },
+    leibkond: { id: l.leibkond_id, nimi: l.leibkonna_nimi }, liikmed: lk.liikmed.map(x => ({ id: x.id, nimi: x.nimi, roll: x.roll, mina: x.kasutaja === req.kasutaja.kasutaja })), kutse: lk.kutse });
+});
+
+// Pere loomine — praegu ainult admin (Ralf). Pere saab algusest peale väikese kontrollitud pereroogade valiku.
+router.post('/leibkond', noudaKonto, async (req, res) => {
+  if (req.kasutaja.kasutaja !== 'admin') return res.status(403).json({ ok: false, veateade: 'Pere saab luua admin' });
+  if (await liikmesus(req.kasutaja)) return res.json({ ok: false, veateade: 'Sa oled juba pere liige' });
+  const nimi = tekst(req.body.nimi, 80) || 'Meie pere';
+  const minuNimi = tekst(req.body.minu_nimi, 60) || 'Ralf';
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const lk = (await c.query('INSERT INTO pere_leibkonnad (nimi) VALUES ($1) RETURNING id', [nimi])).rows[0].id;
+    await c.query(`INSERT INTO pere_liikmed (leibkond_id, kasutaja, nimi, roll) VALUES ($1,$2,$3,'omanik')`, [lk, req.kasutaja.kasutaja, minuNimi]);
+    for (const r of ALGROAD) {
+      await c.query('INSERT INTO pere_road (leibkond_id, nimi, aeg_min, portsjonid, koostis) VALUES ($1,$2,$3,$4,$5)',
+        [lk, r.nimi, r.aeg_min, r.portsjonid || 4, JSON.stringify(r.koostis)]);
+    }
+    await c.query('COMMIT');
+    res.json({ ok: true, id: lk });
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+});
+
+router.post('/kutse', noudaLiige, noudaOmanik, async (req, res) => {
+  await pool.query('UPDATE pere_kutsed SET aktiivne=false, tyhistatud=NOW() WHERE leibkond_id=$1 AND aktiivne', [req.lk]);
+  const voti = uusVoti();
+  await pool.query('INSERT INTO pere_kutsed (leibkond_id, voti) VALUES ($1,$2)', [req.lk, voti]);
+  res.json({ ok: true, voti, url: '/pere/kutse/' + voti });
+});
+router.delete('/kutse', noudaLiige, noudaOmanik, async (req, res) => {
+  await pool.query('UPDATE pere_kutsed SET aktiivne=false, tyhistatud=NOW() WHERE leibkond_id=$1 AND aktiivne', [req.lk]);
+  res.json({ ok: true });
+});
+// Kutse info (ainult sisseloginud kontole — pere nime ei näidata suvalisele lingi avajale)
+router.get('/kutse/:voti', noudaKonto, async (req, res) => {
+  const k = await pool.query(`SELECT k.leibkond_id, p.nimi FROM pere_kutsed k JOIN pere_leibkonnad p ON p.id=k.leibkond_id
+    WHERE k.voti=$1 AND k.aktiivne`, [String(req.params.voti)]);
+  if (!k.rows.length) return res.json({ ok: false, veateade: 'See kutse ei kehti enam. Küsi perelt uus link.', aegunud: true });
+  const l = await liikmesus(req.kasutaja);
+  res.json({ ok: true, pere: k.rows[0].nimi, juba_liige: !!(l && l.leibkond_id === k.rows[0].leibkond_id), teises_peres: !!(l && l.leibkond_id !== k.rows[0].leibkond_id), konto_nimi: req.kasutaja.nimi });
+});
+router.post('/kutse/:voti/liitu', noudaKonto, async (req, res) => {
+  const k = await pool.query('SELECT leibkond_id FROM pere_kutsed WHERE voti=$1 AND aktiivne', [String(req.params.voti)]);
+  if (!k.rows.length) return res.json({ ok: false, veateade: 'See kutse ei kehti enam. Küsi perelt uus link.', aegunud: true });
+  const lk = k.rows[0].leibkond_id;
+  const l = await liikmesus(req.kasutaja);
+  if (l && l.leibkond_id === lk) return res.json({ ok: true, juba: true });
+  if (l) return res.json({ ok: false, veateade: 'Sa oled juba teise pere liige' });
+  const nimi = tekst(req.body.nimi, 60) || tekst(req.kasutaja.nimi, 60) || 'Pereliige';
+  await pool.query(`INSERT INTO pere_liikmed (leibkond_id, kasutaja, nimi) VALUES ($1,$2,$3) ON CONFLICT (kasutaja) DO NOTHING`, [lk, req.kasutaja.kasutaja, nimi]);
+  saada(lk, 'liikmed', {});
+  res.json({ ok: true });
+});
+router.delete('/liikmed/:id', noudaLiige, noudaOmanik, async (req, res) => {
+  const r = await pool.query(`DELETE FROM pere_liikmed WHERE id=$1 AND leibkond_id=$2 AND roll<>'omanik' RETURNING kasutaja`, [parseInt(req.params.id, 10) || 0, req.lk]);
+  if (!r.rows.length) return res.json({ ok: false, veateade: 'Liiget ei leitud (pere loojat eemaldada ei saa)' });
+  sulgeKasutajaVood(r.rows[0].kasutaja);   // eemaldatu seade lõpetab kohe uuenduste saamise
+  saada(req.lk, 'liikmed', {});
+  res.json({ ok: true });
+});
+router.patch('/mina', noudaLiige, async (req, res) => {
+  const nimi = tekst(req.body.nimi, 60);
+  if (!nimi) return res.json({ ok: false, veateade: 'Nimi puudub' });
+  await pool.query('UPDATE pere_liikmed SET nimi=$1 WHERE id=$2', [nimi, req.liige.liige_id]);
+  saada(req.lk, 'liikmed', {});
+  res.json({ ok: true });
+});
+
+// ── 1. POENIMEKIRI ──────────────────────────────────────────────────────
+function kaupJson(r) {
+  return { id: r.id, nimi: r.nimi, kogus: r.kogus == null ? null : Number(r.kogus), yhik: r.yhik, markus: r.markus, kategooria: r.kategooria,
+    ostetud: r.ostetud, ostetud_aeg: r.ostetud_aeg, ostetud_kes: r.ostetud_kes, kustutatud: r.kustutatud, lisas: r.lisas,
+    loodud: r.loodud, muudetud: r.muudetud, versioon: r.versioon };
+}
+async function opitud(c, lk) {
+  const r = await c.query('SELECT nimi_norm, kategooria FROM pere_opitud WHERE leibkond_id=$1', [lk]);
+  const o = {}; r.rows.forEach(x => { o[x.nimi_norm] = x.kategooria; }); return o;
+}
+router.get('/nimekiri', noudaLiige, async (req, res) => {
+  const [read, tav, op] = await Promise.all([
+    pool.query(`SELECT * FROM pere_kaubad WHERE leibkond_id=$1 AND NOT kustutatud ORDER BY ostetud, kategooria, loodud`, [req.lk]),
+    pool.query('SELECT id, nimi, kogus, yhik, kategooria FROM pere_tavalised WHERE leibkond_id=$1 ORDER BY nimi', [req.lk]),
+    opitud(pool, req.lk)
+  ]);
+  res.json({ ok: true, read: read.rows.map(kaupJson), tavalised: tav.rows.map(t => Object.assign(t, { kogus: t.kogus == null ? null : Number(t.kogus) })),
+    kategooriad: P.KATEGOORIAD, opitud: op, aeg: new Date().toISOString() });
+});
+
+// Üks toiming andmebaasi transaktsioonis. Tagastab tulemuse objekti; muudetud read lähevad „muutused“ massiivi.
+async function rakendaToiming(c, req, t, muutused) {
+  const lk = req.lk, kes = req.liige.nimi;
+  const tyyp = t.tyyp;
+  if (tyyp === 'lisa' || tyyp === 'tavaline_lisa') {
+    if (!idOk(t.id)) return { ok: false, veateade: 'Vigane rea id' };
+    let v = t.valjad || {};
+    if (tyyp === 'tavaline_lisa') {
+      const tv = await c.query('SELECT * FROM pere_tavalised WHERE id=$1 AND leibkond_id=$2', [parseInt(t.tavaline_id, 10) || 0, lk]);
+      if (!tv.rows.length) return { ok: false, veateade: 'Tavalist kaupa ei leitud' };
+      v = { nimi: tv.rows[0].nimi, kogus: tv.rows[0].kogus, yhik: tv.rows[0].yhik, kategooria: tv.rows[0].kategooria };
+    }
+    const nimi = tekst(v.nimi, 80);
+    if (!nimi) return { ok: false, veateade: 'Kauba nimi puudub' };
+    const n = P.norm(nimi);
+    const olemas = await c.query('SELECT * FROM pere_kaubad WHERE id=$1', [t.id]);
+    if (olemas.rows.length) {
+      if (olemas.rows[0].leibkond_id !== lk) return { ok: false, veateade: 'Vigane rea id' };
+      return { ok: true, juba: true, rida: kaupJson(olemas.rows[0]) };   // sama rida juba saadetud (nt võrgu taastumisel)
+    }
+    // „Ära liida eri variante ega ühikuid vaikimisi“: sama nimega ostmata rida -> näita olemasolevat, ära lisa uut
+    if (t.kontrolli_olemas !== false) {
+      const sama = await c.query('SELECT * FROM pere_kaubad WHERE leibkond_id=$1 AND nimi_norm=$2 AND NOT ostetud AND NOT kustutatud LIMIT 1', [lk, n]);
+      if (sama.rows.length) return { ok: true, olemas: kaupJson(sama.rows[0]) };
+    }
+    const kat = P.KATEGOORIAD.includes(v.kategooria) ? v.kategooria : P.kategooria(nimi, await opitud(c, lk));
+    const r = await c.query(`INSERT INTO pere_kaubad (id, leibkond_id, nimi, nimi_norm, kogus, yhik, markus, kategooria, lisas)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [t.id, lk, nimi, n, kogusVoi(v.kogus), tekst(v.yhik, 10), tekst(v.markus, 120), kat, kes]);
+    muutused.push(kaupJson(r.rows[0]));
+    return { ok: true, rida: kaupJson(r.rows[0]) };
+  }
+  if (tyyp === 'muuda' || tyyp === 'ostetud' || tyyp === 'kustuta') {
+    if (!idOk(t.id)) return { ok: false, veateade: 'Vigane rea id' };
+    const cur = await c.query('SELECT * FROM pere_kaubad WHERE id=$1 AND leibkond_id=$2 FOR UPDATE', [t.id, lk]);
+    if (!cur.rows.length) return { ok: false, veateade: 'Rida ei leitud', puudub: true };
+    const sets = [], vals = [];
+    const pane = (veerg, v) => { vals.push(v); sets.push(`${veerg}=$${vals.length}`); };
+    if (tyyp === 'muuda') {
+      const v = t.valjad || {};
+      // Ainult saadetud väljad — teise inimese samaaegne muudatus teisel väljal jääb alles
+      if ('nimi' in v) { const nimi = tekst(v.nimi, 80); if (!nimi) return { ok: false, veateade: 'Kauba nimi puudub' }; pane('nimi', nimi); pane('nimi_norm', P.norm(nimi)); }
+      if ('kogus' in v) pane('kogus', kogusVoi(v.kogus));
+      if ('yhik' in v) pane('yhik', tekst(v.yhik, 10));
+      if ('markus' in v) pane('markus', tekst(v.markus, 120));
+      if ('kategooria' in v && P.KATEGOORIAD.includes(v.kategooria)) {
+        pane('kategooria', v.kategooria);
+        await c.query(`INSERT INTO pere_opitud (leibkond_id, nimi_norm, kategooria) VALUES ($1,$2,$3)
+          ON CONFLICT (leibkond_id, nimi_norm) DO UPDATE SET kategooria=EXCLUDED.kategooria`, [lk, cur.rows[0].nimi_norm, v.kategooria]);
+      }
+    } else if (tyyp === 'ostetud') {
+      const o = !!t.ostetud;
+      pane('ostetud', o); pane('ostetud_aeg', o ? new Date() : null); pane('ostetud_kes', o ? kes : null);
+    } else {
+      pane('kustutatud', true);
+    }
+    if (!sets.length) return { ok: true, rida: kaupJson(cur.rows[0]) };
+    vals.push(t.id);
+    const r = await c.query(`UPDATE pere_kaubad SET ${sets.join(', ')}, muudetud=NOW(), versioon=versioon+1 WHERE id=$${vals.length} RETURNING *`, vals);
+    muutused.push(kaupJson(r.rows[0]));
+    return { ok: true, rida: kaupJson(r.rows[0]) };
+  }
+  if (tyyp === 'eemalda_ostetud') {
+    // Ainult need ostetud read, mida kasutaja nägi (ids), et teise inimese äsja märgitud rida kogemata ei kaoks.
+    const ids = Array.isArray(t.ids) ? t.ids.filter(idOk).slice(0, 500) : null;
+    const r = ids
+      ? await c.query(`UPDATE pere_kaubad SET kustutatud=true, muudetud=NOW(), versioon=versioon+1
+          WHERE leibkond_id=$1 AND ostetud AND NOT kustutatud AND id = ANY($2) RETURNING *`, [lk, ids])
+      : await c.query(`UPDATE pere_kaubad SET kustutatud=true, muudetud=NOW(), versioon=versioon+1
+          WHERE leibkond_id=$1 AND ostetud AND NOT kustutatud RETURNING *`, [lk]);
+    r.rows.forEach(x => muutused.push(kaupJson(x)));
+    return { ok: true, eemaldatud: r.rows.length };
+  }
+  return { ok: false, veateade: 'Tundmatu toiming' };
+}
+
+router.post('/toimingud', noudaLiige, async (req, res) => {
+  const list = Array.isArray(req.body.toimingud) ? req.body.toimingud.slice(0, 100) : [];
+  const tulemused = [];
+  const muutused = [];
+  for (const t of list) {
+    if (!t || !opOk(t.op_id)) { tulemused.push({ op_id: t && t.op_id, ok: false, veateade: 'Vigane toiming' }); continue; }
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      // Üks muudatus korraga ühe pere nimekirjas (topeltridade kaitse, nt kaks telefoni lisavad sama kauba)
+      await c.query('SELECT pg_advisory_xact_lock(7311, $1)', [req.lk]);
+      const vana = await c.query('SELECT tulemus FROM pere_toimingud WHERE op_id=$1', [t.op_id]);
+      if (vana.rows.length) {
+        await c.query('ROLLBACK');
+        tulemused.push(Object.assign({ op_id: t.op_id, korduv: true }, vana.rows[0].tulemus || { ok: true }));
+        continue;
+      }
+      const omad = [];
+      const tul = await rakendaToiming(c, req, t, omad);
+      await c.query('INSERT INTO pere_toimingud (op_id, leibkond_id, tulemus) VALUES ($1,$2,$3)', [t.op_id, req.lk, JSON.stringify(tul)]);
+      await c.query('COMMIT');
+      muutused.push.apply(muutused, omad);
+      tulemused.push(Object.assign({ op_id: t.op_id }, tul));
+    } catch (e) {
+      await c.query('ROLLBACK').catch(() => {});
+      console.error('Pere toiming:', e.message);
+      tulemused.push({ op_id: t.op_id, ok: false, veateade: 'Serveri viga', proovi_uuesti: true });
+    } finally { c.release(); }
+  }
+  if (muutused.length) saada(req.lk, 'read', { read: muutused, kes: req.liige.nimi });
+  res.json({ ok: true, tulemused });
+});
+
+// „Meie tavalised“ — püsikaubad, mida saab ühe puudutusega lisada
+router.post('/tavalised', noudaLiige, async (req, res) => {
+  const nimi = tekst(req.body.nimi, 80);
+  if (!nimi) return res.json({ ok: false, veateade: 'Nimi puudub' });
+  const kat = P.KATEGOORIAD.includes(req.body.kategooria) ? req.body.kategooria : P.kategooria(nimi, await opitud(pool, req.lk));
+  const r = await pool.query(`INSERT INTO pere_tavalised (leibkond_id, nimi, nimi_norm, kogus, yhik, kategooria) VALUES ($1,$2,$3,$4,$5,$6)
+    ON CONFLICT (leibkond_id, nimi_norm) DO UPDATE SET kogus=EXCLUDED.kogus, yhik=EXCLUDED.yhik RETURNING id`,
+    [req.lk, nimi, P.norm(nimi), kogusVoi(req.body.kogus), tekst(req.body.yhik, 10), kat]);
+  saada(req.lk, 'tavalised', {});
+  res.json({ ok: true, id: r.rows[0].id });
+});
+router.delete('/tavalised/:id', noudaLiige, async (req, res) => {
+  await pool.query('DELETE FROM pere_tavalised WHERE id=$1 AND leibkond_id=$2', [parseInt(req.params.id, 10) || 0, req.lk]);
+  saada(req.lk, 'tavalised', {});
+  res.json({ ok: true });
+});
+
+// ── 2. KODUVARU ─────────────────────────────────────────────────────────
+function varuJson(r, nyyd) {
+  const v = { id: r.id, nimi: r.nimi, kogus: r.kogus == null ? null : Number(r.kogus), yhik: r.yhik, olek: r.olek,
+    kontroll_paevi: r.kontroll_paevi, viimati_kontrollitud: r.viimati_kontrollitud,
+    paki_kuupaev: r.paki_kuupaev ? new Date(r.paki_kuupaev).toISOString().slice(0, 10) : null, kategooria: r.kategooria, muudetud: r.muudetud };
+  v.tegelik_olek = P.varuOlek(v, nyyd || Date.now());
+  return v;
+}
+async function varuList(lk) {
+  const r = await pool.query('SELECT * FROM pere_varu WHERE leibkond_id=$1 ORDER BY kategooria, nimi', [lk]);
+  const nyyd = Date.now();
+  return r.rows.map(x => varuJson(x, nyyd));
+}
+router.get('/varu', noudaLiige, async (req, res) => {
+  const [varu, tsekid] = await Promise.all([
+    varuList(req.lk),
+    pool.query(`SELECT id, tyyp, pood, to_char(kuupaev,'YYYY-MM-DD') AS kuupaev, olek, valitud, loodud FROM pere_tsekid
+      WHERE leibkond_id=$1 AND olek IN ('ootab','ulevaatusel') AND loodud > NOW() - INTERVAL '60 days' ORDER BY loodud DESC`, [req.lk])
+  ]);
+  res.json({ ok: true, varu, tellimused: tsekid.rows.map(t => ({ id: t.id, tyyp: t.tyyp, pood: t.pood, kuupaev: t.kuupaev, olek: t.olek,
+    tooteid: Array.isArray(t.valitud) ? t.valitud.length : 0, tooted: (Array.isArray(t.valitud) ? t.valitud : []).map(x => x.nimi).slice(0, 8) })) });
+});
+// Lisab või uuendab ühe varu rea (sama nimi = sama rida, varu ei duubeldu)
+async function varuLisa(c, lk, v, liida) {
+  const nimi = tekst(v.nimi, 80);
+  if (!nimi) return null;
+  const n = P.norm(nimi);
+  const kogus = kogusVoi(v.kogus), yhik = tekst(v.yhik, 10);
+  const cur = await c.query('SELECT * FROM pere_varu WHERE leibkond_id=$1 AND nimi_norm=$2 FOR UPDATE', [lk, n]);
+  if (cur.rows.length) {
+    const r = cur.rows[0];
+    let uusKogus = kogus;
+    // Uus ost juurde: kui varu on olemas ja ühik sama, liidame; muidu uus kogus (või teadmata)
+    if (liida && kogus != null && r.kogus != null && r.olek === 'olemas' && r.yhik === yhik) uusKogus = Number(r.kogus) + kogus;
+    const u = await c.query(`UPDATE pere_varu SET kogus=$1, yhik=$2, olek='olemas', viimati_kontrollitud=NOW(), muudetud=NOW() WHERE id=$3 RETURNING *`,
+      [uusKogus, kogus != null ? yhik : (uusKogus == null ? '' : r.yhik), r.id]);
+    return u.rows[0];
+  }
+  const kat = P.KATEGOORIAD.includes(v.kategooria) ? v.kategooria : P.kategooria(nimi, await opitud(c, lk));
+  const kp = v.kontroll_paevi ? Math.max(1, Math.min(365, parseInt(v.kontroll_paevi, 10) || 0)) || null : null;
+  const i = await c.query(`INSERT INTO pere_varu (leibkond_id, nimi, nimi_norm, kogus, yhik, olek, kontroll_paevi, paki_kuupaev, kategooria)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+    [lk, nimi, n, kogus, kogus != null ? yhik : '', ['olemas', 'kontrolli', 'otsas'].includes(v.olek) ? v.olek : 'olemas', kp, puhasKuupaev(v.paki_kuupaev) || null, kat]);
+  return i.rows[0];
+}
+router.post('/varu', noudaLiige, async (req, res) => {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const r = await varuLisa(c, req.lk, req.body || {}, false);
+    if (!r) { await c.query('ROLLBACK'); return res.json({ ok: false, veateade: 'Nimi puudub' }); }
+    await c.query('COMMIT');
+    saada(req.lk, 'varu', {});
+    res.json({ ok: true, rida: varuJson(r) });
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+});
+router.patch('/varu/:id', noudaLiige, async (req, res) => {
+  const b = req.body || {};
+  const sets = [], vals = [];
+  const pane = (veerg, v) => { vals.push(v); sets.push(`${veerg}=$${vals.length}`); };
+  if ('olek' in b) {
+    if (!['olemas', 'kontrolli', 'otsas'].includes(b.olek)) return res.json({ ok: false, veateade: 'Vigane olek' });
+    pane('olek', b.olek);
+    if (b.olek === 'olemas') sets.push('viimati_kontrollitud=NOW()');   // „Olemas“ vajutus = keegi kontrollis
+    if (b.olek === 'otsas') { pane('kogus', null); }
+  }
+  if ('kogus' in b) { pane('kogus', kogusVoi(b.kogus)); }
+  if ('yhik' in b) pane('yhik', tekst(b.yhik, 10));
+  if ('nimi' in b) { const nimi = tekst(b.nimi, 80); if (nimi) { pane('nimi', nimi); pane('nimi_norm', P.norm(nimi)); } }
+  if ('kontroll_paevi' in b) pane('kontroll_paevi', b.kontroll_paevi ? Math.max(1, Math.min(365, parseInt(b.kontroll_paevi, 10) || 1)) : null);
+  if ('paki_kuupaev' in b) pane('paki_kuupaev', puhasKuupaev(b.paki_kuupaev) || null);
+  if ('kategooria' in b && P.KATEGOORIAD.includes(b.kategooria)) pane('kategooria', b.kategooria);
+  if (!sets.length) return res.json({ ok: false, veateade: 'Midagi ei muudetud' });
+  vals.push(parseInt(req.params.id, 10) || 0, req.lk);
+  try {
+    const r = await pool.query(`UPDATE pere_varu SET ${sets.join(', ')}, muudetud=NOW() WHERE id=$${vals.length - 1} AND leibkond_id=$${vals.length} RETURNING *`, vals);
+    if (!r.rows.length) return res.json({ ok: false, veateade: 'Toodet ei leitud' });
+    saada(req.lk, 'varu', {});
+    res.json({ ok: true, rida: varuJson(r.rows[0]) });
+  } catch (e) {
+    if (e.code === '23505') return res.json({ ok: false, veateade: 'Sellise nimega toode on varus juba olemas' });
+    throw e;
+  }
+});
+router.delete('/varu/:id', noudaLiige, async (req, res) => {
+  await pool.query('DELETE FROM pere_varu WHERE id=$1 AND leibkond_id=$2', [parseInt(req.params.id, 10) || 0, req.lk]);
+  saada(req.lk, 'varu', {});
+  res.json({ ok: true });
+});
+
+// ── Tšekk / e-poe tellimus -> koduvaru ──
+const TSEKI_JUHIS = `Sa loed poe tšekki või e-poe tellimuse kinnitust ühe Eesti pere koduvaru jaoks.
+Vasta AINULT JSON-objektiga, ilma muu tekstita:
+{"tyyp": "pood" või "epood" (epood = e-poe tellimus/tellimuse kinnitus, mida pole veel kätte saadud),
+ "pood": "<poe nimi>", "kuupaev": "AAAA-KK-PP", "kellaaeg": "TT:MM" või "", "tellimuse_nr": "<nr või tühi>", "kokku": <lõppsumma numbrina>,
+ "read": [{"nimi": "<lühike tavaline tootenimi eesti keeles, nt 'Piim' või 'Hapukoor 20%'>", "kogus": <number või null>, "yhik": "l"|"ml"|"kg"|"g"|"tk"|"pk"|"",
+           "toit": true/false (kas toit, jook või muu köögikaup), "kindel": true/false}]}
+Reeglid:
+- Kirjuta igast tšeki tootereast üks rida. Allahindlused, pandid, kilekotid, makse- ja kaardiread jäta välja.
+- "kogus" ja "yhik" pane ainult siis, kui need on tšekilt või tootenimest selgelt näha (nt "Piim 2,5% 1L" -> kogus 1, yhik "l"; "Munad 10tk" -> 10, "tk"; kaalukaup 0,532 kg -> 0.532, "kg"). Kui ei tea, pane null ja "".
+- Kui sama toodet osteti mitu tükki (nt "2 x Piim 1L"), siis kogus = kokku (2, "l").
+- "kindel": false, kui nimi on lühendatud nii, et ei saa aru, mis toode see on, või kogus on ebaselge.
+- Säilivusaega ära pane ega tuleta.`;
+
+router.post('/tsekk/loe', noudaLiige, aiFailid(upload), async (req, res) => {
+  if (!req.file) return res.json({ ok: false, veateade: 'Vali tšeki pilt või PDF' });
+  const rasi = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+  const sama = await pool.query(`SELECT id, olek, to_char(loodud,'DD.MM') AS kp FROM pere_tsekid WHERE leibkond_id=$1 AND rasi=$2 AND olek<>'loobutud'`, [req.lk, rasi]);
+  if (sama.rows.length) return res.json({ ok: false, duplikaat: true, veateade: `See tšekk on juba lisatud (${sama.rows[0].kp}). Koduvaru ei duubeldata.`, tsekk_id: sama.rows[0].id, olek: sama.rows[0].olek });
+  const piir = await pool.query(`SELECT COUNT(*)::int AS n FROM pere_ai_logi WHERE leibkond_id=$1 AND aeg > NOW() - INTERVAL '24 hours'`, [req.lk]);
+  if (piir.rows[0].n >= AI_PIIR_PAEVAS) return res.json({ ok: false, veateade: 'Tänane tšekilugemiste piir on täis — proovi homme uuesti.' });
+  await pool.query('INSERT INTO pere_ai_logi (leibkond_id) VALUES ($1)', [req.lk]);
+  const l = await loeDokument(req, TSEKI_JUHIS, { maxTokens: 3000 });
+  if (!l.ok) return res.json({ ok: false, veateade: l.veateade });
+  const v = l.valjad || {};
+  const kuupaev = puhasKuupaev(v.kuupaev) || null;
+  const pood = tekst(v.pood, 80);
+  const tyyp = v.tyyp === 'epood' ? 'epood' : 'pood';
+  // Sama ost teise pildina: poe nimi + kuupäev + kellaaeg + summa, e-poel tellimuse number
+  const nr = tekst(v.tellimuse_nr, 40);
+  const kokku = arv(v.kokku);
+  let sormejalg = null;
+  if (nr) sormejalg = crypto.createHash('sha256').update('nr|' + P.norm(pood) + '|' + nr).digest('hex');
+  else if (pood && kuupaev && kokku > 0) sormejalg = crypto.createHash('sha256').update([P.norm(pood), kuupaev, tekst(v.kellaaeg, 5), kokku.toFixed(2)].join('|')).digest('hex');
+  if (sormejalg) {
+    const s = await pool.query(`SELECT id, olek, to_char(loodud,'DD.MM') AS kp FROM pere_tsekid WHERE leibkond_id=$1 AND sormejalg=$2 AND olek<>'loobutud'`, [req.lk, sormejalg]);
+    if (s.rows.length) return res.json({ ok: false, duplikaat: true, veateade: `See ost on juba lisatud (${s.rows[0].kp}). Koduvaru ei duubeldata.`, tsekk_id: s.rows[0].id, olek: s.rows[0].olek });
+  }
+  const read = (Array.isArray(v.read) ? v.read : []).slice(0, 150).map(r => {
+    const nimi = tekst(r && r.nimi, 80);
+    const kogus = kogusVoi(r && r.kogus);
+    return { nimi, kogus, yhik: kogus != null ? tekst(r && r.yhik, 10) : '', toit: r && r.toit !== false, kindel: !!(r && r.kindel !== false && nimi) };
+  }).filter(r => r.nimi);
+  try {
+    const ins = await pool.query(`INSERT INTO pere_tsekid (leibkond_id, rasi, sormejalg, tyyp, pood, kuupaev, read, lisas)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, [req.lk, rasi, sormejalg, tyyp, pood, kuupaev, JSON.stringify(read), req.liige.nimi]);
+    res.json({ ok: true, tsekk: { id: ins.rows[0].id, tyyp, pood, kuupaev, read } });
+  } catch (e) {
+    if (e.code === '23505') return res.json({ ok: false, duplikaat: true, veateade: 'See tšekk on juba lisatud. Koduvaru ei duubeldata.' });
+    throw e;
+  }
+});
+async function kandaVarusse(c, lk, read) {
+  const tulem = [];
+  for (const r of read) { const x = await varuLisa(c, lk, r, true); if (x) tulem.push(x.nimi); }
+  return tulem;
+}
+function puhastaValitud(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 150).map(r => {
+    const kogus = kogusVoi(r && r.kogus);
+    return { nimi: tekst(r && r.nimi, 80), kogus, yhik: kogus != null ? tekst(r && r.yhik, 10) : '' };
+  }).filter(r => r.nimi);
+}
+// Kasutaja kinnitab ülevaadatud read. Poe tšekk -> kohe varusse. E-poe tellimus -> ootab, kuni „Kaup jõudis koju“.
+router.post('/tsekk/:id/kinnita', noudaLiige, async (req, res) => {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const t = await c.query('SELECT * FROM pere_tsekid WHERE id=$1 AND leibkond_id=$2 FOR UPDATE', [parseInt(req.params.id, 10) || 0, req.lk]);
+    if (!t.rows.length) { await c.query('ROLLBACK'); return res.json({ ok: false, veateade: 'Tšekki ei leitud' }); }
+    const ts = t.rows[0];
+    if (ts.olek === 'lisatud') { await c.query('ROLLBACK'); return res.json({ ok: true, juba: true, veateade: 'Need tooted on juba koduvarus.' }); }
+    if (ts.olek !== 'ulevaatusel') { await c.query('ROLLBACK'); return res.json({ ok: false, veateade: 'Seda tšekki enam muuta ei saa' }); }
+    const valitud = puhastaValitud(req.body.read);
+    const tyyp = req.body.tyyp === 'epood' ? 'epood' : (req.body.tyyp === 'pood' ? 'pood' : ts.tyyp);
+    if (tyyp === 'epood' && !req.body.kohal) {
+      await c.query(`UPDATE pere_tsekid SET olek='ootab', tyyp='epood', valitud=$1 WHERE id=$2`, [JSON.stringify(valitud), ts.id]);
+      await c.query('COMMIT');
+      saada(req.lk, 'varu', {});
+      return res.json({ ok: true, ootab: true });
+    }
+    const lisatud = await kandaVarusse(c, req.lk, valitud);
+    await c.query(`UPDATE pere_tsekid SET olek='lisatud', tyyp=$1, valitud=$2, lisatud=NOW() WHERE id=$3`, [tyyp, JSON.stringify(valitud), ts.id]);
+    await c.query('COMMIT');
+    saada(req.lk, 'varu', {});
+    res.json({ ok: true, lisatud });
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+});
+router.post('/tsekk/:id/kohale', noudaLiige, async (req, res) => {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const t = await c.query('SELECT * FROM pere_tsekid WHERE id=$1 AND leibkond_id=$2 FOR UPDATE', [parseInt(req.params.id, 10) || 0, req.lk]);
+    if (!t.rows.length) { await c.query('ROLLBACK'); return res.json({ ok: false, veateade: 'Tellimust ei leitud' }); }
+    const ts = t.rows[0];
+    if (ts.olek === 'lisatud') { await c.query('ROLLBACK'); return res.json({ ok: true, juba: true }); }
+    if (ts.olek !== 'ootab') { await c.query('ROLLBACK'); return res.json({ ok: false, veateade: 'Tellimus pole kinnitamist ootel' }); }
+    const lisatud = await kandaVarusse(c, req.lk, puhastaValitud(ts.valitud));
+    await c.query(`UPDATE pere_tsekid SET olek='lisatud', lisatud=NOW() WHERE id=$1`, [ts.id]);
+    await c.query('COMMIT');
+    saada(req.lk, 'varu', {});
+    res.json({ ok: true, lisatud });
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+});
+router.post('/tsekk/:id/loobu', noudaLiige, async (req, res) => {
+  await pool.query(`UPDATE pere_tsekid SET olek='loobutud' WHERE id=$1 AND leibkond_id=$2 AND olek IN ('ulevaatusel','ootab')`, [parseInt(req.params.id, 10) || 0, req.lk]);
+  saada(req.lk, 'varu', {});
+  res.json({ ok: true });
+});
+
+// ── 3. PERE MAITSED JA ÕHTUSÖÖK ─────────────────────────────────────────
+function inimeneJson(r, kas) {
+  return { id: r.id, nimi: r.nimi, laps: r.laps, mina: !!(kas && r.kasutaja === kas), taiskasvanu: !!r.kasutaja,
+    lemmikud: r.lemmikud || [], ei_meeldi: r.ei_meeldi || [], ei_tohi: r.ei_tohi || [] };
+}
+async function roadJaTehtud(lk) {
+  const [road, tehtud] = await Promise.all([
+    pool.query('SELECT * FROM pere_road WHERE leibkond_id=$1 AND aktiivne ORDER BY nimi', [lk]),
+    pool.query(`SELECT id, roog_id, to_char(kuupaev,'YYYY-MM-DD') AS kuupaev, kes FROM pere_tehtud WHERE leibkond_id=$1 AND kuupaev > CURRENT_DATE - 120 ORDER BY kuupaev DESC, id DESC`, [lk])
+  ]);
+  return road.rows.map(r => {
+    const t = tehtud.rows.filter(x => x.roog_id === r.id);
+    return { id: r.id, nimi: r.nimi, aeg_min: r.aeg_min, portsjonid: r.portsjonid, koostis: r.koostis || [], sagedus: r.sagedus,
+      tehtud: t.map(x => x.kuupaev), tehtud_kirjed: t.slice(0, 5) };
+  });
+}
+router.get('/maitsed', noudaLiige, async (req, res) => {
+  const [inim, road] = await Promise.all([
+    pool.query('SELECT * FROM pere_inimesed WHERE leibkond_id=$1 ORDER BY laps, nimi', [req.lk]),
+    roadJaTehtud(req.lk)
+  ]);
+  const t = tana();
+  res.json({ ok: true, tana: t, inimesed: inim.rows.map(r => inimeneJson(r, req.kasutaja.kasutaja)),
+    road: road.map(r => Object.assign(r, { seis: P.sagedusSeis(r.sagedus, r.tehtud, t), viimati: P.viimatiTehtud(r.tehtud) })),
+    sagedused: P.SAGEDUSED });
+});
+// Täiskasvanu muudab oma profiili ja lasteprofiile. Teise täiskasvanu profiili muuta ei saa.
+async function inimeneLubatud(req, id) {
+  const r = await pool.query('SELECT * FROM pere_inimesed WHERE id=$1 AND leibkond_id=$2', [id, req.lk]);
+  if (!r.rows.length) return null;
+  const x = r.rows[0];
+  return (x.laps || x.kasutaja === req.kasutaja.kasutaja) ? x : false;
+}
+router.post('/inimesed', noudaLiige, async (req, res) => {
+  const b = req.body || {};
+  const nimi = tekst(b.nimi, 60);
+  if (!nimi) return res.json({ ok: false, veateade: 'Nimi puudub' });
+  const laps = !!b.laps;
+  try {
+    const r = await pool.query(`INSERT INTO pere_inimesed (leibkond_id, nimi, kasutaja, laps, lemmikud, ei_meeldi, ei_tohi) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+      [req.lk, nimi, laps ? null : req.kasutaja.kasutaja, laps, loendVoi(b.lemmikud), loendVoi(b.ei_meeldi), loendVoi(b.ei_tohi)]);
+    saada(req.lk, 'maitsed', {});
+    res.json({ ok: true, inimene: inimeneJson(r.rows[0], req.kasutaja.kasutaja) });
+  } catch (e) {
+    if (e.code === '23505') return res.json({ ok: false, veateade: 'Sinu profiil on juba olemas — muuda seda' });
+    throw e;
+  }
+});
+router.patch('/inimesed/:id', noudaLiige, async (req, res) => {
+  const x = await inimeneLubatud(req, parseInt(req.params.id, 10) || 0);
+  if (x === null) return res.json({ ok: false, veateade: 'Profiili ei leitud' });
+  if (x === false) return res.status(403).json({ ok: false, veateade: 'Teise täiskasvanu profiili saab muuta ainult tema ise' });
+  const b = req.body || {};
+  const sets = [], vals = [];
+  const pane = (veerg, v) => { vals.push(v); sets.push(`${veerg}=$${vals.length}`); };
+  if ('nimi' in b && tekst(b.nimi, 60)) pane('nimi', tekst(b.nimi, 60));
+  ['lemmikud', 'ei_meeldi', 'ei_tohi'].forEach(k => { if (k in b) pane(k, loendVoi(b[k])); });
+  if (!sets.length) return res.json({ ok: false, veateade: 'Midagi ei muudetud' });
+  vals.push(x.id);
+  const r = await pool.query(`UPDATE pere_inimesed SET ${sets.join(', ')}, muudetud=NOW() WHERE id=$${vals.length} RETURNING *`, vals);
+  saada(req.lk, 'maitsed', {});
+  res.json({ ok: true, inimene: inimeneJson(r.rows[0], req.kasutaja.kasutaja) });
+});
+router.delete('/inimesed/:id', noudaLiige, async (req, res) => {
+  const x = await inimeneLubatud(req, parseInt(req.params.id, 10) || 0);
+  if (!x) return res.json({ ok: false, veateade: x === false ? 'Teise täiskasvanu profiili kustutada ei saa' : 'Profiili ei leitud' });
+  await pool.query('DELETE FROM pere_inimesed WHERE id=$1', [x.id]);
+  saada(req.lk, 'maitsed', {});
+  res.json({ ok: true });
+});
+
+function puhastaKoostis(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 40).map(k => ({
+    nimi: tekst(k && k.nimi, 60), kogus: kogusVoi(k && k.kogus), yhik: tekst(k && k.yhik, 10),
+    vasted: loendVoi(k && k.vasted, 8), liit: !!(k && k.liit), kontrollitud: !!(k && k.kontrollitud),
+    sisaldab: loendVoi(k && k.sisaldab, 15), eraldatav: !!(k && k.eraldatav), pohi: !(k && k.pohi === false)
+  })).filter(k => k.nimi);
+}
+router.post('/road', noudaLiige, async (req, res) => {
+  const b = req.body || {};
+  const nimi = tekst(b.nimi, 80);
+  if (!nimi) return res.json({ ok: false, veateade: 'Roa nimi puudub' });
+  const r = await pool.query('INSERT INTO pere_road (leibkond_id, nimi, aeg_min, portsjonid, koostis, sagedus) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
+    [req.lk, nimi, parseInt(b.aeg_min, 10) || null, Math.max(1, Math.min(20, parseInt(b.portsjonid, 10) || 4)), JSON.stringify(puhastaKoostis(b.koostis)),
+      P.SAGEDUSED[b.sagedus] ? b.sagedus : 'piiranguta']);
+  saada(req.lk, 'maitsed', {});
+  res.json({ ok: true, id: r.rows[0].id });
+});
+router.patch('/road/:id', noudaLiige, async (req, res) => {
+  const b = req.body || {};
+  const sets = [], vals = [];
+  const pane = (veerg, v) => { vals.push(v); sets.push(`${veerg}=$${vals.length}`); };
+  if ('nimi' in b && tekst(b.nimi, 80)) pane('nimi', tekst(b.nimi, 80));
+  if ('aeg_min' in b) pane('aeg_min', parseInt(b.aeg_min, 10) || null);
+  if ('portsjonid' in b) pane('portsjonid', Math.max(1, Math.min(20, parseInt(b.portsjonid, 10) || 4)));
+  if ('koostis' in b) pane('koostis', JSON.stringify(puhastaKoostis(b.koostis)));
+  if ('sagedus' in b) { if (!P.SAGEDUSED[b.sagedus]) return res.json({ ok: false, veateade: 'Vigane sagedus' }); pane('sagedus', b.sagedus); }
+  if ('aktiivne' in b) pane('aktiivne', !!b.aktiivne);
+  if (!sets.length) return res.json({ ok: false, veateade: 'Midagi ei muudetud' });
+  vals.push(parseInt(req.params.id, 10) || 0, req.lk);
+  const r = await pool.query(`UPDATE pere_road SET ${sets.join(', ')} WHERE id=$${vals.length - 1} AND leibkond_id=$${vals.length} RETURNING id`, vals);
+  if (!r.rows.length) return res.json({ ok: false, veateade: 'Rooga ei leitud' });
+  saada(req.lk, 'maitsed', {});
+  res.json({ ok: true });
+});
+// „Tegime seda“ — AINULT see läheb kordusena kirja (soovituse vaatamine ega ostunimekirja lisamine ei lähe)
+router.post('/road/:id/tehtud', noudaLiige, async (req, res) => {
+  const roog = await pool.query('SELECT id FROM pere_road WHERE id=$1 AND leibkond_id=$2', [parseInt(req.params.id, 10) || 0, req.lk]);
+  if (!roog.rows.length) return res.json({ ok: false, veateade: 'Rooga ei leitud' });
+  const t = tana();
+  const kp = puhasKuupaev(req.body.kuupaev) || t;
+  if (kp > t || P.paev(kp) < P.paev(t) - 30) return res.json({ ok: false, veateade: 'Vali kuupäev viimase 30 päeva seest' });
+  const op = opOk(req.body.op_id) ? req.body.op_id : null;
+  const r = await pool.query(`INSERT INTO pere_tehtud (leibkond_id, roog_id, kuupaev, kes, op_id) VALUES ($1,$2,$3,$4,$5)
+    ON CONFLICT (op_id) DO NOTHING RETURNING id`, [req.lk, roog.rows[0].id, kp, req.liige.nimi, op]);
+  saada(req.lk, 'maitsed', {});
+  res.json({ ok: true, id: r.rows.length ? r.rows[0].id : null, juba: !r.rows.length });
+});
+router.delete('/tehtud/:id', noudaLiige, async (req, res) => {
+  await pool.query('DELETE FROM pere_tehtud WHERE id=$1 AND leibkond_id=$2', [parseInt(req.params.id, 10) || 0, req.lk]);
+  saada(req.lk, 'maitsed', {});
+  res.json({ ok: true });
+});
+
+// Soovitused: „Kes täna söövad?“ + sööjate arv + ajapiir + koduvaru. Ainult valitud inimesed loevad.
+router.post('/soovitused', noudaLiige, async (req, res) => {
+  const ids = (Array.isArray(req.body.sojad) ? req.body.sojad : []).map(x => parseInt(x, 10)).filter(Boolean);
+  if (!ids.length) return res.json({ ok: false, veateade: 'Vali, kes täna söövad' });
+  const [inim, road, varu] = await Promise.all([
+    pool.query('SELECT * FROM pere_inimesed WHERE leibkond_id=$1 AND id = ANY($2)', [req.lk, ids]),
+    roadJaTehtud(req.lk),
+    varuList(req.lk)
+  ]);
+  const sojad = inim.rows.map(r => inimeneJson(r));
+  const aeg = parseInt(req.body.aeg, 10) || null;
+  const t = tana();
+  const s = P.soovitused(road, sojad, { tana: t, aeg, varu: varu.map(v => Object.assign({}, v, { _olek: v.tegelik_olek })), nyyd: Date.now() });
+  const kirjelda = (i) => ({ id: i.roog.id, nimi: i.roog.nimi, aeg_min: i.roog.aeg_min, silt: i.silt || null, olek: i.olek, kasitsi: i.kasitsi,
+    lemmik: i.lemmik || [], kattuvus: i.kattuvus == null ? null : Math.round(i.kattuvus * 100), kohandused: i.sobivus.kohandused,
+    ei_meeldi: i.sobivus.ei_meeldi, pohjused: i.sobivus.pohjused, viimati: i.viimati, sagedus: i.roog.sagedus, jargmine: i.sagedus.jargmine });
+  res.json({ ok: true, sojaid: Math.max(1, Math.min(20, parseInt(req.body.sojaid, 10) || sojad.length)), soovitused: s.soovitused.map(kirjelda),
+    koik: s.koik.map(kirjelda).sort((a, b) => a.nimi.localeCompare(b.nimi, 'et')) });
+});
+
+// Roa vaade: valmistamisaeg ja iga koostisosa olek koduvaru järgi + kas on juba poenimekirjas
+router.get('/road/:id', noudaLiige, async (req, res) => {
+  const road = await roadJaTehtud(req.lk);
+  const r = road.find(x => x.id === (parseInt(req.params.id, 10) || 0));
+  if (!r) return res.json({ ok: false, veateade: 'Rooga ei leitud' });
+  const ids = String(req.query.sojad || '').split(',').map(x => parseInt(x, 10)).filter(Boolean);
+  const [varu, nimekiri, inim] = await Promise.all([
+    varuList(req.lk),
+    pool.query('SELECT id, nimi, nimi_norm, kogus, yhik FROM pere_kaubad WHERE leibkond_id=$1 AND NOT ostetud AND NOT kustutatud', [req.lk]),
+    ids.length ? pool.query('SELECT * FROM pere_inimesed WHERE leibkond_id=$1 AND id = ANY($2)', [req.lk, ids]) : { rows: [] }
+  ]);
+  const sojaid = Math.max(1, Math.min(20, parseInt(req.query.sojaid, 10) || r.portsjonid));
+  const v2 = varu.map(v => Object.assign({}, v, { _olek: v.tegelik_olek }));
+  const nyyd = Date.now();
+  const koostis = r.koostis.map(k => {
+    const o = P.koostisOlek(k, v2, nyyd);
+    const nimekirjas = nimekiri.rows.find(n => [k.nimi].concat(k.vasted || []).some(s => n.nimi_norm === P.norm(s) || P.sisaldabSona(n.nimi_norm, s)));
+    return Object.assign({}, k, { kogus: P.skaleeri(k, r.portsjonid, sojaid), olek: o.olek, kysi: o.kysi,
+      varu: o.varu ? { id: o.varu.id, nimi: o.varu.nimi, kogus: o.varu.kogus, yhik: o.varu.yhik } : null,
+      nimekirjas: nimekirjas ? { id: nimekirjas.id, nimi: nimekirjas.nimi } : null });
+  });
+  const t = tana();
+  res.json({ ok: true, roog: { id: r.id, nimi: r.nimi, aeg_min: r.aeg_min, portsjonid: r.portsjonid, sagedus: r.sagedus,
+    viimati: P.viimatiTehtud(r.tehtud), seis: P.sagedusSeis(r.sagedus, r.tehtud, t), tehtud_kirjed: r.tehtud_kirjed },
+    sojaid, koostis, sobivus: P.roaSobivus(r, inim.rows.map(x => inimeneJson(x))), tana: t });
+});
+// „Kas jagub?“ — Jagub: kasutaja kinnitas, et asi on kodus (varu „Olemas“, kontrollitud nüüd).
+router.post('/varu-kinnita', noudaLiige, async (req, res) => {
+  const nimi = tekst(req.body.nimi, 80);
+  if (!nimi) return res.json({ ok: false, veateade: 'Nimi puudub' });
+  const id = parseInt(req.body.varu_id, 10) || 0;
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    if (id) {
+      await c.query(`UPDATE pere_varu SET olek='olemas', viimati_kontrollitud=NOW(), muudetud=NOW() WHERE id=$1 AND leibkond_id=$2`, [id, req.lk]);
+    } else {
+      await varuLisa(c, req.lk, { nimi }, false);
+    }
+    await c.query('COMMIT');
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+  saada(req.lk, 'varu', {});
+  res.json({ ok: true });
+});
+// „Lisa puuduvad“ — kasutaja kinnitas, millised read poenimekirja lähevad. Topeltridu ei teki:
+// sama nimega ostmata rida jäetakse vahele, op_id kaitseb topeltvajutuse eest.
+router.post('/lisa-puuduvad', noudaLiige, async (req, res) => {
+  const op = req.body.op_id;
+  if (!opOk(op)) return res.json({ ok: false, veateade: 'Vigane päring' });
+  const read = (Array.isArray(req.body.read) ? req.body.read : []).slice(0, 40);
+  const c = await pool.connect();
+  const muutused = [];
+  try {
+    await c.query('BEGIN');
+    await c.query('SELECT pg_advisory_xact_lock(7311, $1)', [req.lk]);
+    const vana = await c.query('SELECT tulemus FROM pere_toimingud WHERE op_id=$1', [op]);
+    if (vana.rows.length) { await c.query('ROLLBACK'); return res.json(Object.assign({ korduv: true }, vana.rows[0].tulemus)); }
+    const op2 = await opitud(c, req.lk);
+    const lisatud = [], juba = [];
+    for (const r of read) {
+      const nimi = tekst(r && r.nimi, 80);
+      if (!nimi) continue;
+      const n = P.norm(nimi);
+      const sama = await c.query('SELECT nimi FROM pere_kaubad WHERE leibkond_id=$1 AND nimi_norm=$2 AND NOT ostetud AND NOT kustutatud LIMIT 1', [req.lk, n]);
+      if (sama.rows.length) { juba.push(sama.rows[0].nimi); continue; }
+      const kogus = kogusVoi(r.kogus);
+      const ins = await c.query(`INSERT INTO pere_kaubad (id, leibkond_id, nimi, nimi_norm, kogus, yhik, markus, kategooria, lisas)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+        [crypto.randomBytes(12).toString('hex'), req.lk, nimi.charAt(0).toUpperCase() + nimi.slice(1), n, kogus, kogus != null ? tekst(r.yhik, 10) : '',
+          tekst(r.markus, 120), P.kategooria(nimi, op2), req.liige.nimi]);
+      muutused.push(kaupJson(ins.rows[0]));
+      lisatud.push(ins.rows[0].nimi);
+    }
+    const tul = { ok: true, lisatud, juba };
+    await c.query('INSERT INTO pere_toimingud (op_id, leibkond_id, tulemus) VALUES ($1,$2,$3)', [op, req.lk, JSON.stringify(tul)]);
+    await c.query('COMMIT');
+    if (muutused.length) saada(req.lk, 'read', { read: muutused, kes: req.liige.nimi });
+    res.json(tul);
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+});
+
+// ── Algne väike pereroogade valik (pere saab muuta, lisada ja peita) ──
+// liit = valmistoode, mille koostist me ei tea (allergia korral kontrolli pakendit); eraldatav = saab eraldi serveerida.
+const K = (nimi, kogus, yhik, lisa) => Object.assign({ nimi, kogus, yhik }, lisa || {});
+const ALGROAD = [
+  { nimi: 'Makaronid hakklihaga', aeg_min: 25, koostis: [K('makaronid', 400, 'g', { vasted: ['pasta', 'makaron'] }), K('hakkliha', 500, 'g'), K('sibul', 1, 'tk', { eraldatav: true }), K('või', 20, 'g', { pohi: false }), K('sool', null, '', { pohi: false })] },
+  { nimi: 'Kanapasta hapukoorekastmes', aeg_min: 30, koostis: [K('pasta', 400, 'g', { vasted: ['makaron', 'spagett'] }), K('kanafilee', 500, 'g', { vasted: ['kana'] }), K('hapukoor', 200, 'g'), K('küüslauk', 2, 'tk', { pohi: false }), K('riivjuust', 100, 'g', { vasted: ['juust'], eraldatav: true })] },
+  { nimi: 'Kotletid kartulipudruga', aeg_min: 45, koostis: [K('hakkliha', 500, 'g'), K('muna', 1, 'tk', { vasted: ['munad'] }), K('riivsai', 3, 'spl', { pohi: false }), K('sibul', 1, 'tk'), K('kartul', 1, 'kg'), K('piim', 1, 'dl'), K('või', 30, 'g', { pohi: false })] },
+  { nimi: 'Pannkoogid moosiga', aeg_min: 30, koostis: [K('nisujahu', 250, 'g', { vasted: ['jahu'] }), K('muna', 3, 'tk', { vasted: ['munad'] }), K('piim', 0.5, 'l'), K('moos', null, '', { liit: true, eraldatav: true }), K('õli', null, '', { pohi: false })] },
+  { nimi: 'Kanasupp', aeg_min: 50, koostis: [K('kanakoivad', 600, 'g', { vasted: ['kana'] }), K('kartul', 500, 'g'), K('porgand', 2, 'tk'), K('sibul', 1, 'tk', { eraldatav: false }), K('puljongikuubik', 1, 'tk', { liit: true, pohi: false })] },
+  { nimi: 'Kalapulgad kartulipudruga', aeg_min: 30, koostis: [K('kalapulgad', 1, 'pk', { liit: true }), K('kartul', 1, 'kg'), K('piim', 1, 'dl'), K('või', 30, 'g', { pohi: false }), K('kurk', 1, 'tk', { eraldatav: true })] },
+  { nimi: 'Kanatortillad', aeg_min: 25, koostis: [K('tortillad', 1, 'pk', { liit: true, vasted: ['tortilla'] }), K('kanafilee', 400, 'g', { vasted: ['kana'] }), K('tomat', 2, 'tk', { eraldatav: true }), K('kurk', 1, 'tk', { eraldatav: true }), K('riivjuust', 100, 'g', { vasted: ['juust'], eraldatav: true }), K('hapukoor', 200, 'g', { eraldatav: true })] },
+  { nimi: 'Hakklihakaste kartulitega', aeg_min: 40, koostis: [K('hakkliha', 500, 'g'), K('sibul', 1, 'tk'), K('hapukoor', 200, 'g'), K('nisujahu', 1, 'spl', { vasted: ['jahu'], pohi: false }), K('kartul', 1, 'kg')] },
+  { nimi: 'Ahjulõhe riisiga', aeg_min: 35, koostis: [K('lõhefilee', 500, 'g', { vasted: ['lõhe'] }), K('riis', 300, 'g'), K('sidrun', 1, 'tk', { pohi: false }), K('kurk', 1, 'tk', { eraldatav: true })] },
+  { nimi: 'Omlett', aeg_min: 15, portsjonid: 2, koostis: [K('munad', 4, 'tk', { vasted: ['muna'] }), K('piim', 1, 'dl'), K('sink', 100, 'g', { liit: true, eraldatav: true }), K('tomat', 1, 'tk', { eraldatav: true })] },
+  { nimi: 'Pelmeenid hapukoorega', aeg_min: 15, koostis: [K('pelmeenid', 800, 'g', { liit: true }), K('hapukoor', 200, 'g', { eraldatav: true }), K('till', null, '', { pohi: false, eraldatav: true })] },
+  { nimi: 'Spagetid bolognese', aeg_min: 40, koostis: [K('spagetid', 400, 'g', { vasted: ['spagett', 'pasta'] }), K('hakkliha', 500, 'g'), K('purustatud tomatid', 1, 'purk', { vasted: ['tomatikonserv'] }), K('sibul', 1, 'tk'), K('porgand', 1, 'tk')] }
+];
+
+// ── Leht ──
+const path = require('path');
+function leht(req, res) {
+  res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache');
+  res.sendFile(path.join(__dirname, '..', 'public', 'pere.html'));
+}
+
+module.exports = router;
+Object.assign(module.exports, { leht, valmis, _test: { ALGROAD, voogudes } });

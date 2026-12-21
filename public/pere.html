@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Mis meil puudu on?</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+<link rel="apple-touch-icon" href="/icons/pere-180.png">
+<link rel="manifest" href="/pere-manifest.json">
+<meta name="theme-color" content="#0d0f13">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Puudu">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #0d0f13; --bg2: #13161c; --bg3: #1e2128; --piir: rgba(255,255,255,0.08);
+    --tekst: #e2e8f0; --tekst2: #bbb; --tekst3: #7a8290;
+    --kuld: #c9a84c; --roheline: #4ade80; --oranz: #fb923c; --punane: #f87171; --sinine: #60a5fa;
+    --ohutsoon: env(safe-area-inset-bottom, 0px);
+  }
+  body.hele {
+    --bg: #f4f5f7; --bg2: #ffffff; --bg3: #eef0f3; --piir: rgba(0,0,0,0.10);
+    --tekst: #111827; --tekst2: #374151; --tekst3: #6b7280;
+    --kuld: #a5832a; --roheline: #15803d; --oranz: #c2410c; --punane: #b91c1c; --sinine: #1d4ed8;
+  }
+  html { -webkit-text-size-adjust: 100%; }
+  body { background: var(--bg); color: var(--tekst); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; min-height: 100vh;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 14px calc(110px + var(--ohutsoon)); max-width: 600px; margin: 0 auto; }
+  .peidus { display: none !important; }
+  button { font-family: inherit; cursor: pointer; }
+  input, select, textarea { font-family: inherit; font-size: 16px; } /* 16px: iPhone ei suumi sisestamisel */
+
+  .ylal { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .ylal .tagasi { color: var(--tekst3); text-decoration: none; font-size: 13px; }
+  .ylal h1 { font-size: 17px; font-weight: 800; flex: 1; }
+  .ylal h1 small { display: block; font-size: 11.5px; color: var(--tekst3); font-weight: 600; margin-top: 1px; }
+  .ikoon-nupp { background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); border-radius: 10px; width: 40px; height: 40px; font-size: 18px; display: inline-flex; align-items: center; justify-content: center; }
+
+  .tabid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--bg2); border: 0.5px solid var(--piir); border-radius: 12px; padding: 4px; margin-bottom: 12px; position: sticky; top: 0; z-index: 5; }
+  .tabid button { background: none; border: none; color: var(--tekst3); font-size: 13px; font-weight: 700; padding: 9px 4px; border-radius: 9px; }
+  .tabid button.on { background: var(--bg3); color: var(--tekst); }
+
+  .riba { font-size: 12.5px; border-radius: 10px; padding: 9px 12px; margin-bottom: 10px; line-height: 1.4; }
+  .riba.vork { background: rgba(251,146,60,0.12); color: var(--oranz); }
+  .riba.info { background: rgba(96,165,250,0.12); color: var(--sinine); }
+
+  .kaart { background: var(--bg2); border: 0.5px solid var(--piir); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .kaart h2 { font-size: 15px; font-weight: 800; margin-bottom: 8px; }
+  .abi { font-size: 12.5px; color: var(--tekst3); line-height: 1.45; }
+  .pea { display: flex; align-items: center; gap: 10px; }
+  .pea .suur { font-size: 26px; font-weight: 900; letter-spacing: -0.5px; flex: 1; }
+  .pea .suur span { color: var(--roheline); }
+  .nupp { background: var(--roheline); color: #052e16; border: none; border-radius: 11px; padding: 12px 14px; font-size: 15px; font-weight: 800; }
+  .nupp.hall { background: var(--bg3); color: var(--tekst); border: 0.5px solid var(--piir); }
+  .nupp.sinine { background: var(--sinine); color: #06142b; }
+  .nupp.punane { background: rgba(248,113,113,0.15); color: var(--punane); }
+  .nupp.lai { width: 100%; display: block; margin-top: 10px; }
+  .nupp:disabled { opacity: 0.5; }
+  .link { background: none; border: none; color: var(--sinine); font-size: 13px; font-weight: 700; padding: 6px 0; }
+
+  .kiibid { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .kiibid::-webkit-scrollbar { display: none; }
+  .kiip { flex: 0 0 auto; background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); border-radius: 20px; padding: 8px 12px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .kiip.on { background: rgba(74,222,128,0.15); border-color: var(--roheline); color: var(--roheline); }
+  .kiip .x { color: var(--punane); margin-left: 6px; }
+
+  .grupp { margin-bottom: 10px; }
+  .grupp-pea { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--tekst3); font-weight: 800; margin: 12px 2px 6px; }
+  .rida { display: flex; align-items: center; gap: 12px; background: var(--bg2); border: 0.5px solid var(--piir); border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; min-height: 52px; }
+  .rida .linnuke { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--tekst3); background: none; display: flex; align-items: center; justify-content: center; color: #052e16; font-size: 15px; font-weight: 900; }
+  .rida.ostetud .linnuke { background: var(--roheline); border-color: var(--roheline); }
+  .rida .sisu { flex: 1; min-width: 0; }
+  .rida .nimi { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+  .rida .lisa { font-size: 12.5px; color: var(--tekst3); margin-top: 2px; }
+  .rida .kogus { font-size: 14px; color: var(--tekst2); font-weight: 700; white-space: nowrap; }
+  .rida.ostetud .nimi { text-decoration: line-through; color: var(--tekst3); }
+  .ootel-silt { display: inline-block; font-size: 11px; color: var(--oranz); font-weight: 700; margin-left: 6px; }
+  body.poes .rida { min-height: 64px; padding: 12px 14px; }
+  body.poes .rida .linnuke { width: 34px; height: 34px; font-size: 19px; }
+  body.poes .rida .nimi { font-size: 18px; }
+  .kokku-pane { background: none; border: none; color: var(--tekst2); font-size: 13px; font-weight: 700; padding: 10px 2px; width: 100%; text-align: left; }
+
+  /* Lisamisriba — pöidla ulatuses all. iPhone'i klaviatuur ei tohi seda varjata (vt klaviatuuriParandus) */
+  #lisariba { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--bg2); border-top: 0.5px solid var(--piir);
+    padding: 10px 12px calc(10px + var(--ohutsoon)); will-change: transform; }
+  #lisariba .sees { max-width: 600px; margin: 0 auto; display: flex; gap: 8px; }
+  #lisariba input { flex: 1; min-width: 0; background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); border-radius: 12px; padding: 13px 14px; }
+  #lisariba button { flex: 0 0 auto; padding: 0 18px; }
+  body.klaviatuur #lisariba { padding-bottom: 10px; }
+
+  .varu-rida { background: var(--bg2); border: 0.5px solid var(--piir); border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; }
+  .varu-rida .yl { display: flex; gap: 8px; align-items: baseline; }
+  .varu-rida .nimi { flex: 1; font-size: 15.5px; font-weight: 700; }
+  .varu-rida .kogus { font-size: 12.5px; color: var(--tekst3); }
+  .olekud { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 8px; }
+  .olekud button { background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst2); border-radius: 9px; padding: 9px 4px; font-size: 13px; font-weight: 700; }
+  .olekud button.on.olemas { background: rgba(74,222,128,0.15); border-color: var(--roheline); color: var(--roheline); }
+  .olekud button.on.kontrolli { background: rgba(251,146,60,0.15); border-color: var(--oranz); color: var(--oranz); }
+  .olekud button.on.otsas { background: rgba(248,113,113,0.15); border-color: var(--punane); color: var(--punane); }
+  .marge { font-size: 11.5px; padding: 2px 7px; border-radius: 10px; font-weight: 700; white-space: nowrap; }
+  .marge.olemas { background: rgba(74,222,128,0.14); color: var(--roheline); }
+  .marge.kontrolli { background: rgba(251,146,60,0.14); color: var(--oranz); }
+  .marge.puudu, .marge.otsas { background: rgba(248,113,113,0.14); color: var(--punane); }
+  .marge.hall { background: var(--bg3); color: var(--tekst3); }
+
+  .roog { background: var(--bg2); border: 0.5px solid var(--piir); border-radius: 14px; padding: 13px 14px; margin-bottom: 8px; width: 100%; text-align: left; color: var(--tekst); display: block; }
+  .roog .silt { font-size: 11px; font-weight: 800; color: var(--roheline); text-transform: uppercase; letter-spacing: 0.5px; }
+  .roog .nimi { font-size: 17px; font-weight: 800; margin: 3px 0; }
+  .roog .info { font-size: 12.5px; color: var(--tekst3); line-height: 1.45; }
+  .roog .kohandus { font-size: 12.5px; color: var(--sinine); margin-top: 4px; }
+  .roog.keelatud { opacity: 0.55; }
+  .roog.keelatud .nimi { font-size: 15px; }
+  .samm { display: inline-flex; align-items: center; gap: 10px; }
+  .samm button { width: 38px; height: 38px; border-radius: 10px; background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); font-size: 20px; font-weight: 800; }
+  .samm b { font-size: 18px; min-width: 24px; text-align: center; }
+  .koostis-rida { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 0.5px solid var(--piir); font-size: 14.5px; }
+  .koostis-rida:last-child { border-bottom: none; }
+  .koostis-rida .n { flex: 1; }
+  .koostis-rida .n small { color: var(--tekst3); display: block; font-size: 12px; }
+  .jagub { display: flex; gap: 6px; margin-top: 6px; }
+  .jagub button { flex: 1; padding: 8px; border-radius: 9px; border: 0.5px solid var(--piir); background: var(--bg3); color: var(--tekst); font-weight: 700; font-size: 13px; }
+
+  /* Alumine leht (sheet) */
+  #kate { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
+  #leht { background: var(--bg2); width: 100%; max-width: 600px; max-height: 88vh; overflow-y: auto; border-radius: 18px 18px 0 0;
+    padding: 16px 16px calc(20px + var(--ohutsoon)); -webkit-overflow-scrolling: touch; }
+  #leht h3 { font-size: 17px; font-weight: 800; margin-bottom: 10px; padding-right: 30px; }
+  #leht .sulge { position: sticky; top: 0; float: right; margin: -6px -6px 0 0; }
+  label.silt { display: block; font-size: 11px; color: var(--tekst3); text-transform: uppercase; letter-spacing: 0.5px; margin: 10px 0 4px; font-weight: 700; }
+  .vali { background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); border-radius: 10px; padding: 11px; width: 100%; }
+  textarea.vali { min-height: 80px; resize: vertical; }
+  .kaks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kolm { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 6px; }
+  .mark { display: flex; align-items: center; gap: 10px; padding: 9px 0; font-size: 15px; border-bottom: 0.5px solid var(--piir); }
+  .mark input[type=checkbox] { width: 22px; height: 22px; flex: 0 0 auto; accent-color: #4ade80; }
+  .mark .vali { padding: 8px; }
+  .nupud { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .nupud .nupp { flex: 1; }
+
+  #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(86px + var(--ohutsoon)); z-index: 60; background: #1f2937; color: #fff;
+    border-radius: 12px; padding: 12px 14px; font-size: 14px; display: flex; gap: 14px; align-items: center; max-width: calc(100% - 24px); box-shadow: 0 6px 24px rgba(0,0,0,0.35); }
+  #toast button { background: none; border: none; color: #4ade80; font-weight: 800; font-size: 14px; white-space: nowrap; }
+  .tsentris { text-align: center; padding: 30px 10px; }
+  .tsentris .suur-ikoon { font-size: 42px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="ylal">
+  <a class="tagasi" id="tagasiLink" href="/tootaja">‹ Royal</a>
+  <h1>Mis meil puudu on?<small id="pereNimi"></small></h1>
+  <button class="ikoon-nupp" id="pereNupp" title="Pere ja kutse" aria-label="Pere ja kutse">👪</button>
+</div>
+
+<div id="algus" class="kaart tsentris"><div class="abi">Laadin…</div></div>
+
+<div id="app" class="peidus">
+  <nav class="tabid" id="tabid">
+    <button data-v="nimekiri" class="on">Poenimekiri</button>
+    <button data-v="varu">Kodus olemas</button>
+    <button data-v="sook">Mis täna süüa?</button>
+  </nav>
+  <div id="sunkRiba" class="riba vork peidus"></div>
+
+  <!-- 1. POENIMEKIRI -->
+  <section id="v-nimekiri">
+    <div class="kaart">
+      <div class="pea">
+        <div class="suur" id="ostaVeel">Osta veel <span>0</span></div>
+        <button class="ikoon-nupp" id="jagaNupp" aria-label="Jaga">↗</button>
+      </div>
+      <button class="nupp lai" id="poodiNupp">🛒 Poodi</button>
+      <button class="nupp lai hall peidus" id="valmisNupp">✓ Valmis — tagasi nimekirja</button>
+    </div>
+    <div id="tavalisedKast" class="kaart">
+      <div class="pea" style="margin-bottom:8px"><b style="flex:1;font-size:13px">Meie tavalised</b><button class="link" id="tavMuuda">Muuda</button></div>
+      <div class="kiibid" id="tavalised"></div>
+    </div>
+    <div id="nimekiri"></div>
+    <div id="ostetudKast"></div>
+  </section>
+
+  <!-- 2. KODUS OLEMAS -->
+  <section id="v-varu" class="peidus">
+    <div class="kaart">
+      <div class="pea">
+        <div style="flex:1"><h2 style="margin:0">Kodus olemas</h2><div class="abi">Abimees, mitte täpne ladu. Muuda olekut ühe puudutusega.</div></div>
+      </div>
+      <label class="nupp lai sinine" style="text-align:center">📷 Lisa tšekk või e-poe tellimus
+        <input type="file" id="tsekkFail" accept="image/*,application/pdf" style="display:none">
+      </label>
+      <div id="tsekkTeade" class="abi" style="margin-top:8px"></div>
+    </div>
+    <div id="tellimused"></div>
+    <div class="kiibid" id="varuFilter" style="margin-bottom:8px">
+      <button class="kiip on" data-f="koik">Kõik</button>
+      <button class="kiip" data-f="kontrolli">Kontrolli</button>
+      <button class="kiip" data-f="otsas">Otsas</button>
+    </div>
+    <div id="varu"></div>
+    <div class="kaart">
+      <div style="display:flex;gap:8px">
+        <input class="vali" id="varuUus" placeholder="Lisa toode käsitsi, nt hapukoor" enterkeyhint="done">
+        <button class="nupp" id="varuLisa">Lisa</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. MIS TÄNA SÜÜA? -->
+  <section id="v-sook" class="peidus">
+    <div class="kaart">
+      <div class="pea" style="margin-bottom:6px"><h2 style="flex:1;margin:0">Kes täna söövad?</h2><button class="link" id="menuuSeaded">⚙ Menüü seaded</button></div>
+      <div class="kiibid" id="sojad" style="flex-wrap:wrap"></div>
+      <div id="profiiliKutse" class="abi peidus" style="margin-top:8px"></div>
+      <div class="pea" style="margin-top:12px">
+        <div style="flex:1" class="abi">Sööjaid</div>
+        <div class="samm"><button id="sojaidMiinus">−</button><b id="sojaid">0</b><button id="sojaidPluss">+</button></div>
+      </div>
+      <label class="silt">Aega on</label>
+      <div class="kiibid" id="ajad">
+        <button class="kiip on" data-a="">Pole vahet</button>
+        <button class="kiip" data-a="20">kuni 20 min</button>
+        <button class="kiip" data-a="30">kuni 30 min</button>
+        <button class="kiip" data-a="45">kuni 45 min</button>
+      </div>
+      <button class="nupp lai" id="soovitaNupp">Mis täna süüa?</button>
+    </div>
+    <div id="soovitused"></div>
+  </section>
+</div>
+
+<div id="lisariba" class="peidus">
+  <form class="sees" id="lisaVorm" autocomplete="off">
+    <input id="lisaSisend" placeholder="Lisa, nt piim 2 l" enterkeyhint="send" autocapitalize="sentences" aria-label="Lisa kaup">
+    <button class="nupp" type="submit">Lisa</button>
+  </form>
+</div>
+
+<div id="kate" class="peidus"><div id="leht"></div></div>
+<div id="toast" class="peidus"><span id="toastTekst"></span><button id="toastNupp"></button></div>
+
+<script src="/pere-loogika.js"></script>
+<script src="/aipilt.js"></script>
+<script>
+(function () {
+  'use strict';
+  if (localStorage.getItem('teema') === 'hele') document.body.classList.add('hele');
+
+  // ── Abid ──────────────────────────────────────────────────────────────
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function uid() {
+    try { if (crypto.randomUUID) return crypto.randomUUID().replace(/-/g, '').slice(0, 24); } catch (e) {}
+    return (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 24);
+  }
+  function kell(iso) { var d = new Date(iso); return isNaN(d) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function kgt(k, y) { return PERE.koguseTekst(k, y); }
+  function paevaTekst(kp, tana) {
+    if (!kp) return 'pole veel tehtud';
+    var vahe = PERE.paev(tana) - PERE.paev(kp);
+    if (vahe === 0) return 'täna'; if (vahe === 1) return 'eile'; if (vahe < 7) return vahe + ' päeva tagasi';
+    return PERE.kpEesti(kp);
+  }
+  var YHIKUD = ['', 'tk', 'l', 'dl', 'ml', 'kg', 'g', 'pk', 'purk', 'pudel', 'karp', 'kott', 'kimp'];
+  function yhikVal(v) { return '<select class="vali" name="yhik">' + YHIKUD.concat(YHIKUD.indexOf(v) === -1 && v ? [v] : []).map(function (u) { return '<option value="' + esc(u) + '"' + (u === (v || '') ? ' selected' : '') + '>' + (u || '—') + '</option>'; }).join('') + '</select>'; }
+
+  var toastTaimer = null;
+  function toast(tekst, nupuTekst, kui) {
+    $('toastTekst').textContent = tekst;
+    var n = $('toastNupp');
+    n.textContent = nupuTekst || ''; n.classList.toggle('peidus', !nupuTekst);
+    n.onclick = function () { $('toast').classList.add('peidus'); if (kui) kui(); };
+    $('toast').classList.remove('peidus');
+    clearTimeout(toastTaimer);
+    toastTaimer = setTimeout(function () { $('toast').classList.add('peidus'); }, nupuTekst ? 6000 : 3000);
+  }
+  function leht(html) {
+    $('leht').innerHTML = '<button class="ikoon-nupp sulge" data-sulge aria-label="Sulge">✕</button>' + html;
+    $('kate').classList.remove('peidus');
+    $('leht').scrollTop = 0;
+  }
+  function sulgeLeht() { $('kate').classList.add('peidus'); $('leht').innerHTML = ''; }
+  $('kate').addEventListener('click', function (e) { if (e.target === $('kate') || e.target.closest('[data-sulge]')) sulgeLeht(); });
+  async function kopeeri(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch (e) {
+      var a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (x) {} a.remove(); return ok;
+    }
+  }
+
+  // ── Konto ja API ──────────────────────────────────────────────────────
+  // Kasutame olemasolevat Royal sisselogimist: admin (Ralf) või töötaja PIN-konto. Uut kontot ei looda.
+  var KUTSE = (location.pathname.match(/^\/pere\/kutse\/([a-f0-9]{32})$/) || [])[1] || null;
+  var TOKEN = '';
+  var mina = null;            // /mina vastus
+  async function api(tee, seaded, aeg) {
+    seaded = seaded || {};
+    seaded.headers = Object.assign({ 'x-session-token': TOKEN }, seaded.headers || {});
+    if (seaded.json !== undefined) { seaded.headers['Content-Type'] = 'application/json'; seaded.body = JSON.stringify(seaded.json); delete seaded.json; }
+    var ctrl = new AbortController(); var t = setTimeout(function () { ctrl.abort(); }, aeg || 15000);
+    seaded.signal = ctrl.signal;
+    try {
+      var r = await fetch('/api/pere' + tee, seaded);
+      clearTimeout(t);
+      var j = await r.json().catch(function () { return { ok: false, veateade: 'Vigane vastus' }; });
+      j._s = r.status;
+      if (r.status === 403 && j.pole_liige && mina && mina.liige) { naitaPoleLiige(); }
+      return j;
+    } catch (e) { clearTimeout(t); return { ok: false, _vork: true, veateade: 'Võrguühendus puudub' }; }
+  }
+
+  // ── Võrguta töö: vahemälu + ootel muudatuste järjekord ──
+  var V = 'pere_v1_', Q = 'pere_q_v1';
+  var olek = { read: {}, tavalised: [], aeg: null, varu: null, tellimused: [], maitsed: null };
+  var jarjekord = [];
+  try { jarjekord = JSON.parse(localStorage.getItem(Q) || '[]'); } catch (e) { jarjekord = []; }
+  function salvestaJarjekord() { try { localStorage.setItem(Q, JSON.stringify(jarjekord)); } catch (e) {} }
+  function salvestaVahemalu() {
+    if (!mina || !mina.konto) return;
+    try { localStorage.setItem(V + mina.konto.kasutaja, JSON.stringify({ read: olek.read, tavalised: olek.tavalised, aeg: olek.aeg, varu: olek.varu, maitsed: olek.maitsed, mina: mina })); } catch (e) {}
+  }
+  function laeVahemalu(kasutaja) {
+    try { var c = JSON.parse(localStorage.getItem(V + kasutaja) || 'null'); if (c) { olek.read = c.read || {}; olek.tavalised = c.tavalised || []; olek.aeg = c.aeg; olek.varu = c.varu; olek.maitsed = c.maitsed; return c; } } catch (e) {}
+    return null;
+  }
+  var vorkuOn = navigator.onLine !== false;
+  var saadan = false;
+  function ootelRead() { var s = {}; jarjekord.forEach(function (t) { if (t.id) s[t.id] = true; }); return s; }
+
+  function lisaToiming(t, vaikne) {
+    t.op_id = 'op-' + uid();
+    if (vaikne) t._vaikne = true;
+    rakendaKohapeal(t);
+    jarjekord.push(t);
+    salvestaJarjekord();
+    joonistaNimekiri();
+    saada();
+  }
+  // Muudatus kohe ekraanile (ka ilma võrguta)
+  function rakendaKohapeal(t) {
+    var r = t.id && olek.read[t.id];
+    var nyyd = new Date().toISOString();
+    if (t.tyyp === 'lisa') {
+      var v = t.valjad || {};
+      olek.read[t.id] = { id: t.id, nimi: v.nimi, kogus: v.kogus == null ? null : v.kogus, yhik: v.yhik || '', markus: v.markus || '',
+        kategooria: v.kategooria || PERE.kategooria(v.nimi, olek.opitud), ostetud: false, kustutatud: false, loodud: nyyd, versioon: 0, lisas: mina && mina.liige ? mina.liige.nimi : '' };
+    } else if (t.tyyp === 'tavaline_lisa') {
+      var tv = olek.tavalised.find(function (x) { return x.id === t.tavaline_id; });
+      if (tv) olek.read[t.id] = { id: t.id, nimi: tv.nimi, kogus: tv.kogus, yhik: tv.yhik, markus: '', kategooria: tv.kategooria, ostetud: false, kustutatud: false, loodud: nyyd, versioon: 0 };
+    } else if (t.tyyp === 'muuda' && r) {
+      Object.keys(t.valjad).forEach(function (k) { r[k] = t.valjad[k]; });
+    } else if (t.tyyp === 'ostetud' && r) {
+      r.ostetud = !!t.ostetud; r.ostetud_aeg = t.ostetud ? nyyd : null; r.ostetud_kes = t.ostetud && mina && mina.liige ? mina.liige.nimi : null;
+    } else if (t.tyyp === 'kustuta' && r) {
+      r.kustutatud = true;
+    } else if (t.tyyp === 'eemalda_ostetud') {
+      (t.ids || []).forEach(function (id) { if (olek.read[id]) olek.read[id].kustutatud = true; });
+    }
+  }
+  async function saada() {
+    if (saadan || !jarjekord.length) { joonistaSunk(); return; }
+    saadan = true;
+    try {
+      while (jarjekord.length) {
+        var partii = jarjekord.slice(0, 40);
+        var r = await api('/toimingud', { method: 'POST', json: { toimingud: partii.map(function (t) { var c = Object.assign({}, t); delete c._vaikne; return c; }) } }, 20000);
+        if (!r.ok) { vorkuOn = !r._vork ? vorkuOn : false; break; }
+        vorkuOn = true;
+        var juba = [];
+        r.tulemused.forEach(function (tul) {
+          var t = partii.find(function (x) { return x.op_id === tul.op_id; });
+          if (!t) return;
+          if (tul.proovi_uuesti) return;               // jääb järjekorda
+          jarjekord = jarjekord.filter(function (x) { return x.op_id !== tul.op_id; });
+          if (tul.rida) olek.read[tul.rida.id] = tul.rida;
+          if (tul.olemas) {
+            // Teine pereliige lisas sama toote vahepeal — näita olemasolevat rida, ära liida
+            delete olek.read[t.id];
+            olek.read[tul.olemas.id] = tul.olemas;
+            if (t._vaikne) juba.push(tul.olemas.nimi); else naitaJubaNimekirjas(tul.olemas);
+          }
+          if (tul.puudub && t.id) delete olek.read[t.id];
+        });
+        salvestaJarjekord();
+        if (juba.length) toast('Juba nimekirjas: ' + juba.join(', '));
+        if (r.tulemused.some(function (x) { return x.proovi_uuesti; })) break;
+      }
+    } finally {
+      saadan = false;
+      joonistaNimekiri();
+      salvestaVahemalu();
+    }
+    if (!jarjekord.length) laadiNimekiri(true);
+  }
+  window.addEventListener('online', function () { vorkuOn = true; saada(); laadiNimekiri(true); });
+  window.addEventListener('offline', function () { vorkuOn = false; joonistaSunk(); });
+  setInterval(function () { if (jarjekord.length) saada(); }, 10000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && mina && mina.liige) { saada(); laadiNimekiri(true); if (aktiivne === 'varu') laadiVaru(); } });
+
+  function joonistaSunk() {
+    var el = $('sunkRiba');
+    var ootel = jarjekord.length;
+    if (!vorkuOn || (ootel && !saadan && !vorkuOn)) {
+      el.className = 'riba vork';
+      el.innerHTML = '📡 Võrguühendus puudub — näed viimati laaditud nimekirja' + (olek.aeg ? ' (' + kell(olek.aeg) + ')' : '') + '.'
+        + (ootel ? '<br><b>' + ootel + ' muudatus' + (ootel === 1 ? '' : 't') + ' ootab saatmist</b> — saadan, kui levi tagasi tuleb.' : '');
+    } else if (ootel) {
+      el.className = 'riba info';
+      el.textContent = '⏳ Saadan ' + ootel + ' muudatus' + (ootel === 1 ? 't' : 't') + '…';
+    } else { el.className = 'riba peidus'; }
+  }
+
+  // ── Reaalajas uuendused ──
+  var voog = null;
+  function avaVoog() {
+    if (voog) voog.close();
+    if (!window.EventSource) return;
+    voog = new EventSource('/api/pere/voog?_token=' + encodeURIComponent(TOKEN));
+    voog.addEventListener('tere', function () { vorkuOn = true; joonistaSunk(); saada(); laadiNimekiri(true); });
+    voog.addEventListener('read', function (e) {
+      var d = {}; try { d = JSON.parse(e.data); } catch (x) {}
+      var ootel = ootelRead();
+      (d.read || []).forEach(function (r) {
+        var kohalik = olek.read[r.id];
+        if (ootel[r.id]) return;          // minu saatmata muudatus jääb ekraanile, kuni see on kohale jõudnud
+        if (!kohalik || (r.versioon || 0) >= (kohalik.versioon || 0)) olek.read[r.id] = r;
+      });
+      joonistaNimekiri(); salvestaVahemalu();
+    });
+    voog.addEventListener('tavalised', function () { laadiNimekiri(true); });
+    voog.addEventListener('varu', function () { if (olek.varu !== null) laadiVaru(); });
+    voog.addEventListener('maitsed', function () { if (olek.maitsed) laadiMaitsed(); });
+    voog.addEventListener('liikmed', function () { laadiMina(); });
+    voog.onerror = function () { if (!navigator.onLine) { vorkuOn = false; joonistaSunk(); } };
+  }
+
+  // ── ALGUS: sisselogimine, kutse, pere ──
+  function naitaAlgus(html) { $('algus').innerHTML = html; $('algus').classList.remove('peidus'); $('app').classList.add('peidus'); $('lisariba').classList.add('peidus'); }
+  function naitaPoleLiige() {
+    if (voog) { voog.close(); voog = null; }
+    mina = { konto: mina && mina.konto, liige: null };
+    naitaAlgus('<div class="suur-ikoon">🔒</div><h2>Sul pole ligipääsu</h2><p class="abi" style="margin-top:6px">Sind on perest eemaldatud või kutse ei kehti. Küsi pereliikmelt uus kutselink.</p>');
+  }
+  function sisselogimisVorm(tekst) {
+    naitaAlgus('<div class="suur-ikoon">🛒</div><h2>Logi sisse oma Royal kontoga</h2>'
+      + '<p class="abi" style="margin:6px 0 12px">' + esc(tekst || 'Pere nimekirja näevad ainult pere liikmed.') + '</p>'
+      + '<form id="pinVorm"><input class="vali" id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN-kood" style="text-align:center;font-size:22px;letter-spacing:4px">'
+      + '<button class="nupp lai" type="submit">Logi sisse</button><div id="pinViga" class="abi" style="color:var(--punane);margin-top:8px"></div></form>');
+    $('pinVorm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      try {
+        var r = await (await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: $('pin').value }) })).json();
+        if (!r.ok) { $('pinViga').textContent = r.veateade || 'Vale PIN-kood'; return; }
+        localStorage.setItem('workerToken', r.token);
+        TOKEN = r.token; kaivita();
+      } catch (x) { $('pinViga').textContent = 'Võrguühendus puudub'; }
+    });
+  }
+  async function valiToken() {
+    // Admin (Ralf) eelistatud, siis töötaja konto. Kontrollime, et token kehtib.
+    var list = [localStorage.getItem('adminToken'), localStorage.getItem('workerToken')].filter(Boolean);
+    for (var i = 0; i < list.length; i++) {
+      TOKEN = list[i];
+      var r = await api('/mina');
+      if (r._vork) return { vork: true };
+      if (r.ok) return r;
+    }
+    TOKEN = '';
+    return null;
+  }
+  async function kaivita() {
+    var r = TOKEN ? await api('/mina') : await valiToken();
+    if (r && r._vork || r && r.vork) {
+      // Võrguta avamine: viimati teadaolev konto ja nimekiri vahemälust
+      var viimane = localStorage.getItem('pere_viimane');
+      TOKEN = TOKEN || localStorage.getItem('adminToken') || localStorage.getItem('workerToken') || '';
+      var c = viimane ? laeVahemalu(viimane) : null;
+      if (c && c.mina) { mina = c.mina; vorkuOn = false; avaApp(); return; }
+      naitaAlgus('<div class="suur-ikoon">📡</div><h2>Võrguühendus puudub</h2><p class="abi">Ava leht uuesti, kui levi on tagasi.</p>');
+      return;
+    }
+    if (!r || !r.ok) { sisselogimisVorm(KUTSE ? 'Sind kutsuti pere ühisesse poenimekirja. Logi sisse oma kontoga, siis saad liituda.' : ''); return; }
+    mina = r;
+    $('tagasiLink').href = r.konto.kasutaja === 'admin' ? '/admin' : '/tootaja';
+    localStorage.setItem('pere_viimane', r.konto.kasutaja);
+    if (KUTSE) return naitaKutse();
+    if (!r.liige) {
+      if (r.saab_luua) {
+        naitaAlgus('<div class="suur-ikoon">👪</div><h2>Loo pere ühine nimekiri</h2><p class="abi" style="margin:6px 0 10px">Pärast loomist saad kopeerida kutselingi teisele täiskasvanule.</p>'
+          + '<label class="silt">Pere nimi</label><input class="vali" id="uusPere" value="Meie pere">'
+          + '<label class="silt">Sinu nimi</label><input class="vali" id="uusMina" value="Ralf">'
+          + '<button class="nupp lai" id="looPere">Loo pere</button>');
+        $('looPere').onclick = async function () {
+          var x = await api('/leibkond', { method: 'POST', json: { nimi: $('uusPere').value, minu_nimi: $('uusMina').value } });
+          if (!x.ok) return toast(x.veateade || 'Ei õnnestunud');
+          kaivita();
+        };
+      } else {
+        naitaAlgus('<div class="suur-ikoon">👪</div><h2>Sa pole veel üheski peres</h2><p class="abi" style="margin-top:6px">Küsi pereliikmelt kutselink ja ava see oma telefonis.</p>');
+      }
+      return;
+    }
+    laeVahemalu(r.konto.kasutaja);
+    avaApp();
+  }
+  async function naitaKutse() {
+    var k = await api('/kutse/' + KUTSE);
+    var edasi = function () { history.replaceState(null, '', '/pere'); KUTSE = null; kaivita(); };
+    if (!k.ok) {
+      naitaAlgus('<div class="suur-ikoon">⛔</div><h2>Kutse ei kehti</h2><p class="abi" style="margin-top:6px">' + esc(k.veateade || '') + '</p>'
+        + (mina.liige ? '<button class="nupp lai" id="edasi">Ava minu nimekiri</button>' : ''));
+      if ($('edasi')) $('edasi').onclick = edasi;
+      return;
+    }
+    if (k.juba_liige) return edasi();   // sama link viib otse ühisele nimekirjale
+    if (k.teises_peres) { naitaAlgus('<div class="suur-ikoon">👪</div><h2>Sa oled juba teise pere liige</h2><p class="abi">Ühe kontoga saab olla ühes peres.</p>'); return; }
+    naitaAlgus('<div class="suur-ikoon">👪</div><h2>Liitu: ' + esc(k.pere) + '</h2><p class="abi" style="margin:6px 0 10px">Näed ja muudad pere ühist poenimekirja, koduvaru ja õhtusöögi plaani.</p>'
+      + '<label class="silt">Sinu nimi peres</label><input class="vali" id="liituNimi" value="' + esc(k.konto_nimi) + '">'
+      + '<button class="nupp lai" id="liitu">Liitu perega</button>');
+    $('liitu').onclick = async function () {
+      var x = await api('/kutse/' + KUTSE + '/liitu', { method: 'POST', json: { nimi: $('liituNimi').value } });
+      if (!x.ok) return toast(x.veateade || 'Liitumine ei õnnestunud');
+      edasi();
+    };
+  }
+  async function laadiMina() {
+    var r = await api('/mina');
+    if (r.ok && r.liige) { mina = r; $('pereNimi').textContent = r.leibkond.nimi; salvestaVahemalu(); }
+    else if (r.ok && !r.liige) naitaPoleLiige();
+  }
+  function avaApp() {
+    $('algus').classList.add('peidus');
+    $('app').classList.remove('peidus');
+    $('pereNimi').textContent = mina.leibkond ? mina.leibkond.nimi : '';
+    joonistaNimekiri();
+    joonistaSunk();
+    var p = new URLSearchParams(location.search);
+    valiVaade(p.get('vaade') === 'varu' || p.get('vaade') === 'sook' ? p.get('vaade') : 'nimekiri');
+    if (p.get('vaade') === 'poodi') seaPoes(true);
+    if (p.get('lisa')) setTimeout(function () { $('lisaSisend').focus(); }, 300);
+    laadiNimekiri();
+    saada();
+    avaVoog();
+  }
+
+  // ── Vaated ──
+  var aktiivne = 'nimekiri';
+  function valiVaade(v) {
+    aktiivne = v;
+    Array.prototype.forEach.call(document.querySelectorAll('#tabid button'), function (b) { b.classList.toggle('on', b.dataset.v === v); });
+    ['nimekiri', 'varu', 'sook'].forEach(function (x) { $('v-' + x).classList.toggle('peidus', x !== v); });
+    $('lisariba').classList.toggle('peidus', v !== 'nimekiri' || document.body.classList.contains('poes'));
+    if (v === 'varu') { joonistaVaru(); laadiVaru(); }
+    if (v === 'sook') { joonistaSojad(); laadiMaitsed(); }
+    window.scrollTo(0, 0);
+  }
+  $('tabid').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) valiVaade(b.dataset.v); });
+
+  // ═══ 1. POENIMEKIRI ═══
+  async function laadiNimekiri(vaikselt) {
+    var r = await api('/nimekiri');
+    if (!r.ok) { if (r._vork) { vorkuOn = false; joonistaSunk(); } return; }
+    vorkuOn = true;
+    var ootel = ootelRead(), uus = {};
+    r.read.forEach(function (x) { uus[x.id] = x; });
+    // Saatmata kohalikud muudatused jäävad peale
+    Object.keys(olek.read).forEach(function (id) { if (ootel[id]) uus[id] = olek.read[id]; });
+    olek.read = uus; olek.tavalised = r.tavalised; olek.opitud = r.opitud; olek.aeg = r.aeg;
+    joonistaNimekiri(); salvestaVahemalu();
+  }
+  function nahtavad() { return Object.keys(olek.read).map(function (k) { return olek.read[k]; }).filter(function (r) { return r && !r.kustutatud; }); }
+  var ostetudLahti = false, tavMuudan = false;
+  function rea(r, ootel) {
+    var kog = kgt(r.kogus, r.yhik);
+    var lisa = [r.markus, r.ostetud && r.ostetud_kes ? 'ostis ' + r.ostetud_kes : ''].filter(Boolean).join(' · ');
+    return '<div class="rida' + (r.ostetud ? ' ostetud' : '') + '" data-id="' + esc(r.id) + '">'
+      + '<button class="linnuke" data-ost="' + esc(r.id) + '" aria-label="' + (r.ostetud ? 'Märgi ostmata' : 'Märgi ostetuks') + '">' + (r.ostetud ? '✓' : '') + '</button>'
+      + '<div class="sisu" data-muuda="' + esc(r.id) + '"><div class="nimi">' + esc(r.nimi) + (ootel[r.id] ? '<span class="ootel-silt">⏳ ootab saatmist</span>' : '') + '</div>'
+      + (lisa ? '<div class="lisa">' + esc(lisa) + '</div>' : '') + '</div>'
+      + (kog ? '<div class="kogus" data-muuda="' + esc(r.id) + '">' + esc(kog) + '</div>' : '') + '</div>';
+  }
+  function joonistaNimekiri() {
+    if (!mina || !mina.liige) return;
+    var koik = nahtavad(), ootel = ootelRead();
+    var osta = koik.filter(function (r) { return !r.ostetud; }), ost = koik.filter(function (r) { return r.ostetud; });
+    $('ostaVeel').innerHTML = osta.length ? 'Osta veel <span>' + osta.length + '</span>' : 'Kõik ostetud <span>✓</span>';
+    var grupid = {};
+    osta.forEach(function (r) { (grupid[r.kategooria || 'Muu'] = grupid[r.kategooria || 'Muu'] || []).push(r); });
+    var html = PERE.KATEGOORIAD.filter(function (k) { return grupid[k]; }).map(function (k) {
+      return '<div class="grupp"><div class="grupp-pea">' + esc(k) + '</div>' + grupid[k].sort(function (a, b) { return String(a.loodud).localeCompare(String(b.loodud)); }).map(function (r) { return rea(r, ootel); }).join('') + '</div>';
+    }).join('');
+    $('nimekiri').innerHTML = html || '<div class="kaart tsentris"><div class="suur-ikoon">🧺</div><div class="abi">Nimekiri on tühi. Kirjuta all näiteks „piim 2 l“ ja vajuta Enter.<br>Mitu rida korraga: kleebi need lahtrisse.</div></div>';
+    ost.sort(function (a, b) { return String(b.ostetud_aeg).localeCompare(String(a.ostetud_aeg)); });
+    $('ostetudKast').innerHTML = ost.length ? '<button class="kokku-pane" id="ostetudLyliti">' + (ostetudLahti ? '▾' : '▸') + ' Ostetud (' + ost.length + ')</button>'
+      + (ostetudLahti ? ost.map(function (r) { return rea(r, ootel); }).join('') + '<button class="nupp lai hall" id="eemaldaOstetud">Eemalda ostetud</button>' : '') : '';
+    // Meie tavalised
+    $('tavalised').innerHTML = olek.tavalised.length ? olek.tavalised.map(function (t) {
+      return '<button class="kiip" data-tav="' + t.id + '">+ ' + esc(t.nimi) + (t.kogus != null ? ' ' + esc(kgt(t.kogus, t.yhik)) : '') + (tavMuudan ? '<span class="x" data-tavx="' + t.id + '">✕</span>' : '') + '</button>';
+    }).join('') : '<span class="abi">Märgi püsikaup (piim, munad…) tavaliseks: puuduta rida nimekirjas → „⭐ Meie tavalistesse“.</span>';
+    $('tavMuuda').classList.toggle('peidus', !olek.tavalised.length);
+    $('tavMuuda').textContent = tavMuudan ? 'Valmis' : 'Muuda';
+    joonistaSunk();
+  }
+  $('ostetudKast').addEventListener('click', function (e) {
+    if (e.target.id === 'ostetudLyliti') { ostetudLahti = !ostetudLahti; joonistaNimekiri(); }
+    if (e.target.id === 'eemaldaOstetud') {
+      var ids = nahtavad().filter(function (r) { return r.ostetud; }).map(function (r) { return r.id; });
+      lisaToiming({ tyyp: 'eemalda_ostetud', ids: ids });
+      toast('Ostetud read eemaldatud. Ostmata read jäid alles.');
+    }
+  });
+  function margiOstetuks(id) {
+    var r = olek.read[id]; if (!r) return;
+    var uus = !r.ostetud;
+    lisaToiming({ tyyp: 'ostetud', id: id, ostetud: uus });
+    if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {}
+    if (uus) toast(r.nimi + ' ostetud', 'Võta tagasi', function () { lisaToiming({ tyyp: 'ostetud', id: id, ostetud: false }); });
+  }
+  document.addEventListener('click', function (e) {
+    var o = e.target.closest('[data-ost]'); if (o) return margiOstetuks(o.dataset.ost);
+    var m = e.target.closest('[data-muuda]'); if (m && !document.body.classList.contains('poes')) return muudaRida(m.dataset.muuda);
+    if (m && document.body.classList.contains('poes')) return margiOstetuks(m.dataset.muuda);
+  });
+
+  // Kiire lisamine: Enter või „Lisa“, sisestus jääb fookusesse; mitu rida kleepides
+  function leiaOstmata(nimi) {
+    var n = PERE.norm(nimi);
+    return nahtavad().find(function (r) { return !r.ostetud && PERE.norm(r.nimi) === n; });
+  }
+  function lisaTekstist(t, vaikne) {
+    var r = PERE.loeRida(t);
+    if (!r) return null;
+    var olemas = leiaOstmata(r.nimi);
+    if (olemas) { if (!vaikne) naitaJubaNimekirjas(olemas, r); return olemas.nimi; }
+    lisaToiming({ tyyp: 'lisa', id: uid(), valjad: { nimi: r.nimi, kogus: r.kogus, yhik: r.yhik, markus: r.markus } }, vaikne);
+    return null;
+  }
+  $('lisaVorm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var s = $('lisaSisend');
+    var t = s.value.trim();
+    if (!t) return;
+    if (/\n/.test(t)) return lisaMitu(t);
+    lisaTekstist(t);
+    s.value = '';
+    s.focus();   // kohe järgmine rida
+  });
+  function lisaMitu(tekst) {
+    var read = PERE.loeRead(tekst), juba = [], n = 0;
+    read.forEach(function (r) {
+      var o = leiaOstmata(r.nimi);
+      if (o) { juba.push(o.nimi); return; }
+      lisaToiming({ tyyp: 'lisa', id: uid(), valjad: { nimi: r.nimi, kogus: r.kogus, yhik: r.yhik, markus: r.markus } }, true); n++;
+    });
+    $('lisaSisend').value = '';
+    toast('Lisatud ' + n + ' rida' + (juba.length ? ' · juba nimekirjas: ' + juba.join(', ') : ''));
+  }
+  $('lisaSisend').addEventListener('paste', function (e) {
+    var t = (e.clipboardData || window.clipboardData).getData('text');
+    if (t && /\n/.test(t.trim())) { e.preventDefault(); lisaMitu(t); }
+  });
+  function naitaJubaNimekirjas(r, uus) {
+    leht('<h3>' + esc(r.nimi) + ' on juba nimekirjas</h3><p class="abi">Praegu: <b>' + esc(kgt(r.kogus, r.yhik) || 'kogus märkimata') + '</b>' + (r.markus ? ' · ' + esc(r.markus) : '') + '. Muuda kogust või lisa eraldi rida (nt teine variant).</p>'
+      + '<div class="kaks" style="margin-top:8px"><div><label class="silt">Kogus</label><input class="vali" id="jKogus" inputmode="decimal" value="' + esc(r.kogus == null ? '' : r.kogus) + '"></div>'
+      + '<div><label class="silt">Ühik</label>' + yhikVal(r.yhik) + '</div></div>'
+      + '<div class="nupud"><button class="nupp" id="jSalv">Salvesta kogus</button><button class="nupp hall" id="jEraldi">Lisa eraldi rida</button></div>');
+    $('jSalv').onclick = function () {
+      lisaToiming({ tyyp: 'muuda', id: r.id, valjad: { kogus: PERE.arvuks($('jKogus').value), yhik: $('leht').querySelector('[name=yhik]').value } });
+      sulgeLeht();
+    };
+    $('jEraldi').onclick = function () {
+      var v = uus || { nimi: r.nimi, kogus: null, yhik: '', markus: '' };
+      var t = { tyyp: 'lisa', id: uid(), kontrolli_olemas: false, valjad: { nimi: v.nimi, kogus: v.kogus, yhik: v.yhik, markus: v.markus } };
+      lisaToiming(t); sulgeLeht();
+    };
+  }
+  function muudaRida(id) {
+    var r = olek.read[id]; if (!r) return;
+    var onTav = olek.tavalised.some(function (t) { return PERE.norm(t.nimi) === PERE.norm(r.nimi); });
+    leht('<h3>Muuda rida</h3>'
+      + '<label class="silt">Nimi</label><input class="vali" id="mNimi" value="' + esc(r.nimi) + '">'
+      + '<div class="kaks"><div><label class="silt">Kogus</label><input class="vali" id="mKogus" inputmode="decimal" value="' + esc(r.kogus == null ? '' : r.kogus) + '"></div>'
+      + '<div><label class="silt">Ühik</label>' + yhikVal(r.yhik) + '</div></div>'
+      + '<label class="silt">Märkus</label><input class="vali" id="mMarkus" value="' + esc(r.markus) + '" placeholder="nt laktoosivaba">'
+      + '<label class="silt">Kategooria</label><select class="vali" id="mKat">' + PERE.KATEGOORIAD.map(function (k) { return '<option' + (k === r.kategooria ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select>'
+      + '<div class="abi" style="margin-top:6px">' + (r.lisas ? 'Lisas ' + esc(r.lisas) : '') + '</div>'
+      + '<div class="nupud"><button class="nupp" id="mSalv">Salvesta</button></div>'
+      + '<div class="nupud"><button class="nupp hall" id="mTav"' + (onTav ? ' disabled' : '') + '>' + (onTav ? '⭐ On tavaliste hulgas' : '⭐ Meie tavalistesse') + '</button><button class="nupp punane" id="mKust">Kustuta</button></div>');
+    $('mSalv').onclick = function () {
+      var v = {}, nimi = $('mNimi').value.trim(), kogus = PERE.arvuks($('mKogus').value), yh = $('leht').querySelector('[name=yhik]').value;
+      if (nimi && nimi !== r.nimi) v.nimi = nimi;
+      if (kogus !== (r.kogus == null ? null : Number(r.kogus))) v.kogus = kogus;
+      if (yh !== (r.yhik || '')) v.yhik = yh;
+      if ($('mMarkus').value.trim() !== (r.markus || '')) v.markus = $('mMarkus').value.trim();
+      if ($('mKat').value !== r.kategooria) v.kategooria = $('mKat').value;
+      if (Object.keys(v).length) lisaToiming({ tyyp: 'muuda', id: id, valjad: v });   // ainult muudetud väljad
+      sulgeLeht();
+    };
+    $('mKust').onclick = function () {
+      lisaToiming({ tyyp: 'kustuta', id: id }); sulgeLeht();
+      toast(r.nimi + ' kustutatud');
+    };
+    $('mTav').onclick = async function () {
+      var x = await api('/tavalised', { method: 'POST', json: { nimi: r.nimi, kogus: r.kogus, yhik: r.yhik, kategooria: r.kategooria } });
+      if (!x.ok) return toast(x._vork ? 'Tavaliste muutmine vajab võrku' : (x.veateade || 'Ei õnnestunud'));
+      sulgeLeht(); toast('⭐ ' + r.nimi + ' on nüüd Meie tavaliste hulgas'); laadiNimekiri(true);
+    };
+  }
+  $('tavalised').addEventListener('click', async function (e) {
+    var x = e.target.closest('[data-tavx]');
+    if (x) { e.stopPropagation(); await api('/tavalised/' + x.dataset.tavx, { method: 'DELETE' }); laadiNimekiri(true); return; }
+    var b = e.target.closest('[data-tav]'); if (!b || tavMuudan) return;
+    var t = olek.tavalised.find(function (q) { return String(q.id) === b.dataset.tav; }); if (!t) return;
+    var o = leiaOstmata(t.nimi);
+    if (o) return naitaJubaNimekirjas(o);
+    lisaToiming({ tyyp: 'tavaline_lisa', id: uid(), tavaline_id: t.id });
+    toast('+ ' + t.nimi);
+  });
+  $('tavMuuda').onclick = function () { tavMuudan = !tavMuudan; joonistaNimekiri(); };
+
+  // „Poodi“ — lihtne vaade telefonile
+  function seaPoes(on) {
+    document.body.classList.toggle('poes', on);
+    $('poodiNupp').classList.toggle('peidus', on);
+    $('valmisNupp').classList.toggle('peidus', !on);
+    $('tavalisedKast').classList.toggle('peidus', on);
+    $('lisariba').classList.toggle('peidus', on || aktiivne !== 'nimekiri');
+    $('tabid').classList.toggle('peidus', on);
+    if (on) { try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {} }
+    window.scrollTo(0, 0);
+  }
+  $('poodiNupp').onclick = function () { seaPoes(true); };
+  $('valmisNupp').onclick = function () { seaPoes(false); };
+
+  // Jagamine: kutselink (pere looja) või nimekiri tekstina
+  function nimekiriTekstina() {
+    return nahtavad().filter(function (r) { return !r.ostetud; }).map(function (r) { return '• ' + r.nimi + (r.kogus != null || r.yhik ? ' ' + kgt(r.kogus, r.yhik) : '') + (r.markus ? ' (' + r.markus + ')' : ''); }).join('\n');
+  }
+  $('jagaNupp').onclick = function () {
+    var omanik = mina.liige && mina.liige.roll === 'omanik';
+    leht('<h3>Jaga</h3>'
+      + (omanik ? '<button class="nupp lai" id="jKutse">👪 Kutsu pereliige (kutselink)</button>' : '')
+      + '<button class="nupp lai hall" id="jTekst">📋 Saada nimekiri tekstina</button>');
+    if ($('jKutse')) $('jKutse').onclick = perekond;
+    $('jTekst').onclick = async function () {
+      var t = 'Poodi:\n' + nimekiriTekstina();
+      if (navigator.share) { try { await navigator.share({ text: t }); return sulgeLeht(); } catch (e) { if (e && e.name === 'AbortError') return; } }
+      toast(await kopeeri(t) ? 'Nimekiri kopeeritud' : 'Kopeerimine ei õnnestunud'); sulgeLeht();
+    };
+  };
+
+  // Pere: liikmed, kutselink, eemaldamine (ainult pere looja)
+  async function perekond() {
+    await laadiMina();
+    if (!mina || !mina.liige) return;
+    var omanik = mina.liige.roll === 'omanik';
+    var link = mina.kutse ? location.origin + '/pere/kutse/' + mina.kutse.voti : '';
+    leht('<h3>👪 ' + esc(mina.leibkond.nimi) + '</h3>'
+      + '<label class="silt">Pereliikmed</label>'
+      + mina.liikmed.map(function (l) {
+        return '<div class="mark"><span style="flex:1">' + esc(l.nimi) + (l.mina ? ' <span class="abi">(sina)</span>' : '') + (l.roll === 'omanik' ? ' <span class="marge hall">looja</span>' : '') + '</span>'
+          + (omanik && l.roll !== 'omanik' ? '<button class="nupp punane" data-eemalda="' + l.id + '" style="padding:7px 10px">Eemalda</button>' : '') + '</div>';
+      }).join('')
+      + (omanik ? '<label class="silt">Kutselink</label>'
+        + (link ? '<div class="abi" id="kLink" style="word-break:break-all;margin-bottom:6px">' + esc(link) + '</div><div class="abi">Liituja logib sisse oma Royal kontoga. Link üksi ligipääsu ei anna.</div>'
+          + '<div class="nupud"><button class="nupp" id="kKopeeri">Kopeeri link</button><button class="nupp punane" id="kTyhista">Tühista kutse</button></div>'
+          : '<div class="abi">Aktiivset kutset pole.</div><button class="nupp lai" id="kUus">Loo kutselink</button>') : '')
+      + '<label class="silt">Sinu nimi peres</label><div style="display:flex;gap:8px"><input class="vali" id="minuNimi" value="' + esc(mina.liige.nimi) + '"><button class="nupp hall" id="nimiSalv">OK</button></div>'
+      + '<label class="silt">Telefoni avakuvale</label><div class="abi">iPhone: Safari → Jaga ⬆ → „Lisa avakuvale“. Android: menüü ⋮ → „Lisa avakuvale“. Ikoon avab otse selle nimekirja.</div>');
+    if ($('kKopeeri')) $('kKopeeri').onclick = async function () { toast(await kopeeri(link) ? 'Kutselink kopeeritud' : 'Kopeeri link käsitsi'); };
+    if ($('kTyhista')) $('kTyhista').onclick = async function () { await api('/kutse', { method: 'DELETE' }); toast('Kutse tühistatud — vana link enam ei tööta'); perekond(); };
+    if ($('kUus')) $('kUus').onclick = async function () { var x = await api('/kutse', { method: 'POST' }); if (!x.ok) return toast(x.veateade || 'Ei õnnestunud'); await perekond(); };
+    $('nimiSalv').onclick = async function () { await api('/mina', { method: 'PATCH', json: { nimi: $('minuNimi').value } }); toast('Salvestatud'); laadiMina(); };
+    $('leht').querySelectorAll('[data-eemalda]').forEach(function (b) {
+      b.onclick = async function () {
+        if (!confirm('Eemaldada pereliige? Ta kaotab kohe ligipääsu nimekirjale.')) return;
+        var x = await api('/liikmed/' + b.dataset.eemalda, { method: 'DELETE' });
+        toast(x.ok ? 'Liige eemaldatud' : (x.veateade || 'Ei õnnestunud')); perekond();
+      };
+    });
+  }
+  $('pereNupp').onclick = function () { if (mina && mina.liige) perekond(); };
+
+  // iPhone'i klaviatuur: lisamisriba sõidab klaviatuuri kohale (visualViewport), et sisestus ja „Lisa“ jääksid nähtavale.
+  (function klaviatuuriParandus() {
+    var vv = window.visualViewport; if (!vv) return;
+    function seadista() {
+      var alt = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      $('lisariba').style.transform = alt > 0 ? 'translateY(-' + alt + 'px)' : '';
+      document.body.classList.toggle('klaviatuur', alt > 80);
+      $('toast').style.bottom = alt > 0 ? (alt + 80) + 'px' : '';
+    }
+    vv.addEventListener('resize', seadista); vv.addEventListener('scroll', seadista);
+    $('lisaSisend').addEventListener('focus', function () { setTimeout(seadista, 50); setTimeout(seadista, 350); });
+    $('lisaSisend').addEventListener('blur', function () { setTimeout(seadista, 50); });
+  })();
+
+  // ═══ 2. KODUS OLEMAS ═══
+  var varuFilter = 'koik';
+  async function laadiVaru() {
+    var r = await api('/varu');
+    if (!r.ok) { if (r._vork) { $('tsekkTeade').textContent = olek.varu ? 'Võrguühendus puudub — näed viimati laaditud varu.' : 'Võrguühendus puudub.'; } return; }
+    olek.varu = r.varu; olek.tellimused = r.tellimused; salvestaVahemalu(); joonistaVaru();
+  }
+  function joonistaVaru() {
+    var tel = (olek.tellimused || []).filter(function (t) { return t.olek === 'ootab'; });
+    $('tellimused').innerHTML = tel.map(function (t) {
+      return '<div class="kaart" style="border-color:var(--sinine)"><b>📦 ' + esc(t.pood || 'E-poe tellimus') + (t.kuupaev ? ' · ' + PERE.kpEesti(t.kuupaev) : '') + '</b>'
+        + '<div class="abi" style="margin:4px 0 8px">' + t.tooteid + ' toodet ootab kättesaamist: ' + esc(t.tooted.join(', ')) + (t.tooteid > t.tooted.length ? '…' : '') + '</div>'
+        + '<div class="nupud" style="margin-top:0"><button class="nupp" data-kohal="' + t.id + '">Kaup jõudis koju</button><button class="nupp hall" data-loobu="' + t.id + '">Loobu</button></div></div>';
+    }).join('');
+    var list = olek.varu || [];
+    if (olek.varu === null) { $('varu').innerHTML = '<div class="abi" style="padding:10px">Laadin…</div>'; return; }
+    var nyyd = Date.now();
+    list.forEach(function (v) { v.tegelik_olek = PERE.varuOlek(v, nyyd); });
+    var f = list.filter(function (v) { return varuFilter === 'koik' || v.tegelik_olek === varuFilter; });
+    if (!f.length) { $('varu').innerHTML = '<div class="kaart tsentris"><div class="abi">' + (list.length ? 'Siin pole praegu midagi.' : 'Koduvaru on tühi. Lisa tšekk või kirjuta toode all käsitsi.') + '</div></div>'; return; }
+    var grupid = {};
+    f.forEach(function (v) { (grupid[v.kategooria] = grupid[v.kategooria] || []).push(v); });
+    $('varu').innerHTML = PERE.KATEGOORIAD.filter(function (k) { return grupid[k]; }).map(function (k) {
+      return '<div class="grupp-pea">' + esc(k) + '</div>' + grupid[k].map(function (v) {
+        var o = v.tegelik_olek;
+        var kog = v.kogus != null ? kgt(v.kogus, v.yhik) : 'kogus teadmata';
+        var lisa = [];
+        if (o === 'kontrolli' && v.olek === 'olemas') lisa.push('pole ' + v.kontroll_paevi + ' päeva üle vaadatud');
+        if (v.paki_kuupaev) lisa.push('pakil ' + PERE.kpEesti(v.paki_kuupaev));
+        return '<div class="varu-rida"><div class="yl"><span class="nimi" data-varu="' + v.id + '">' + esc(v.nimi) + '</span><span class="kogus">' + esc(kog) + '</span></div>'
+          + (lisa.length ? '<div class="abi" style="margin-top:2px">' + esc(lisa.join(' · ')) + '</div>' : '')
+          + '<div class="olekud">' + ['olemas', 'kontrolli', 'otsas'].map(function (s) {
+            return '<button class="' + s + (o === s ? ' on' : '') + '" data-olek="' + s + '" data-vid="' + v.id + '">' + PERE.OLEKUD[s] + '</button>';
+          }).join('') + '</div></div>';
+      }).join('');
+    }).join('');
+  }
+  $('varuFilter').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-f]'); if (!b) return;
+    varuFilter = b.dataset.f;
+    Array.prototype.forEach.call(this.children, function (c) { c.classList.toggle('on', c === b); });
+    joonistaVaru();
+  });
+  $('v-varu').addEventListener('click', async function (e) {
+    var b = e.target.closest('[data-olek]');
+    if (b) {
+      var v = olek.varu.find(function (x) { return String(x.id) === b.dataset.vid; });
+      var uus = b.dataset.olek;
+      if (v) { v.olek = uus; if (uus === 'olemas') v.viimati_kontrollitud = new Date().toISOString(); if (uus === 'otsas') v.kogus = null; joonistaVaru(); }
+      var r = await api('/varu/' + b.dataset.vid, { method: 'PATCH', json: { olek: uus } });
+      if (!r.ok) { toast(r._vork ? 'Oleku muutmine vajab võrku' : (r.veateade || 'Ei õnnestunud')); laadiVaru(); return; }
+      if (uus === 'otsas' && v) {
+        var nimekirjas = leiaOstmata(v.nimi);
+        if (!nimekirjas) toast(v.nimi + ' on otsas', 'Lisa poenimekirja', function () { lisaToiming({ tyyp: 'lisa', id: uid(), valjad: { nimi: v.nimi } }); toast('+ ' + v.nimi + ' poenimekirja'); });
+      }
+      return;
+    }
+    var n = e.target.closest('[data-varu]'); if (n) return muudaVaru(n.dataset.varu);
+    var k = e.target.closest('[data-kohal]');
+    if (k) {
+      k.disabled = true;
+      var x = await api('/tsekk/' + k.dataset.kohal + '/kohale', { method: 'POST' });
+      toast(x.ok ? (x.juba ? 'See tellimus on juba koduvarus' : 'Lisatud koduvarusse: ' + (x.lisatud || []).join(', ')) : (x.veateade || 'Ei õnnestunud'));
+      laadiVaru(); return;
+    }
+    var l = e.target.closest('[data-loobu]');
+    if (l) { if (!confirm('Loobuda sellest tellimusest? Tooteid koduvarusse ei lisata.')) return; await api('/tsekk/' + l.dataset.loobu + '/loobu', { method: 'POST' }); laadiVaru(); }
+  });
+  function muudaVaru(id) {
+    var v = (olek.varu || []).find(function (x) { return String(x.id) === String(id); }); if (!v) return;
+    leht('<h3>' + esc(v.nimi) + '</h3>'
+      + '<label class="silt">Nimi</label><input class="vali" id="vNimi" value="' + esc(v.nimi) + '">'
+      + '<div class="kaks"><div><label class="silt">Kogus (kui tead)</label><input class="vali" id="vKogus" inputmode="decimal" value="' + esc(v.kogus == null ? '' : v.kogus) + '" placeholder="teadmata"></div>'
+      + '<div><label class="silt">Ühik</label>' + yhikVal(v.yhik) + '</div></div>'
+      + '<label class="silt">Kontrolli iga … päeva järel</label><input class="vali" id="vVahe" inputmode="numeric" value="' + esc(v.kontroll_paevi || '') + '" placeholder="nt 3 (hapukoor, piim)">'
+      + '<div class="abi" style="margin-top:4px">Kui nii kaua pole keegi „Olemas“ vajutanud, näitab rakendus „Kontrolli“. See ei tähenda „Otsas“ ega „Riknenud“.</div>'
+      + '<label class="silt">Pakil olev kuupäev (vabatahtlik)</label><input class="vali" id="vPakk" type="date" value="' + esc(v.paki_kuupaev || '') + '">'
+      + '<div class="nupud"><button class="nupp" id="vSalv">Salvesta</button></div>'
+      + '<div class="nupud"><button class="nupp hall" id="vNimekirja">🛒 Lisa poenimekirja</button><button class="nupp punane" id="vKust">Kustuta</button></div>');
+    $('vSalv').onclick = async function () {
+      var r = await api('/varu/' + v.id, { method: 'PATCH', json: { nimi: $('vNimi').value, kogus: $('vKogus').value, yhik: $('leht').querySelector('[name=yhik]').value,
+        kontroll_paevi: $('vVahe').value || null, paki_kuupaev: $('vPakk').value || null } });
+      if (!r.ok) return toast(r._vork ? 'Salvestamine vajab võrku' : (r.veateade || 'Ei õnnestunud'));
+      sulgeLeht(); laadiVaru();
+    };
+    $('vNimekirja').onclick = function () { lisaTekstist(v.nimi); sulgeLeht(); toast('+ ' + v.nimi + ' poenimekirja'); };
+    $('vKust').onclick = async function () { await api('/varu/' + v.id, { method: 'DELETE' }); sulgeLeht(); laadiVaru(); };
+  }
+  async function varuKasitsi() {
+    var t = $('varuUus').value.trim(); if (!t) return;
+    var r = PERE.loeRida(t);
+    var x = await api('/varu', { method: 'POST', json: { nimi: r.nimi, kogus: r.kogus, yhik: r.yhik } });
+    if (!x.ok) return toast(x._vork ? 'Lisamine vajab võrku' : (x.veateade || 'Ei õnnestunud'));
+    $('varuUus').value = ''; laadiVaru();
+  }
+  $('varuLisa').onclick = varuKasitsi;
+  $('varuUus').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); varuKasitsi(); } });
+
+  // Tšekk -> AI loeb -> ülevaatus (paranda, jäta vahele; ebakindlad pole vaikimisi valitud)
+  $('tsekkFail').addEventListener('change', async function (e) {
+    var f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    $('tsekkTeade').textContent = '⏳ Loen tšekki… (kuni minut)';
+    var fd = window.rpAiVorm ? await window.rpAiVorm(f) : (function () { var x = new FormData(); x.append('fail', f); return x; })();
+    var r = await api('/tsekk/loe', { method: 'POST', body: fd }, 90000);
+    $('tsekkTeade').textContent = '';
+    if (!r.ok) { $('tsekkTeade').textContent = (r.duplikaat ? '⚠️ ' : '') + (r.veateade || 'Lugemine ei õnnestunud'); return; }
+    ylevaatus(r.tsekk);
+  });
+  function ylevaatus(t) {
+    var read = t.read.map(function (r, i) { return Object.assign({ i: i, vali: r.kindel && r.toit }, r); });
+    leht('<h3>Vaata tooted üle</h3><div class="abi">' + esc(t.pood || '') + (t.kuupaev ? ' · ' + PERE.kpEesti(t.kuupaev) : '') + '. Paranda nime või kogust, jäta soovimatu rida vahele. Ebakindlaid ridu ei lisata, kui sa neid ise ei vali.</div>'
+      + '<label class="silt">See on</label><div class="kiibid" id="tTyyp"><button class="kiip' + (t.tyyp === 'pood' ? ' on' : '') + '" data-t="pood">Poe tšekk (kaup kodus)</button><button class="kiip' + (t.tyyp === 'epood' ? ' on' : '') + '" data-t="epood">E-poe tellimus</button></div>'
+      + '<div id="tRead" style="margin-top:8px">' + read.map(function (r) {
+        return '<div class="mark"><input type="checkbox" data-i="' + r.i + '"' + (r.vali ? ' checked' : '') + '>'
+          + '<div style="flex:1;min-width:0"><input class="vali" data-nimi="' + r.i + '" value="' + esc(r.nimi) + '">'
+          + (!r.kindel ? '<div class="abi" style="color:var(--oranz)">ebakindel — kontrolli nime</div>' : (!r.toit ? '<div class="abi">pole toidukaup?</div>' : '')) + '</div>'
+          + '<input class="vali" data-kogus="' + r.i + '" inputmode="decimal" style="width:64px" value="' + esc(r.kogus == null ? '' : r.kogus) + '" placeholder="?">'
+          + '<input class="vali" data-yhik="' + r.i + '" style="width:52px" value="' + esc(r.yhik || '') + '"></div>';
+      }).join('') + '</div>'
+      + '<div id="tNupud"></div>');
+    var tyyp = t.tyyp;
+    function nupud() {
+      $('tNupud').innerHTML = tyyp === 'epood'
+        ? '<div class="abi" style="margin-top:10px">E-poe tellimus läheb koduvarusse alles siis, kui kaup on kodus.</div><div class="nupud"><button class="nupp" id="tKohal">Kaup on juba kodus — lisa</button><button class="nupp hall" id="tOota">Kinnitan kättesaamise hiljem</button></div>'
+        : '<button class="nupp lai" id="tLisa">Lisa valitud koduvarusse</button>';
+      if ($('tLisa')) $('tLisa').onclick = function () { saadaYle(true); };
+      if ($('tKohal')) $('tKohal').onclick = function () { saadaYle(true); };
+      if ($('tOota')) $('tOota').onclick = function () { saadaYle(false); };
+    }
+    nupud();
+    $('tTyyp').onclick = function (e) { var b = e.target.closest('[data-t]'); if (!b) return; tyyp = b.dataset.t; Array.prototype.forEach.call(this.children, function (c) { c.classList.toggle('on', c === b); }); nupud(); };
+    async function saadaYle(kohal) {
+      var valitud = [];
+      $('leht').querySelectorAll('#tRead [data-i]').forEach(function (c) {
+        if (!c.checked) return; var i = c.dataset.i;
+        valitud.push({ nimi: $('leht').querySelector('[data-nimi="' + i + '"]').value, kogus: $('leht').querySelector('[data-kogus="' + i + '"]').value, yhik: $('leht').querySelector('[data-yhik="' + i + '"]').value });
+      });
+      if (!valitud.length && !confirm('Ühtegi rida pole valitud. Kas jätta see tšekk vahele?')) return;
+      var x = await api('/tsekk/' + t.id + '/kinnita', { method: 'POST', json: { read: valitud, tyyp: tyyp, kohal: kohal } });
+      if (!x.ok) return toast(x.veateade || 'Ei õnnestunud');
+      sulgeLeht();
+      toast(x.ootab ? 'Tellimus ootab kättesaamist — vajuta „Kaup jõudis koju“, kui kaup on kodus' : (x.juba ? 'Need tooted on juba koduvarus' : 'Koduvarusse lisatud ' + (x.lisatud || []).length + ' toodet'));
+      laadiVaru();
+    }
+  }
+
+  // ═══ 3. MIS TÄNA SÜÜA? ═══
+  var valitudSojad = null, sojaidKasitsi = null, aegPiir = '';
+  try { valitudSojad = JSON.parse(localStorage.getItem('pere_sojad') || 'null'); } catch (e) {}
+  async function laadiMaitsed() {
+    var r = await api('/maitsed');
+    if (!r.ok) { if (r._vork && !olek.maitsed) $('soovitused').innerHTML = '<div class="riba vork">Menüü vajab võrku.</div>'; return; }
+    olek.maitsed = r; salvestaVahemalu(); joonistaSojad();
+  }
+  function joonistaSojad() {
+    var m = olek.maitsed;
+    if (!m) { $('sojad').innerHTML = '<span class="abi">Laadin…</span>'; return; }
+    if (valitudSojad === null) valitudSojad = m.inimesed.map(function (i) { return i.id; });
+    valitudSojad = valitudSojad.filter(function (id) { return m.inimesed.some(function (i) { return i.id === id; }); });
+    $('sojad').innerHTML = m.inimesed.map(function (i) {
+      return '<button class="kiip' + (valitudSojad.indexOf(i.id) !== -1 ? ' on' : '') + '" data-soja="' + i.id + '">' + esc(i.nimi) + (i.ei_tohi.length ? ' ⚠️' : '') + '</button>';
+    }).join('') + '<button class="kiip" id="lisaProfiil">+ Lisa</button>';
+    var minu = m.inimesed.some(function (i) { return i.mina; });
+    $('profiiliKutse').classList.toggle('peidus', minu);
+    $('profiiliKutse').innerHTML = 'Alusta oma profiilist: <button class="link" id="oma">täida „Meie pere maitsed“</button>';
+    var n = sojaidKasitsi || valitudSojad.length;
+    $('sojaid').textContent = n;
+  }
+  $('sojad').addEventListener('click', function (e) {
+    if (e.target.id === 'lisaProfiil') return profiil(null, true);
+    var b = e.target.closest('[data-soja]'); if (!b) return;
+    var id = parseInt(b.dataset.soja, 10), i = valitudSojad.indexOf(id);
+    if (i === -1) valitudSojad.push(id); else valitudSojad.splice(i, 1);
+    sojaidKasitsi = null;
+    localStorage.setItem('pere_sojad', JSON.stringify(valitudSojad));
+    joonistaSojad();
+  });
+  $('profiiliKutse').addEventListener('click', function (e) { if (e.target.id === 'oma') profiil(null, false); });
+  $('sojaidMiinus').onclick = function () { sojaidKasitsi = Math.max(1, (sojaidKasitsi || valitudSojad.length) - 1); joonistaSojad(); };
+  $('sojaidPluss').onclick = function () { sojaidKasitsi = Math.min(20, (sojaidKasitsi || valitudSojad.length) + 1); joonistaSojad(); };
+  $('ajad').addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (!b) return; aegPiir = b.dataset.a; Array.prototype.forEach.call(this.children, function (c) { c.classList.toggle('on', c === b); }); });
+
+  var viimaneSoov = null;
+  $('soovitaNupp').onclick = soovita;
+  async function soovita() {
+    if (!valitudSojad || !valitudSojad.length) return toast('Vali, kes täna söövad');
+    $('soovitaNupp').disabled = true;
+    var r = await api('/soovitused', { method: 'POST', json: { sojad: valitudSojad, sojaid: sojaidKasitsi || valitudSojad.length, aeg: aegPiir || null } });
+    $('soovitaNupp').disabled = false;
+    if (!r.ok) return toast(r._vork ? 'Soovitused vajavad võrku' : (r.veateade || 'Ei õnnestunud'));
+    viimaneSoov = r;
+    joonistaSoovitused();
+  }
+  var koikLahti = false;
+  function roaKaart(s, keelatud) {
+    var tana = olek.maitsed ? olek.maitsed.tana : '';
+    var info = [s.aeg_min ? s.aeg_min + ' min' : '', 'viimati ' + paevaTekst(s.viimati, tana)];
+    if (s.kattuvus && !keelatud) info.push(s.kattuvus + '% asjadest kodus');
+    var tekst = '';
+    if (s.lemmik && s.lemmik.length) tekst += '<div class="info">❤️ ' + esc(s.lemmik.join(', ')) + ' lemmik</div>';
+    (s.kohandused || []).forEach(function (k) { tekst += '<div class="kohandus">↪ ' + esc(k) + '</div>'; });
+    (s.ei_meeldi || []).forEach(function (k) { tekst += '<div class="info">🙁 ei meeldi — ' + esc(k) + '</div>'; });
+    if (s.olek === 'sagedus_tais') tekst += '<div class="info" style="color:var(--oranz)">Sagedus täis (' + esc(PERE.SAGEDUSED[s.sagedus].nimi.toLowerCase()) + ')' + (s.jargmine ? ' · sobib uuesti ' + PERE.kpEesti(s.jargmine) : '') + ' — saad ise valida</div>';
+    if (s.olek === 'liiga_pikk') tekst += '<div class="info" style="color:var(--oranz)">Võtab kauem kui valitud aeg — saad ise valida</div>';
+    (s.pohjused || []).forEach(function (p) { tekst += '<div class="info" style="color:var(--punane)">⛔ ' + esc(p) + '</div>'; });
+    return '<button class="roog' + (keelatud ? ' keelatud' : '') + '"' + (keelatud ? ' disabled' : ' data-roog="' + s.id + '"') + '>'
+      + (s.silt ? '<div class="silt">' + esc(s.silt) + '</div>' : '')
+      + '<div class="nimi">' + esc(s.nimi) + '</div><div class="info">' + esc(info.filter(Boolean).join(' · ')) + '</div>' + tekst + '</button>';
+  }
+  function joonistaSoovitused() {
+    var r = viimaneSoov; if (!r) return;
+    var soovid = r.soovitused.map(function (s) { return roaKaart(s, false); }).join('');
+    var ylejaanud = r.koik.filter(function (k) { return !r.soovitused.some(function (s) { return s.id === k.id; }); });
+    $('soovitused').innerHTML = (soovid || '<div class="kaart abi">Ükski roog ei sobi praegu kõigile valitud sööjatele. Vaata „Vali ise“ või muuda valikut.</div>')
+      + '<button class="kokku-pane" id="koikLyliti">' + (koikLahti ? '▾' : '▸') + ' Vali ise (' + ylejaanud.length + ')</button>'
+      + (koikLahti ? ylejaanud.map(function (s) { return roaKaart(s, !s.kasitsi); }).join('') : '');
+  }
+  $('soovitused').addEventListener('click', function (e) {
+    if (e.target.closest('#koikLyliti')) { koikLahti = !koikLahti; return joonistaSoovitused(); }
+    var b = e.target.closest('[data-roog]'); if (b) roaVaade(parseInt(b.dataset.roog, 10));
+  });
+
+  // Roa vaade: aeg, koostisosade olek („Olemas“ / „Kontrolli“ / „Puudu“), „Kas jagub?“, „Lisa puuduvad“, „Tegime seda“
+  var jagubVastused = {};
+  async function roaVaade(id) {
+    var sojaid = sojaidKasitsi || (valitudSojad || []).length || '';
+    var r = await api('/road/' + id + '?sojaid=' + sojaid + '&sojad=' + (valitudSojad || []).join(','));
+    if (!r.ok) return toast(r._vork ? 'Roa vaade vajab võrku' : (r.veateade || 'Ei õnnestunud'));
+    var ro = r.roog;
+    var sag = Object.keys(PERE.SAGEDUSED).map(function (k) { return '<option value="' + k + '"' + (k === ro.sagedus ? ' selected' : '') + '>' + esc(PERE.SAGEDUSED[k].nimi) + '</option>'; }).join('');
+    var viimati = ro.tehtud_kirjed && ro.tehtud_kirjed[0];
+    leht('<h3>' + esc(ro.nimi) + '</h3>'
+      + '<div class="abi">' + (ro.aeg_min ? '⏱ ' + ro.aeg_min + ' min · ' : '') + r.sojaid + ' sööjat · viimati ' + esc(paevaTekst(ro.viimati, r.tana)) + (viimati ? ' (' + esc(viimati.kes) + ')' : '') + '</div>'
+      + (r.sobivus.olek !== 'sobib' ? '<div class="riba vork" style="margin-top:8px">' + r.sobivus.pohjused.map(esc).join('<br>') + '</div>' : '')
+      + (r.sobivus.kohandused.length ? '<div class="riba info" style="margin-top:8px">' + r.sobivus.kohandused.map(esc).join('<br>') + '</div>' : '')
+      + (ro.seis.tais ? '<div class="abi" style="color:var(--oranz);margin-top:6px">Kordamise sagedus on täis' + (ro.seis.jargmine ? ' — vaikimisi pakun uuesti alates ' + PERE.kpEesti(ro.seis.jargmine) : '') + '.</div>' : '')
+      + '<label class="silt">Koostisosad</label><div id="rKoostis"></div>'
+      + '<button class="nupp lai sinine" id="rPuuduvad">🛒 Lisa puuduvad</button>'
+      + (r.sobivus.olek === 'valistatud' || r.sobivus.olek === 'kinnitamata' ? '' : '<button class="nupp lai" id="rTegime">✓ Tegime seda</button>')
+      + '<label class="silt">Kui tihti seda teeme (pere ühine)</label><select class="vali" id="rSagedus">' + sag + '</select>'
+      + '<div class="abi" style="margin-top:4px">Kordus läheb kirja ainult „Tegime seda“ nupuga — soovituse vaatamine või ostunimekirja lisamine ei lähe.</div>');
+    jagubVastused = {};
+    function joonistaKoostis() {
+      $('rKoostis').innerHTML = r.koostis.map(function (k, i) {
+        var o = k.olek, vastus = jagubVastused[i];
+        if (vastus === 'jagub') o = 'olemas';
+        var kog = k.kogus != null ? kgt(k.kogus, k.yhik) : '';
+        var marge = { olemas: 'Olemas', kontrolli: 'Kontrolli', puudu: 'Puudu' }[o];
+        var alla = [];
+        if (k.varu && k.varu.nimi && PERE.norm(k.varu.nimi) !== PERE.norm(k.nimi)) alla.push('kodus: ' + k.varu.nimi + (k.varu.kogus != null ? ' ' + kgt(k.varu.kogus, k.varu.yhik) : ''));
+        if (k.nimekirjas) alla.push('juba poenimekirjas');
+        if (k.pohi === false) alla.push('maitseaine/väike kogus');
+        return '<div class="koostis-rida" style="flex-wrap:wrap"><span class="n">' + esc(k.nimi) + (kog ? ' <span class="abi">' + esc(kog) + '</span>' : '') + (alla.length ? '<small>' + esc(alla.join(' · ')) + '</small>' : '') + '</span>'
+          + (k.pohi === false && o === 'puudu' && !vastus ? '<span class="marge hall">kodus?</span>'
+            : '<span class="marge ' + (vastus === 'eijagu' ? 'puudu' : o) + '">' + (vastus === 'eijagu' ? 'Ei jagu' : marge) + '</span>')
+          + (k.kysi && !vastus && !k.nimekirjas ? '<div class="jagub" style="flex-basis:100%"><span class="abi" style="align-self:center;flex:1.3">Kas jagub?</span><button data-jagub="' + i + '">Jagub</button><button data-eijagu="' + i + '">Ei jagu</button></div>' : '')
+          + '</div>';
+      }).join('');
+    }
+    joonistaKoostis();
+    $('rKoostis').onclick = async function (e) {
+      var j = e.target.closest('[data-jagub]'), ej = e.target.closest('[data-eijagu]');
+      if (j) {
+        var k = r.koostis[j.dataset.jagub];
+        var x = await api('/varu-kinnita', { method: 'POST', json: { nimi: k.nimi, varu_id: k.varu ? k.varu.id : null } });
+        if (!x.ok) return toast(x._vork ? 'Kinnitamine vajab võrku' : 'Ei õnnestunud');
+        jagubVastused[j.dataset.jagub] = 'jagub'; joonistaKoostis();
+      }
+      if (ej) { jagubVastused[ej.dataset.eijagu] = 'eijagu'; joonistaKoostis(); }
+    };
+    $('rSagedus').onchange = async function () {
+      var x = await api('/road/' + ro.id, { method: 'PATCH', json: { sagedus: this.value } });
+      toast(x.ok ? 'Sagedus muudetud kogu perele' : 'Muutmine vajab võrku');
+    };
+    $('rPuuduvad').onclick = function () { lisaPuuduvad(r); };
+    if ($('rTegime')) $('rTegime').onclick = function () { tegimeSeda(ro, r.tana); };
+  }
+  function lisaPuuduvad(r) {
+    // Kinnitus: millised read lähevad poenimekirja. Kontrollimata asju ei lisata ilma kasutaja otsuseta.
+    var read = r.koostis.map(function (k, i) {
+      var vastus = jagubVastused[i];
+      var vaja = k.olek === 'puudu' || vastus === 'eijagu';
+      var otsustamata = (k.olek === 'kontrolli' || k.kysi) && !vastus;
+      return { i: i, k: k, vali: vaja && !k.nimekirjas && k.pohi !== false, otsustamata: otsustamata && !vaja, juba: !!k.nimekirjas, naita: vaja || otsustamata || k.nimekirjas || (k.olek === 'puudu') };
+    }).filter(function (x) { return x.naita && !(jagubVastused[x.i] === 'jagub'); });
+    if (!read.length) return toast('Kõik vajalik on kodus 👍');
+    leht('<h3>Lisa poenimekirja</h3><div class="abi">Vali, mis läheb nimekirja. „Kontrolli“ ridu ei lisata, kui sa neid ise ei vali.</div>'
+      + read.map(function (x) {
+        var kog = x.k.kogus != null ? kgt(x.k.kogus, x.k.yhik) : '';
+        return '<label class="mark"><input type="checkbox" data-lp="' + x.i + '"' + (x.vali ? ' checked' : '') + (x.juba ? ' disabled' : '') + '>'
+          + '<span style="flex:1">' + esc(x.k.nimi) + (kog ? ' <span class="abi">' + esc(kog) + '</span>' : '')
+          + (x.juba ? '<br><span class="abi">juba nimekirjas</span>' : x.otsustamata ? '<br><span class="abi" style="color:var(--oranz)">kontrolli — kas kodus jagub?</span>' : '') + '</span></label>';
+      }).join('')
+      + '<button class="nupp lai" id="lpOk">Lisa valitud</button>');
+    $('lpOk').onclick = function () {
+      var lisatud = [], juba = [];
+      $('leht').querySelectorAll('[data-lp]').forEach(function (c) {
+        if (!c.checked || c.disabled) return;
+        var k = r.koostis[c.dataset.lp];
+        var o = leiaOstmata(k.nimi);
+        if (o) { juba.push(o.nimi); return; }
+        // Sama järjekord mis käsitsi lisamisel: töötab ka ilma võrguta, server ei tekita topeltrida
+        lisaToiming({ tyyp: 'lisa', id: uid(), valjad: { nimi: k.nimi.charAt(0).toUpperCase() + k.nimi.slice(1), kogus: k.kogus, yhik: k.kogus != null ? k.yhik : '', markus: r.roog.nimi } }, true);
+        lisatud.push(k.nimi);
+      });
+      sulgeLeht();
+      toast(lisatud.length ? 'Poenimekirja: ' + lisatud.join(', ') + (juba.length ? ' · juba olemas: ' + juba.join(', ') : '') : 'Midagi ei lisatud' + (juba.length ? ' — juba nimekirjas' : ''));
+    };
+  }
+  function tegimeSeda(ro, tana) {
+    var eile = PERE.kpLisa(tana, -1);
+    leht('<h3>Tegime: ' + esc(ro.nimi) + '</h3><div class="abi">Millal?</div><div class="nupud"><button class="nupp" data-kp="' + tana + '">Täna</button><button class="nupp hall" data-kp="' + eile + '">Eile</button></div>');
+    var op = 'op-' + uid();   // topeltvajutus ei lähe kaks korda kirja
+    $('leht').querySelectorAll('[data-kp]').forEach(function (b) {
+      b.onclick = async function () {
+        var x = await api('/road/' + ro.id + '/tehtud', { method: 'POST', json: { kuupaev: b.dataset.kp, op_id: op } });
+        if (!x.ok) return toast(x._vork ? '„Tegime seda“ vajab võrku' : (x.veateade || 'Ei õnnestunud'));
+        sulgeLeht();
+        toast('Märgitud: ' + ro.nimi + ' (' + (b.dataset.kp === tana ? 'täna' : 'eile') + ')', x.id ? 'Võta tagasi' : null, async function () {
+          await api('/tehtud/' + x.id, { method: 'DELETE' }); toast('Tagasi võetud'); laadiMaitsed(); if (viimaneSoov) soovita();
+        });
+        laadiMaitsed(); if (viimaneSoov) soovita();
+      };
+    });
+  }
+
+  // ── Menüü seaded: Meie pere maitsed + pere road ──
+  $('menuuSeaded').onclick = menuuSeaded;
+  async function menuuSeaded() {
+    if (!olek.maitsed) await laadiMaitsed();
+    var m = olek.maitsed; if (!m) return;
+    leht('<h3>⚙ Menüü seaded</h3>'
+      + '<label class="silt">Meie pere maitsed</label><div class="abi" style="margin-bottom:6px">Profiile näevad ainult pere liikmed. Lastel eraldi kontot pole.</div>'
+      + m.inimesed.map(function (i) {
+        var muuta = i.laps || i.mina;
+        return '<div class="mark"><span style="flex:1"><b>' + esc(i.nimi) + '</b>' + (i.laps ? ' <span class="abi">laps</span>' : '') + (i.mina ? ' <span class="abi">(sina)</span>' : '')
+          + '<br><span class="abi">❤️ ' + esc(i.lemmikud.join(', ') || '—') + (i.ei_meeldi.length ? ' · 🙁 ' + esc(i.ei_meeldi.join(', ')) : '') + '</span>'
+          + (i.ei_tohi.length ? '<br><span class="abi" style="color:var(--punane)">⛔ ei tohi: ' + esc(i.ei_tohi.join(', ')) + '</span>' : '') + '</span>'
+          + (muuta ? '<button class="nupp hall" data-prof="' + i.id + '" style="padding:7px 10px">Muuda</button>' : '') + '</div>';
+      }).join('')
+      + '<div class="nupud">' + (m.inimesed.some(function (i) { return i.mina; }) ? '' : '<button class="nupp" id="sOma">+ Minu profiil</button>') + '<button class="nupp hall" id="sLaps">+ Lapse profiil</button></div>'
+      + '<label class="silt" style="margin-top:18px">Pere road ja kordamise sagedus</label>'
+      + m.road.map(function (r) {
+        return '<div class="mark"><span style="flex:1"><b>' + esc(r.nimi) + '</b><br><span class="abi">' + (r.aeg_min ? r.aeg_min + ' min · ' : '') + esc(PERE.SAGEDUSED[r.sagedus].nimi) + ' · viimati ' + esc(paevaTekst(r.viimati, m.tana)) + '</span></span>'
+          + '<button class="nupp hall" data-roogm="' + r.id + '" style="padding:7px 10px">Muuda</button></div>';
+      }).join('')
+      + '<button class="nupp lai hall" id="sRoog">+ Lisa roog</button>');
+    $('leht').querySelectorAll('[data-prof]').forEach(function (b) { b.onclick = function () { profiil(m.inimesed.find(function (i) { return String(i.id) === b.dataset.prof; })); }; });
+    $('leht').querySelectorAll('[data-roogm]').forEach(function (b) { b.onclick = function () { roaMuutmine(m.road.find(function (r) { return String(r.id) === b.dataset.roogm; })); }; });
+    if ($('sOma')) $('sOma').onclick = function () { profiil(null, false); };
+    $('sLaps').onclick = function () { profiil(null, true); };
+    $('sRoog').onclick = function () { roaMuutmine(null); };
+  }
+  function roadDatalist() { return '<datalist id="roadList">' + ((olek.maitsed && olek.maitsed.road) || []).map(function (r) { return '<option value="' + esc(r.nimi) + '">'; }).join('') + '</datalist>'; }
+  function profiil(i, laps) {
+    var uus = !i;
+    if (uus) {
+      // Alustuseks ainult nimi, lemmikroog ja mida ei söö — ülejäänut saab hiljem täiendada
+      leht('<h3>' + (laps ? 'Lapse profiil' : 'Minu profiil') + '</h3>'
+        + '<label class="silt">Nimi</label><input class="vali" id="pNimi" value="' + esc(laps ? '' : (mina.liige ? mina.liige.nimi : '')) + '">'
+        + '<label class="silt">Lemmikroog</label><input class="vali" id="pLemmik" list="roadList" placeholder="nt Makaronid hakklihaga">' + roadDatalist()
+        + '<label class="silt">Mida ei söö?</label><input class="vali" id="pEi" placeholder="nt sibul, seened">'
+        + '<label class="mark" style="border:none"><input type="checkbox" id="pAllergia"><span>See on allergia — <b>ei tohi süüa</b> (range välistus)</span></label>'
+        + '<button class="nupp lai" id="pSalv">Salvesta</button>');
+      $('pSalv').onclick = async function () {
+        var ei = $('pEi').value, al = $('pAllergia').checked;
+        var x = await api('/inimesed', { method: 'POST', json: { nimi: $('pNimi').value, laps: !!laps, lemmikud: $('pLemmik').value ? [$('pLemmik').value] : [], ei_meeldi: al ? [] : ei, ei_tohi: al ? ei : [] } });
+        if (!x.ok) return toast(x.veateade || 'Ei õnnestunud');
+        if (valitudSojad) { valitudSojad.push(x.inimene.id); localStorage.setItem('pere_sojad', JSON.stringify(valitudSojad)); }
+        sulgeLeht(); await laadiMaitsed(); toast('Profiil salvestatud');
+      };
+      return;
+    }
+    leht('<h3>' + esc(i.nimi) + '</h3>'
+      + '<label class="silt">Nimi</label><input class="vali" id="pNimi" value="' + esc(i.nimi) + '">'
+      + '<label class="silt">❤️ Lemmikud (komaga)</label><input class="vali" id="pLem" list="roadList" value="' + esc(i.lemmikud.join(', ')) + '">' + roadDatalist()
+      + '<label class="silt">🙁 Ei meeldi</label><input class="vali" id="pEm" value="' + esc(i.ei_meeldi.join(', ')) + '" placeholder="nt sibul — võib pakkuda „serveeri eraldi“">'
+      + '<label class="silt" style="color:var(--punane)">⛔ Ei tohi süüa (allergia, range)</label><input class="vali" id="pEt" value="' + esc(i.ei_tohi.join(', ')) + '" placeholder="nt pähklid, gluteen, piim">'
+      + '<div class="abi" style="margin-top:4px">Rooga, mis sisaldab seda — või mille valmistoote koostist pole kinnitatud — ei pakuta sobivana.</div>'
+      + '<div class="nupud"><button class="nupp" id="pSalv">Salvesta</button><button class="nupp punane" id="pKust">Kustuta</button></div>');
+    $('pSalv').onclick = async function () {
+      var x = await api('/inimesed/' + i.id, { method: 'PATCH', json: { nimi: $('pNimi').value, lemmikud: $('pLem').value, ei_meeldi: $('pEm').value, ei_tohi: $('pEt').value } });
+      if (!x.ok) return toast(x.veateade || 'Ei õnnestunud');
+      await laadiMaitsed(); menuuSeaded();
+    };
+    $('pKust').onclick = async function () {
+      if (!confirm('Kustutada profiil „' + i.nimi + '“?')) return;
+      await api('/inimesed/' + i.id, { method: 'DELETE' }); await laadiMaitsed(); menuuSeaded();
+    };
+  }
+  function roaMuutmine(r) {
+    var k = r ? r.koostis.slice() : [{ nimi: '', kogus: null, yhik: '' }];
+    leht('<h3>' + (r ? 'Muuda rooga' : 'Uus roog') + '</h3>'
+      + '<label class="silt">Nimi</label><input class="vali" id="rNimi" value="' + esc(r ? r.nimi : '') + '">'
+      + '<div class="kaks"><div><label class="silt">Aeg (min)</label><input class="vali" id="rAeg" inputmode="numeric" value="' + esc(r && r.aeg_min || '') + '"></div>'
+      + '<div><label class="silt">Portsjoneid</label><input class="vali" id="rPorts" inputmode="numeric" value="' + esc(r ? r.portsjonid : 4) + '"></div></div>'
+      + '<label class="silt">Kordamise sagedus (pere ühine)</label><select class="vali" id="rSag">' + Object.keys(PERE.SAGEDUSED).map(function (s) { return '<option value="' + s + '"' + (r && r.sagedus === s ? ' selected' : '') + '>' + esc(PERE.SAGEDUSED[s].nimi) + '</option>'; }).join('') + '</select>'
+      + '<label class="silt">Koostisosad</label><div id="rKoost"></div><button class="link" id="rLisaK">+ koostisosa</button>'
+      + '<div class="nupud"><button class="nupp" id="rSalv">Salvesta</button>' + (r ? '<button class="nupp punane" id="rPeida">Peida roog</button>' : '') + '</div>');
+    function joonista() {
+      $('rKoost').innerHTML = k.map(function (x, i) {
+        return '<div style="border-bottom:0.5px solid var(--piir);padding:8px 0"><div class="kolm"><input class="vali" data-k="nimi" data-i="' + i + '" value="' + esc(x.nimi) + '" placeholder="nimi">'
+          + '<input class="vali" data-k="kogus" data-i="' + i + '" inputmode="decimal" value="' + esc(x.kogus == null ? '' : x.kogus) + '" placeholder="kogus">'
+          + '<input class="vali" data-k="yhik" data-i="' + i + '" value="' + esc(x.yhik || '') + '" placeholder="ühik"></div>'
+          + '<div class="kiibid" style="margin-top:6px;flex-wrap:wrap">'
+          + '<button class="kiip' + (x.liit ? ' on' : '') + '" data-lyl="liit" data-i="' + i + '">valmistoode</button>'
+          + '<button class="kiip' + (x.eraldatav ? ' on' : '') + '" data-lyl="eraldatav" data-i="' + i + '">saab eraldi serveerida</button>'
+          + '<button class="kiip' + (x.pohi === false ? ' on' : '') + '" data-lyl="pohi" data-i="' + i + '">maitseaine</button>'
+          + '<button class="kiip" data-eemk="' + i + '">✕</button></div>'
+          + (x.liit ? '<label class="mark" style="border:none"><input type="checkbox" data-kontr="' + i + '"' + (x.kontrollitud ? ' checked' : '') + '><span>Pakend kontrollitud</span></label>'
+            + (x.kontrollitud ? '<input class="vali" data-k="sisaldab" data-i="' + i + '" value="' + esc((x.sisaldab || []).join(', ')) + '" placeholder="pakendi järgi sisaldab, nt gluteen, seller">' : '<div class="abi">Kuni pakend pole kontrollitud, ei pakuta seda rooga allergiaga sööjale.</div>') : '')
+          + '</div>';
+      }).join('');
+    }
+    joonista();
+    $('rKoost').oninput = function (e) {
+      var t = e.target; if (!t.dataset.k) return;
+      var x = k[t.dataset.i];
+      if (t.dataset.k === 'kogus') x.kogus = PERE.arvuks(t.value);
+      else if (t.dataset.k === 'sisaldab') x.sisaldab = PERE.loend(t.value);
+      else x[t.dataset.k] = t.value;
+    };
+    $('rKoost').onclick = function (e) {
+      var b = e.target.closest('[data-lyl]'), em = e.target.closest('[data-eemk]'), c = e.target.closest('[data-kontr]');
+      if (b) { var x = k[b.dataset.i]; if (b.dataset.lyl === 'pohi') x.pohi = x.pohi === false ? true : false; else x[b.dataset.lyl] = !x[b.dataset.lyl]; joonista(); }
+      if (em) { k.splice(parseInt(em.dataset.eemk, 10), 1); joonista(); }
+      if (c) { k[c.dataset.kontr].kontrollitud = c.checked; joonista(); }
+    };
+    $('rLisaK').onclick = function () { k.push({ nimi: '', kogus: null, yhik: '' }); joonista(); };
+    $('rSalv').onclick = async function () {
+      var keha = { nimi: $('rNimi').value, aeg_min: $('rAeg').value, portsjonid: $('rPorts').value, sagedus: $('rSag').value, koostis: k.filter(function (x) { return x.nimi && x.nimi.trim(); }) };
+      var x = r ? await api('/road/' + r.id, { method: 'PATCH', json: keha }) : await api('/road', { method: 'POST', json: keha });
+      if (!x.ok) return toast(x.veateade || 'Ei õnnestunud');
+      await laadiMaitsed(); menuuSeaded();
+    };
+    if ($('rPeida')) $('rPeida').onclick = async function () {
+      if (!confirm('Peita „' + r.nimi + '“? Seda ei pakuta enam.')) return;
+      await api('/road/' + r.id, { method: 'PATCH', json: { aktiivne: false } }); await laadiMaitsed(); menuuSeaded();
+    };
+  }
+
+  // ── Käivitus ──
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/pere-sw.js', { scope: '/pere' }).catch(function () {});
+  kaivita();
+})();
+</script>
+</body>
+</html>

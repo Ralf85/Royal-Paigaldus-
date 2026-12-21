@@ -111,6 +111,11 @@
     .emp-label.viktoriin { color: #FECA00; }
     body.hele .emp-card.viktoriin { background: #fff8d6; border-color: #f0d670; }
     body.hele .emp-label.viktoriin { color: #7a5c00; }
+    .emp-card.pere { background: #052e16; border-color: #15803d; cursor: pointer; }
+    .emp-logo.pere { background: #4ade80; border-radius: 9px; }
+    .emp-label.pere { color: #4ade80; }
+    body.hele .emp-card.pere { background: #e8f7ef; border-color: #a4dcbc; }
+    body.hele .emp-label.pere { color: #15803d; }
     .emp-card.latvia { background: #1f0a0d; border-color: #7c1d24; cursor: pointer; }
     .emp-logo { width: 40px; height: 40px; margin: 0 auto 8px; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
     .emp-logo.lidl { background: #FFF200; border-radius: 50%; }
@@ -595,6 +600,7 @@
     var onTelje10Tsekk = false;
     var onKaubik = false;
     var onViktoriin = false;
+    var perePuudu = null; // „Mis meil puudu on?“ — null = pole pere liige
     var onOmaArved = false;
     var onLatvia = false;
     var TOKEN = localStorage.getItem('workerToken') || '';
@@ -736,7 +742,7 @@
       // NB: ligipääsu kontrollid PEAVAD lõppema enne laadiEttevotted() käivitamist — plaatide
       // HTML koostatakse onXseeria/onArved/onPadel/onLatvia lippude põhjal. Kui need jooksevad
       // paralleelselt, jõuab joonistamine vahel enne vastust valmis ja moodul jääb plaadita.
-      await Promise.all([kontrolliProjektid(), kontrolliXseeria(), kontrolliArved(), kontrolliOmaArved(), kontrolliPadel(), kontrolliLatvia(), kontrolliTelje10Tsekk(), kontrolliKaubik(), kontrolliViktoriin()]);
+      await Promise.all([kontrolliProjektid(), kontrolliXseeria(), kontrolliArved(), kontrolliOmaArved(), kontrolliPadel(), kontrolliLatvia(), kontrolliTelje10Tsekk(), kontrolliKaubik(), kontrolliViktoriin(), kontrolliPere()]);
       await Promise.all([laadiEttevotted(), laadiTulevasedTood(), laadiLaekumised(), laadiToopaevik(), laadiLisakulud(), kontrolliMerekohvik(), laadiMinuTeated(), laadiLidlTulevasedProjektid(), laadiLidlPildiLigipaas()]);
     }
 
@@ -810,6 +816,19 @@
         + '<div class="emp-tunnid-sub">koosta ja mängi</div></a>';
     }
 
+    // MIS MEIL PUUDU ON? — pere poenimekiri. Plaat ainult pere liikmetele (kutselingiga liitunud konto).
+    async function kontrolliPere() {
+      try { var v = await api('/api/pere/kontroll'); perePuudu = (v && v.liige) ? (v.osta || 0) : null; } catch(e) { perePuudu = null; }
+    }
+    function pereKaartHtml(extraAttr) {
+      if (perePuudu === null) return '';
+      return '<a class="emp-card pere" href="/pere" ' + (extraAttr || '') + '>'
+        + '<div class="emp-logo pere"><span style="font-size:18px">🧺</span></div>'
+        + '<div class="emp-label pere">MIS MEIL PUUDU ON?</div>'
+        + '<div class="emp-tunnid">' + (perePuudu > 0 ? perePuudu : '✓') + '</div>'
+        + '<div class="emp-tunnid-sub">' + (perePuudu > 0 ? 'osta veel' : 'poenimekiri') + '</div></a>';
+    }
+
     async function kontrolliPadel() {
       try { var v = await api('/api/padel/kontroll'); onPadel = v && v.lubatud; } catch(e) {}
     }
@@ -863,7 +882,8 @@
             + '<div class="emp-tunnid-sub">lisa tšekk</div></a>' : '')
           + latviaKaartHtml('style="grid-column:1"')
           + kaubikKaartHtml('style="grid-column:1"')
-          + viktoriinKaartHtml('style="grid-column:1"');
+          + viktoriinKaartHtml('style="grid-column:1"')
+          + pereKaartHtml('style="grid-column:1"');
         return;
       }
       var tunnidFirma = {};
@@ -923,7 +943,8 @@
         + '<div class="emp-tunnid-sub">lisa tšekk</div></a>' : '')
       + latviaKaartHtml('')
       + kaubikKaartHtml('')
-      + viktoriinKaartHtml('');
+      + viktoriinKaartHtml('')
+      + pereKaartHtml('');
     }
 
     async function laadiMinuTeated() {

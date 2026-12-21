@@ -1,0 +1,22 @@
+{
+  "name": "Mis meil puudu on?",
+  "short_name": "Puudu",
+  "description": "Pere ühine poenimekiri, koduvaru ja „Mis täna süüa?“",
+  "id": "/pere",
+  "start_url": "/pere",
+  "scope": "/pere",
+  "display": "standalone",
+  "background_color": "#0d0f13",
+  "theme_color": "#0d0f13",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/icons/pere-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/pere-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/pere-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Lisa poenimekirja", "short_name": "Lisa", "url": "/pere?lisa=1", "icons": [{ "src": "/icons/pere-192.png", "sizes": "192x192" }] },
+    { "name": "Poodi", "short_name": "Poodi", "url": "/pere?vaade=poodi", "icons": [{ "src": "/icons/pere-192.png", "sizes": "192x192" }] },
+    { "name": "Mis täna süüa?", "short_name": "Söök", "url": "/pere?vaade=sook", "icons": [{ "src": "/icons/pere-192.png", "sizes": "192x192" }] }
+  ]
+}

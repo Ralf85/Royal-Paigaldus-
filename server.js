@@ -197,6 +197,12 @@ app.get('/viktoriin', viktoriin.lehed.koostaja);
 app.get('/viktoriin/juht/:id(\\d+)', viktoriin.lehed.juht);
 app.get('/viktoriin/ekraan/:voti([a-f0-9]{32})', viktoriin.lehed.ekraan);
 app.get(['/v', '/v/:pin(\\d{6})'], viktoriin.lehed.mangija);
+// MIS MEIL PUUDU ON? — pere poenimekiri, koduvaru (tšekist) ja „Mis täna süüa?“. Leht /pere (telefoni avakuvale
+// lisatav eraldi ikoon), kutselink /pere/kutse/<võti>. Ligipääs ainult pere liikmetele (olemasolev Royal konto),
+// liikmesust kontrollitakse serveris igal päringul. Oma tabelid (pere_*), vt routes/pere.js.
+const pere = require('./routes/pere');
+app.use('/api/pere', pere);
+app.get(['/pere', '/pere/kutse/:voti([a-f0-9]{32})'], pere.leht);
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/tootaja', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tootaja.html')));
 app.get('/admin-login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-login.html')));

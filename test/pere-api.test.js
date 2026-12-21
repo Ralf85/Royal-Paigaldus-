@@ -1,0 +1,331 @@
+// „Mis meil puudu on?“ API läbitest — vastuvõtutestid 1–3. AINULT lokaalse arendusserveri vastu (loob testandmeid,
+// lisab kolm testtöötajat ja kustutab admini pere-liikmesuse kohalikus andmebaasis).
+//   node test/pere-ai-mock.js &
+//   ANTHROPIC_API_URL=http://localhost:8098/v1/messages ANTHROPIC_API_KEY=test DATABASE_URL=... ADMIN_PIN=1234 PORT=8099 node server.js &
+//   BASE=http://localhost:8099 DATABASE_URL=... ADMIN_PIN=1234 node test/pere-api.test.js
+const assert = require('assert');
+const { Pool } = require('pg');
+const BASE = process.env.BASE || 'http://localhost:8099';
+if (!/^http:\/\/(localhost|127\.0\.0\.1)/.test(BASE) || !/localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL || '')) {
+  console.error('Ainult lokaalses keskkonnas!'); process.exit(1);
+}
+const db = new Pool({ connectionString: process.env.DATABASE_URL });
+let n = 0;
+const ok = (nimi) => { n++; console.log('✓', nimi); };
+const uid = () => 'r' + Math.random().toString(36).slice(2, 14);
+const opid = () => 'op-' + Math.random().toString(36).slice(2, 14);
+const oota = (ms) => new Promise(r => setTimeout(r, ms));
+
+async function req(tok, meetod, tee, keha) {
+  const h = { 'x-session-token': tok };
+  let body;
+  if (keha instanceof FormData) body = keha;
+  else if (keha !== undefined) { h['Content-Type'] = 'application/json'; body = JSON.stringify(keha); }
+  const r = await fetch(BASE + '/api/pere' + tee, { method: meetod, headers: h, body });
+  const t = await r.text();
+  try { return Object.assign(JSON.parse(t), { _s: r.status }); } catch (e) { return { _s: r.status, _t: t }; }
+}
+const K = (tok) => (m, t, k) => req(tok, m, t, k);
+
+// Kuulab reaalajas uuendusi (SSE) nagu teine telefon
+function kuula(tok) {
+  const syndmused = [];
+  const ctrl = new AbortController();
+  const valmis = fetch(BASE + '/api/pere/voog?_token=' + tok, { signal: ctrl.signal }).then(async r => {
+    if (r.status !== 200) { syndmused.push({ viga: r.status }); return; }
+    const lugeja = r.body.getReader();
+    const dek = new TextDecoder();
+    let puhver = '';
+    for (;;) {
+      const { value, done } = await lugeja.read().catch(() => ({ done: true }));
+      if (done) { syndmused.push({ suletud: true }); break; }
+      puhver += dek.decode(value, { stream: true });
+      let i;
+      while ((i = puhver.indexOf('\n\n')) !== -1) {
+        const plokk = puhver.slice(0, i); puhver = puhver.slice(i + 2);
+        const ev = (plokk.match(/^event: (.*)$/m) || [])[1];
+        const data = (plokk.match(/^data: (.*)$/m) || [])[1];
+        if (ev) syndmused.push({ ev, data: data ? JSON.parse(data) : null });
+      }
+    }
+  }).catch(() => {});
+  return { syndmused, sulge: () => ctrl.abort(), valmis };
+}
+async function ootaSyndmust(k, tingimus, ms) {
+  const lopp = Date.now() + (ms || 3000);
+  while (Date.now() < lopp) { const s = k.syndmused.find(tingimus); if (s) return s; await oota(50); }
+  return null;
+}
+async function loginTootaja(nimi, pin) {
+  await db.query(`INSERT INTO workers (nimi, pin, aktiivne) VALUES ($1,$2,true) ON CONFLICT (pin) DO UPDATE SET nimi=EXCLUDED.nimi, aktiivne=true`, [nimi, pin]);
+  const r = await (await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) })).json();
+  assert.ok(r.token, 'sisselogimine ' + nimi);
+  return r.token;
+}
+function fail(sisu, nimi) {
+  const fd = new FormData();
+  fd.append('fail', new Blob([sisu], { type: 'image/png' }), nimi || 'tsekk.png');
+  return fd;
+}
+
+(async () => {
+  // Puhas algus: eemaldame eelmise testi pere (esimene päring loob tabelid)
+  await fetch(BASE + '/api/pere/kontroll');
+  await db.query(`DELETE FROM pere_leibkonnad WHERE nimi LIKE '%(TEST)%'`).catch(() => {});
+  await db.query(`DELETE FROM pere_liikmed WHERE kasutaja='admin'`).catch(() => {});
+  const ADMIN = (await (await fetch(BASE + '/api/auth/admin-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: process.env.ADMIN_PIN || '1234' }) })).json()).token;
+  assert.ok(ADMIN, 'admini sisselogimine');
+  const LIISU = await loginTootaja('Liisu (TEST)', '987001');
+  const VOORAS = await loginTootaja('Võõras (TEST)', '987002');
+  const A = K(ADMIN), B = K(LIISU), V = K(VOORAS);
+  await db.query(`DELETE FROM pere_liikmed WHERE kasutaja IN (SELECT 'w'||id FROM workers WHERE pin IN ('987001','987002'))`);
+
+  // ═══ 1. JAGATUD POENIMEKIRI ═══
+  let r = await A('POST', '/leibkond', { nimi: 'Meie pere (TEST)', minu_nimi: 'Ralf' });
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.strictEqual((await B('GET', '/nimekiri'))._s, 403);
+  ok('pere loodud; kutsumata konto ei näe nimekirja (403)');
+
+  const kutse = await A('POST', '/kutse');
+  assert.ok(kutse.ok && /^\/pere\/kutse\/[a-f0-9]{32}$/.test(kutse.url));
+  assert.strictEqual((await B('POST', '/kutse'))._s, 403);
+  const linkInfo = await fetch(BASE + '/api/pere/kutse/' + kutse.voti);
+  assert.strictEqual(linkInfo.status, 401);
+  ok('kutselink tehtud; link ilma kontota pere andmeid ei näita (401)');
+
+  r = await B('GET', '/kutse/' + kutse.voti);
+  assert.ok(r.ok && r.pere === 'Meie pere (TEST)' && !r.juba_liige);
+  r = await B('POST', '/kutse/' + kutse.voti + '/liitu', { nimi: 'Liisu' });
+  assert.ok(r.ok);
+  r = await B('GET', '/mina');
+  assert.strictEqual(r.leibkond.nimi, 'Meie pere (TEST)'); assert.strictEqual(r.liige.roll, 'liige');
+  assert.strictEqual(r.kutse, null, 'liige ei näe kutselinki');
+  ok('B liitus olemasoleva kontoga ja jõuab ühisele nimekirjale');
+
+  // B lisab kodust piima — A näeb kohe (ilma värskenduseta)
+  const aVoog = kuula(ADMIN), bVoog = kuula(LIISU);
+  assert.ok(await ootaSyndmust(aVoog, s => s.ev === 'tere'));
+  assert.ok(await ootaSyndmust(bVoog, s => s.ev === 'tere'));
+  const piimId = uid();
+  r = await B('POST', '/toimingud', { toimingud: [{ op_id: opid(), tyyp: 'lisa', id: piimId, valjad: { nimi: 'Piim', kogus: 2, yhik: 'l' } }] });
+  assert.ok(r.tulemused[0].ok && r.tulemused[0].rida.kategooria === 'Piimatooted ja munad');
+  let s = await ootaSyndmust(aVoog, x => x.ev === 'read' && x.data.read.some(q => q.id === piimId));
+  assert.ok(s, 'A sai piima kohe kätte');
+  ok('B lisab piima -> A näeb seda kohe (reaalajas, ilma värskenduseta)');
+
+  r = await A('POST', '/toimingud', { toimingud: [{ op_id: opid(), tyyp: 'ostetud', id: piimId, ostetud: true }] });
+  assert.ok(r.tulemused[0].rida.ostetud);
+  s = await ootaSyndmust(bVoog, x => x.ev === 'read' && x.data.read.some(q => q.id === piimId && q.ostetud && q.ostetud_kes === 'Ralf'));
+  assert.ok(s, 'B näeb ostetuks märkimist');
+  ok('A märgib ostetuks -> B näeb tulemust');
+
+  // Samaaegsed muudatused: eri ridadel ja sama rea eri väljadel ei kirjuta üksteist üle
+  const leibId = uid(), munadId = uid();
+  await A('POST', '/toimingud', { toimingud: [
+    { op_id: opid(), tyyp: 'lisa', id: leibId, valjad: { nimi: 'Leib' } },
+    { op_id: opid(), tyyp: 'lisa', id: munadId, valjad: { nimi: 'Munad', kogus: 10, yhik: 'tk' } }] });
+  await Promise.all([
+    A('POST', '/toimingud', { toimingud: [{ op_id: opid(), tyyp: 'muuda', id: leibId, valjad: { kogus: 2 } }] }),
+    B('POST', '/toimingud', { toimingud: [{ op_id: opid(), tyyp: 'muuda', id: munadId, valjad: { markus: 'vabapidamise' } }] }),
+    B('POST', '/toimingud', { toimingud: [{ op_id: opid(), tyyp: 'muuda', id: leibId, valjad: { markus: 'rukkileib' } }] })
+  ]);
+  let list = (await B('GET', '/nimekiri')).read;
+  const leib = list.find(x => x.id === leibId), munad = list.find(x => x.id === munadId);
+  assert.strictEqual(leib.kogus, 2); assert.strictEqual(leib.markus, 'rukkileib'); assert.strictEqual(munad.markus, 'vabapidamise'); assert.strictEqual(munad.kogus, 10);
+  ok('samaaegsed muudatused eri ridadel (ja sama rea eri väljadel) jäävad mõlemad alles');
+
+  // Ühendus katkes: telefon saadab ootel muudatused taastumisel — kaks korda (vastus jäi tulemata). Topeltridu ei teki.
+  const ootel = [{ op_id: opid(), tyyp: 'lisa', id: uid(), valjad: { nimi: 'Banaanid', kogus: 1, yhik: 'kg' } },
+    { op_id: opid(), tyyp: 'lisa', id: uid(), valjad: { nimi: 'Õunad' } }];
+  const r1 = await B('POST', '/toimingud', { toimingud: ootel });
+  const r2 = await B('POST', '/toimingud', { toimingud: ootel });
+  assert.ok(r1.tulemused.every(x => x.ok)); assert.ok(r2.tulemused.every(x => x.korduv));
+  // ka uue op_id-ga sama rida (sama rea id) ei teki teist korda
+  await B('POST', '/toimingud', { toimingud: [{ op_id: opid(), tyyp: 'lisa', id: ootel[0].id, valjad: { nimi: 'Banaanid' } }] });
+  list = (await A('GET', '/nimekiri')).read;
+  assert.strictEqual(list.filter(x => x.nimi === 'Banaanid').length, 1); assert.strictEqual(list.filter(x => x.nimi === 'Õunad').length, 1);
+  ok('ühenduse taastumisel sünkroonitakse ootel muudatused ilma topeltridadeta');
+
+  // Sama toode juba ostmata nimekirjas -> näita olemasolevat rida, ära liida
+  r = await A('POST', '/toimingud', { toimingud: [{ op_id: opid(), tyyp: 'lisa', id: uid(), valjad: { nimi: 'munad', kogus: 6, yhik: 'tk' } }] });
+  assert.ok(r.tulemused[0].olemas && r.tulemused[0].olemas.id === munadId && r.tulemused[0].olemas.kogus === 10);
+  const tav = await A('POST', '/tavalised', { nimi: 'Munad', kogus: 10, yhik: 'tk' });
+  r = await A('POST', '/toimingud', { toimingud: [{ op_id: opid(), tyyp: 'tavaline_lisa', id: uid(), tavaline_id: tav.id }] });
+  assert.ok(r.tulemused[0].olemas, '„Meie tavalised“ näitab olemasolevat rida');
+  r = await A('POST', '/toimingud', { toimingud: [{ op_id: opid(), tyyp: 'lisa', id: uid(), valjad: { nimi: 'Munad laktoosivabad' } }] });
+  assert.ok(r.tulemused[0].rida, 'eri variant lisatakse eraldi');
+  const tavP = await A('POST', '/tavalised', { nimi: 'Kohv' });
+  r = await B('POST', '/toimingud', { toimingud: [{ op_id: opid(), tyyp: 'tavaline_lisa', id: uid(), tavaline_id: tavP.id }] });
+  assert.ok(r.tulemused[0].rida && r.tulemused[0].rida.nimi === 'Kohv');
+  ok('„Meie tavalised“ ühe puudutusega; sama toode -> olemasolev rida, eri variante ei liideta');
+
+  // „Eemalda ostetud“ jätab ostmata alles
+  r = await A('POST', '/toimingud', { toimingud: [{ op_id: opid(), tyyp: 'eemalda_ostetud', ids: [piimId] }] });
+  assert.strictEqual(r.tulemused[0].eemaldatud, 1);
+  list = (await A('GET', '/nimekiri')).read;
+  assert.ok(!list.some(x => x.id === piimId)); assert.ok(list.some(x => x.id === leibId));
+  ok('„Eemalda ostetud“ jätab ostmata read alles');
+
+  // Võõras konto: ei loe, ei muuda, ei kuula
+  assert.strictEqual((await V('GET', '/nimekiri'))._s, 403);
+  assert.strictEqual((await V('POST', '/toimingud', { toimingud: [{ op_id: opid(), tyyp: 'kustuta', id: leibId }] }))._s, 403);
+  assert.strictEqual((await V('GET', '/varu'))._s, 403);
+  assert.strictEqual((await V('GET', '/maitsed'))._s, 403);
+  const vVoog = kuula(VOORAS);
+  assert.ok(await ootaSyndmust(vVoog, x => x.viga === 403));
+  assert.ok((await A('GET', '/nimekiri')).read.some(x => x.id === leibId));
+  ok('võõras konto ei saa lugeda, muuta ega uuendusi kuulata');
+
+  // Tühistatud kutse ei tööta; eemaldatud liige kaotab ligipääsu kohe
+  await A('DELETE', '/kutse');
+  r = await V('POST', '/kutse/' + kutse.voti + '/liitu', {});
+  assert.ok(!r.ok && r.aegunud);
+  assert.strictEqual((await V('GET', '/nimekiri'))._s, 403);
+  const kutse2 = await A('POST', '/kutse');
+  assert.ok((await V('POST', '/kutse/' + kutse2.voti + '/liitu', {})).ok);
+  const vVoog2 = kuula(VOORAS);
+  assert.ok(await ootaSyndmust(vVoog2, x => x.ev === 'tere'));
+  const liikmed = (await A('GET', '/mina')).liikmed;
+  const vId = liikmed.find(x => /Võõras/.test(x.nimi)).id;
+  assert.ok(!(await B('DELETE', '/liikmed/' + vId)).ok);
+  assert.ok((await A('DELETE', '/liikmed/' + vId)).ok);
+  assert.strictEqual((await V('GET', '/nimekiri'))._s, 403);
+  assert.ok(await ootaSyndmust(vVoog2, x => x.suletud), 'eemaldatu voog suleti');
+  await A('DELETE', '/kutse');
+  ok('tühistatud kutse ei anna ligipääsu; eemaldatud liige kaotab ligipääsu ja uuendused kohe');
+
+  // ═══ 2. TŠEKIST KODUVARUSSE ═══
+  const epood = fail('EPOOD tellimus B-55821 pilt 1');
+  r = await B('POST', '/tsekk/loe', epood);
+  assert.ok(r.ok, JSON.stringify(r)); assert.strictEqual(r.tsekk.tyyp, 'epood');
+  const ebakindel = r.tsekk.read.find(x => !x.kindel); const mittetoit = r.tsekk.read.find(x => !x.toit);
+  assert.ok(ebakindel && mittetoit, 'ebakindel ja mittetoidu rida on märgitud');
+  // Kasutaja: parandab nime, jätab ebakindla ja nõudepesuvahendi vahele
+  const valitud = r.tsekk.read.filter(x => x.kindel && x.toit).map(x => x.nimi === 'Hapukoor' ? Object.assign({}, x, { nimi: 'Hapukoor 20%' }) : x);
+  const kinn = await B('POST', `/tsekk/${r.tsekk.id}/kinnita`, { read: valitud, tyyp: 'epood', kohal: false });
+  assert.ok(kinn.ok && kinn.ootab);
+  let varu = await A('GET', '/varu');
+  assert.strictEqual(varu.varu.length, 0, 'enne kättesaamist ei lähe midagi varusse');
+  assert.strictEqual(varu.tellimused[0].olek, 'ootab');
+  r = await A('POST', '/tsekk/loe', fail('EPOOD tellimus B-55821 pilt 1'));
+  assert.ok(r.duplikaat, 'sama fail');
+  r = await A('POST', '/tsekk/loe', fail('EPOOD tellimus B-55821 teine foto'));
+  assert.ok(r.duplikaat, 'sama tellimus teise pildina');
+  const tsekkId = varu.tellimused[0].id;
+  const [k1, k2] = await Promise.all([A('POST', `/tsekk/${tsekkId}/kohale`), B('POST', `/tsekk/${tsekkId}/kohale`)]);
+  assert.ok(k1.ok && k2.ok && (k1.juba || k2.juba), 'teine kinnitus ei lisa uuesti');
+  varu = (await A('GET', '/varu')).varu;
+  assert.deepStrictEqual(varu.map(v => v.nimi).sort(), ['Hapukoor 20%', 'Piim']);
+  assert.strictEqual(varu.find(v => v.nimi === 'Piim').kogus, 2);
+  assert.ok(!varu.some(v => /Nõude|Kr\./.test(v.nimi)), 'vahele jäetud read ei läinud varusse');
+  ok('TEST 2: sama e-poe tšekk kaks korda -> varusse ainult üks kord ja alles pärast kättesaamist');
+
+  // Pere vaates pole tšekipilti ega makseinfot
+  const varuToores = JSON.stringify(await B('GET', '/varu'));
+  assert.ok(!/23[.,]4|kokku|rasi|sormejalg|url/i.test(varuToores), 'makseinfo/pilt ei lähe pere vaatesse');
+  ok('pere ühises vaates on tooted, mitte tšekipilt ega makseinfo');
+
+  // Kontrollivahemik
+  const hapuk = varu.find(v => v.nimi === 'Hapukoor 20%');
+  await A('PATCH', '/varu/' + hapuk.id, { kontroll_paevi: 3 });
+  await db.query(`UPDATE pere_varu SET viimati_kontrollitud = NOW() - INTERVAL '4 days' WHERE id=$1`, [hapuk.id]);
+  varu = (await B('GET', '/varu')).varu;
+  let h = varu.find(v => v.id === hapuk.id);
+  assert.strictEqual(h.tegelik_olek, 'kontrolli'); assert.strictEqual(h.olek, 'olemas');
+  ok('TEST 2: kontrollivahemik möödus -> „Kontrolli“, mitte „Otsas“');
+  await B('PATCH', '/varu/' + hapuk.id, { olek: 'olemas' });
+  h = (await B('GET', '/varu')).varu.find(v => v.id === hapuk.id);
+  assert.strictEqual(h.tegelik_olek, 'olemas');
+  r = await B('PATCH', '/varu/' + hapuk.id, { olek: 'otsas' });
+  assert.strictEqual(r.rida.tegelik_olek, 'otsas'); assert.strictEqual(r.rida.kogus, null);
+  await B('PATCH', '/varu/' + hapuk.id, { olek: 'olemas' });
+  ok('olek muutub ühe vajutusega („Olemas“ nullib kontrolliaja); kogus teadmata on NULL');
+
+  // Tavaline poe tšekk läheb kohe (pärast ülevaatust) varusse; sama ostu teine foto on duplikaat
+  r = await A('POST', '/tsekk/loe', fail('POOD Rimi'));
+  assert.strictEqual(r.tsekk.tyyp, 'pood');
+  await A('POST', `/tsekk/${r.tsekk.id}/kinnita`, { read: r.tsekk.read });
+  assert.ok((await A('POST', `/tsekk/${r.tsekk.id}/kinnita`, { read: r.tsekk.read })).juba);
+  assert.ok((await A('POST', '/tsekk/loe', fail('POOD Rimi teine pilt'))).duplikaat);
+  varu = (await A('GET', '/varu')).varu;
+  assert.strictEqual(varu.filter(v => v.nimi === 'Pasta').length, 1);
+  ok('poe tšekk -> varusse pärast ülevaatust, uuesti kinnitamine ega teine foto ei duubelda');
+
+  // ═══ 3. PERE MAITSED JA ÕHTUSÖÖK ═══
+  r = await A('POST', '/inimesed', { nimi: 'Ralf', lemmikud: ['Spagetid bolognese'], ei_meeldi: [], ei_tohi: [] });
+  assert.ok(r.ok);
+  const ralf = r.inimene.id;
+  const gren = (await A('POST', '/inimesed', { nimi: 'Gren', laps: true, lemmikud: ['Makaronid hakklihaga'], ei_meeldi: ['sibul'] })).inimene.id;
+  const lauren = (await B('POST', '/inimesed', { nimi: 'Lauren', laps: true, lemmikud: 'Makaronid hakklihaga, Pannkoogid moosiga' })).inimene.id;
+  const liisu = (await B('POST', '/inimesed', { nimi: 'Liisu', ei_tohi: ['pähklid'] })).inimene.id;
+  assert.strictEqual((await A('PATCH', '/inimesed/' + liisu, { ei_tohi: [] }))._s, 403, 'teise täiskasvanu profiili ei muuda');
+  assert.ok((await A('PATCH', '/inimesed/' + lauren, { ei_meeldi: ['seened'] })).ok, 'lapse profiili muudab iga täiskasvanu');
+  assert.ok(!(await A('POST', '/inimesed', { nimi: 'Ralf 2' })).ok, 'üks oma profiil konto kohta');
+  ok('profiilid: täiskasvanu oma + lapsed ilma kontota; „Lemmikud“, „Ei meeldi“, „Ei tohi süüa“ eraldi');
+
+  let m = await A('GET', '/maitsed');
+  const mak = m.road.find(x => x.nimi === 'Makaronid hakklihaga');
+  assert.ok((await B('PATCH', '/road/' + mak.id, { sagedus: '1k2' })).ok);
+  r = await A('POST', '/soovitused', { sojad: [gren, lauren, ralf], aeg: 30 });
+  assert.ok(r.soovitused.length >= 1 && r.soovitused.length <= 3);
+  assert.strictEqual(r.soovitused[0].nimi, 'Makaronid hakklihaga'); assert.strictEqual(r.soovitused[0].silt, 'Pere lemmik');
+  assert.ok(r.soovitused[0].kohandused.some(x => /sibul eraldi \(Gren\)/.test(x)), 'sibul eraldi Grenile');
+  assert.ok(r.soovitused.every(x => !x.aeg_min || x.aeg_min <= 30), 'ajapiir');
+  // Soovituse vaatamine ja koostisosade nimekirja lisamine EI lähe kordusena kirja
+  await A('POST', '/lisa-puuduvad', { op_id: opid(), read: [{ nimi: 'Hakkliha', kogus: 500, yhik: 'g' }] });
+  assert.strictEqual((await db.query('SELECT COUNT(*)::int AS n FROM pere_tehtud WHERE roog_id=$1', [mak.id])).rows[0].n, 0);
+  const eile = (await A('GET', '/maitsed')).tana.split('-').map(Number);
+  const eileKp = new Date(Date.UTC(eile[0], eile[1] - 1, eile[2] - 1)).toISOString().slice(0, 10);
+  const op = opid();
+  assert.ok((await B('POST', `/road/${mak.id}/tehtud`, { kuupaev: eileKp, op_id: op })).ok);
+  assert.ok((await B('POST', `/road/${mak.id}/tehtud`, { kuupaev: eileKp, op_id: op })).juba, 'topeltvajutus ei lähe kaks korda');
+  r = await A('POST', '/soovitused', { sojad: [gren, lauren, ralf] });
+  assert.ok(!r.soovitused.some(x => x.id === mak.id), 'täna ei tule soovitustesse');
+  const kasitsi = r.koik.find(x => x.id === mak.id);
+  assert.strictEqual(kasitsi.olek, 'sagedus_tais'); assert.strictEqual(kasitsi.kasitsi, true); assert.strictEqual(kasitsi.viimati, eileKp);
+  ok('TEST 3: laste lemmik, sagedus 1× 2 nädala jooksul, tehtud eile -> täna ei soovitata, käsitsi saab valida');
+  m = await A('GET', '/maitsed');
+  assert.strictEqual(m.road.find(x => x.id === mak.id).viimati, eileKp);
+  ok('roa juures on näha, millal viimati tehti');
+
+  // Range välistus
+  await A('PATCH', '/inimesed/' + gren, { ei_tohi: ['gluteen'] });
+  r = await A('POST', '/soovitused', { sojad: [gren, lauren] });
+  const pastad = ['Makaronid hakklihaga', 'Kanapasta hapukoorekastmes', 'Spagetid bolognese', 'Pannkoogid moosiga'];
+  assert.ok(!r.soovitused.some(x => pastad.includes(x.nimi)), 'gluteeniga roog ei tule soovitusse');
+  assert.ok(r.koik.filter(x => pastad.includes(x.nimi)).every(x => x.olek === 'valistatud' && !x.kasitsi));
+  assert.ok(!r.soovitused.some(x => x.nimi === 'Kanasupp' || x.nimi === 'Pelmeenid hapukoorega'), 'kontrollimata liittootega rooga ei paku');
+  assert.ok(r.koik.find(x => x.nimi === 'Kanasupp').olek === 'kinnitamata');
+  r = await A('POST', '/soovitused', { sojad: [lauren] });
+  assert.ok(r.soovitused.some(x => pastad.includes(x.nimi)), 'kui Gren ei söö, arvestatakse ainult valitud inimestega');
+  await A('PATCH', '/inimesed/' + gren, { ei_tohi: [] });
+  ok('TEST 3: range välistus — sobimatut ega kontrollimata koostisega rooga ei pakuta; arvestatakse ainult valitud sööjaid');
+
+  // Roa vaade: pasta olemas, hapukoor kontrolli, kana puudu; kasutaja kinnitab hapukoore -> nimekirja ainult kana
+  const kp = m.road.find(x => x.nimi === 'Kanapasta hapukoorekastmes');
+  await A('POST', '/varu', { nimi: 'Riivjuust', kogus: 200, yhik: 'g' });
+  await db.query(`UPDATE pere_varu SET viimati_kontrollitud = NOW() - INTERVAL '5 days' WHERE nimi='Hapukoor 20%'`);
+  let vaade = await B('GET', `/road/${kp.id}?sojaid=4`);
+  const o = (nimi) => vaade.koostis.find(x => x.nimi === nimi);
+  assert.strictEqual(o('pasta').olek, 'olemas'); assert.strictEqual(o('hapukoor').olek, 'kontrolli'); assert.ok(o('hapukoor').kysi);
+  assert.strictEqual(o('kanafilee').olek, 'puudu'); assert.ok(vaade.roog.aeg_min > 0);
+  await B('POST', '/varu-kinnita', { nimi: 'hapukoor', varu_id: o('hapukoor').varu.id });
+  vaade = await B('GET', `/road/${kp.id}?sojaid=4`);
+  assert.strictEqual(vaade.koostis.find(x => x.nimi === 'hapukoor').olek, 'olemas');
+  const puuduvad = vaade.koostis.filter(x => x.olek === 'puudu' && x.pohi !== false).map(x => ({ nimi: x.nimi, kogus: x.kogus, yhik: x.yhik }));
+  assert.deepStrictEqual(puuduvad.map(x => x.nimi), ['kanafilee']);
+  // Mõlemad pereliikmed vajutavad samal ajal „Lisa puuduvad“
+  const [l1, l2] = await Promise.all([A('POST', '/lisa-puuduvad', { op_id: opid(), read: puuduvad }), B('POST', '/lisa-puuduvad', { op_id: opid(), read: puuduvad })]);
+  assert.strictEqual(l1.lisatud.length + l2.lisatud.length, 1);
+  list = (await B('GET', '/nimekiri')).read;
+  assert.strictEqual(list.filter(x => /^kanafilee$/i.test(x.nimi)).length, 1);
+  assert.ok(!list.some(x => /hapukoor/i.test(x.nimi)), 'kinnitatud hapukoor ei läinud nimekirja');
+  s = await ootaSyndmust(bVoog, x => x.ev === 'read' && x.data.read.some(q => /kanafilee/i.test(q.nimi)));
+  assert.ok(s, 'teine pereliige sai kana kohe');
+  ok('TEST 3: hapukoor kinnitatud, nimekirja läks ainult kana — teise pereliikme nimekirjas täpselt üks kord');
+
+  aVoog.sulge(); bVoog.sulge(); vVoog.sulge(); vVoog2.sulge();
+  await db.end();
+  console.log(`\n${n} testi läbitud`);
+  process.exit(0);
+})().catch(e => { console.error('✗', e); process.exit(1); });
