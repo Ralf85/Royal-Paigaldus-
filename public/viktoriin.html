@@ -45,6 +45,11 @@
   .toimetaja { display: grid; grid-template-columns: 250px minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
   @media (max-width: 1080px) { .toimetaja { grid-template-columns: 220px minmax(0, 1fr); } .eelvaade-veerg { grid-column: 1 / -1; } }
   @media (max-width: 720px) { .toimetaja { grid-template-columns: 1fr; } }
+  /* Laiemal ekraanil: küsimuste nimekiri kerib eraldi, muutmise kast ja eelvaade jäävad paigale */
+  @media (min-width: 721px) {
+    .k-veerg { position: sticky; top: 64px; max-height: calc(100vh - 76px); overflow-y: auto; overscroll-behavior: contain; padding: 2px 6px 12px 2px; }
+    #kmuuda, .eelvaade-veerg { position: sticky; top: 64px; max-height: calc(100vh - 76px); overflow-y: auto; overscroll-behavior: contain; }
+  }
   .klist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   .klist li { display: flex; gap: 4px; align-items: stretch; transition: transform .15s; }
   .klist li.lohistan { transition: none; position: relative; z-index: 5; }
@@ -247,7 +252,7 @@
       + '<button class="vk-nupp pea" id="alusta">▶ Alusta mängu</button></div>'
       + (lugeda ? '<div class="lugemiseks">See on näidisviktoriin — seda saab mängida, aga muutmiseks tee koopia (nupp „Kopeeri“).</div>' : '')
       + '<div id="importAla"></div><div id="probleemid"></div>'
-      + '<div class="toimetaja"><div>' + (lugeda ? '' : '<div class="jrk-nupud" id="jrkNupud"></div>') + '<div class="kat-filter" id="katFilter"></div><ul class="klist" id="klist"></ul>'
+      + '<div class="toimetaja"><div class="k-veerg" id="kVeerg">' + (lugeda ? '' : '<div class="jrk-nupud" id="jrkNupud"></div>') + '<div class="kat-filter" id="katFilter"></div><ul class="klist" id="klist"></ul>'
       + (lugeda ? '' : '<div class="lisa-nupud"><button class="vk-nupp" id="lisaValik">+ Küsimus</button><button class="vk-nupp" id="lisaOV">+ Õige / vale</button></div>')
       + '</div><div class="kaart" id="kmuuda" style="margin:0"></div>'
       + '<div class="eelvaade-veerg"><div class="hall" style="text-align:center;margin-bottom:8px;font-weight:700">Eelvaade: mängija telefon</div><div class="telefon"><div class="ekraan" id="eelvaade"></div></div></div></div>'
@@ -469,6 +474,12 @@
     }).join('') || '<li class="hall">Küsimusi pole</li>';
     document.querySelectorAll('#klist button.k').forEach(function (b) { b.onclick = function () { valitud = Number(b.dataset.i); joonistaKoik(); }; });
     lubaLohistamine();
+    var ak = document.querySelector('#klist button.k.ak');
+    var kv = document.getElementById('kVeerg');
+    if (ak && kv && kv.scrollHeight > kv.clientHeight) {
+      var a = ak.getBoundingClientRect(), c = kv.getBoundingClientRect();
+      if (a.top < c.top || a.bottom > c.bottom) kv.scrollTop += a.top - c.top - 120;
+    }
   }
   // Küsimuste järjekorra muutmine lohistades (hiir ja puutetundlik ekraan). Ainult siis, kui filter pole peal.
   function lubaLohistamine() {
@@ -481,13 +492,24 @@
         var items = Array.prototype.slice.call(ul.children);
         var rects = items.map(function (x) { return x.getBoundingClientRect(); });
         var samm = rects.length > 1 ? Math.abs(rects[1].top - rects[0].top) - rects[0].height + rects[algus].height : rects[algus].height;
-        var y0 = e.clientY, siht = algus;
+        var y0 = e.clientY, siht = algus, yNyyd = e.clientY;
+        var kv = document.getElementById('kVeerg'), sc0 = kv ? kv.scrollTop : 0, kerija = null;
+        function kerimine() {
+          if (!kv) return;
+          var c = kv.getBoundingClientRect(), samm2 = 0;
+          if (yNyyd < c.top + 60) samm2 = -Math.ceil((c.top + 60 - yNyyd) / 4);
+          else if (yNyyd > c.bottom - 60) samm2 = Math.ceil((yNyyd - c.bottom + 60) / 4);
+          if (samm2) { kv.scrollTop += samm2; arvuta(); }
+          kerija = requestAnimationFrame(kerimine);
+        }
         li.classList.add('lohistan');
         try { h.setPointerCapture(e.pointerId); } catch (x) {}
-        function liigu(ev) {
-          var dy = ev.clientY - y0;
-          li.style.transform = 'translateY(' + dy + 'px)';
-          var kesk = rects[algus].top + rects[algus].height / 2 + dy;
+        function liigu(ev) { yNyyd = ev.clientY; arvuta(); }
+        function arvuta() {
+          var d = kv ? kv.scrollTop - sc0 : 0;   // kui nimekiri kerib, liigub ka lohistatav koos
+          var dy = yNyyd - y0;
+          li.style.transform = 'translateY(' + (dy + d) + 'px)';
+          var kesk = rects[algus].top + rects[algus].height / 2 + dy + d;
           siht = algus;
           for (var j = 0; j < algus; j++) if (kesk < rects[j].top + rects[j].height / 2) { siht = j; break; }
           for (var j2 = rects.length - 1; j2 > algus; j2--) if (kesk > rects[j2].top + rects[j2].height / 2) { siht = j2; break; }
@@ -499,7 +521,9 @@
             x.style.transform = nihe ? 'translateY(' + nihe + 'px)' : '';
           });
         }
+        kerija = requestAnimationFrame(kerimine);
         function lopp() {
+          cancelAnimationFrame(kerija);
           h.removeEventListener('pointermove', liigu); h.removeEventListener('pointerup', lopp); h.removeEventListener('pointercancel', lopp);
           if (siht !== algus) {
             var k = V.kysimused.splice(algus, 1)[0];
