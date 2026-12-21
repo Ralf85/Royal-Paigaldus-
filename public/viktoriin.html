@@ -114,6 +114,17 @@
   .kat-halda .hrida { display: flex; gap: 6px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
   .kat-halda .hrida input { flex: 1; min-width: 120px; padding: 6px 9px; font-size: 14px; }
   .ev-kat { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 9px; color: #fff; align-self: flex-start; }
+  /* Exceli import */
+  .import-paneel { border: 2px solid var(--vk-kollane); }
+  .import-tabel { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+  .import-tabel th { text-align: left; font-size: 12px; color: var(--vk-tekst2); padding: 6px; border-bottom: 1.5px solid var(--vk-piir); position: sticky; top: 0; background: #fff; }
+  .import-tabel td { padding: 6px; border-bottom: 1px solid var(--vk-piir); vertical-align: top; }
+  .import-tabel .v-oige { color: var(--vk-roheline); font-weight: 800; }
+  .import-tabel .v-vale { color: var(--vk-tekst2); }
+  .import-tabel tr.puudulik td { background: #FFF6E0; }
+  .import-keri { max-height: 52vh; overflow: auto; border: 1px solid var(--vk-piir); border-radius: 10px; }
+  .hoiatused { background: #FFF6E0; border: 1px solid #F2D58A; border-radius: 10px; padding: 8px 12px; font-size: 13px; margin-top: 10px; max-height: 140px; overflow: auto; }
+  .jrk-nupud { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
   .lugemiseks { background: #EEF4FF; border: 1px solid #C9D9FB; color: #1E3E8A; border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 600; margin-bottom: 12px; }
 </style>
 </head>
@@ -160,7 +171,7 @@
     if (!j.ok) { leht.innerHTML = '<div class="vk-teade viga">' + esc(j.veateade) + '</div>'; return; }
     var html = '<div class="rida" style="margin-bottom:16px"><div class="vahe"><h1>Minu viktoriinid</h1>'
       + '<div class="hall">Koosta küsimused, ava mäng suurel ekraanil ja lase osalejatel telefonist vastata.</div></div>'
-      + '<button class="vk-nupp pea" id="uus">+ Uus viktoriin</button></div>';
+      + '<button class="vk-nupp" id="uusExcel">📥 Uus viktoriin Excelist</button><button class="vk-nupp pea" id="uus">+ Uus viktoriin</button></div>';
     if (j.kaimas.length) {
       html += '<div class="kaart" style="border-color:var(--vk-kollane)"><h2>▶ Käimasolevad mängud</h2>' + j.kaimas.map(function (m) {
         return '<div class="kaimas"><span class="silt kollane">' + ({ ootel: 'Ooteruum', kysimus: 'Küsimus käib', tulemus: 'Vastused', edetabel: 'Edetabel' }[m.olek] || m.olek) + '</span>'
@@ -180,6 +191,10 @@
     if (SEADED.admin) html += '<div class="kaart" style="margin-top:24px" id="lubatudKaart"><h2>Kes saavad viktoriine teha?</h2><p class="hall">Admin näeb kõiki viktoriine. Siin lubatud töötaja (nt Liis) logib sisse oma PIN-iga, näeb avalehel „Viktoriin“ plaati ja ainult oma viktoriine. Teistele Royal moodulitele see ligipääsu ei anna.</p><div id="lubatud" class="hall">Laen…</div></div>';
     html += '<div id="teade"></div>';
     leht.innerHTML = html;
+    document.getElementById('uusExcel').onclick = async function () {
+      var r = await api('/viktoriinid', { keha: { nimi: 'Imporditud viktoriin' } });
+      if (r.ok) location.hash = '#/muuda/' + r.id + '/import';
+    };
     document.getElementById('uus').onclick = async function () {
       var r = await api('/viktoriinid', { keha: { nimi: 'Uus viktoriin' } });
       if (r.ok) location.hash = '#/muuda/' + r.id;
@@ -218,19 +233,21 @@
   async function avaToimetaja(id) {
     var j = await api('/viktoriinid/' + id);
     if (!j.ok) { leht.innerHTML = '<div class="vk-teade viga">' + esc(j.veateade) + '</div><a class="vk-nupp" href="#/">← Tagasi</a>'; return; }
-    V = j; valitud = 0; muudetud = false; salvViga = '';
+    V = j; valitud = 0; muudetud = false; salvViga = ''; eelmineJrk = null; katFilter = null;
     document.title = V.nimi + ' — Viktoriin';
     var lugeda = !V.saab_muuta;
     leht.innerHTML = '<div class="t-riba"><a class="vk-nupp vaike" href="#/">← Kõik</a>'
       + '<input class="nimi" id="vnimi" maxlength="120" aria-label="Viktoriini nimi" value="' + esc(V.nimi) + '"' + (lugeda ? ' disabled' : '') + '>'
       + '<span class="salv-olek" id="salvOlek" aria-live="polite"></span>'
       + (lugeda ? '' : '<button class="vk-nupp vaike" id="salvesta">Salvesta</button>')
+      + (lugeda ? '' : '<button class="vk-nupp vaike" id="impordiNupp">📥 Impordi Excelist</button>')
+      + '<button class="vk-nupp vaike" id="ekspordiNupp" title="Lae viktoriin alla Excelina — saad Excelis täiendada ja uuesti üles laadida">📤 Lae alla Excelina</button>'
       + '<button class="vk-nupp vaike" id="kopeeri">Kopeeri</button>'
       + (lugeda ? '' : '<button class="vk-nupp vaike ohtlik" id="kustuta">Kustuta</button>')
       + '<button class="vk-nupp pea" id="alusta">▶ Alusta mängu</button></div>'
       + (lugeda ? '<div class="lugemiseks">See on näidisviktoriin — seda saab mängida, aga muutmiseks tee koopia (nupp „Kopeeri“).</div>' : '')
-      + '<div id="probleemid"></div>'
-      + '<div class="toimetaja"><div><div class="kat-filter" id="katFilter"></div><ul class="klist" id="klist"></ul>'
+      + '<div id="importAla"></div><div id="probleemid"></div>'
+      + '<div class="toimetaja"><div>' + (lugeda ? '' : '<div class="jrk-nupud" id="jrkNupud"></div>') + '<div class="kat-filter" id="katFilter"></div><ul class="klist" id="klist"></ul>'
       + (lugeda ? '' : '<div class="lisa-nupud"><button class="vk-nupp" id="lisaValik">+ Küsimus</button><button class="vk-nupp" id="lisaOV">+ Õige / vale</button></div>')
       + '</div><div class="kaart" id="kmuuda" style="margin:0"></div>'
       + '<div class="eelvaade-veerg"><div class="hall" style="text-align:center;margin-bottom:8px;font-weight:700">Eelvaade: mängija telefon</div><div class="telefon"><div class="ekraan" id="eelvaade"></div></div></div></div>'
@@ -242,6 +259,11 @@
       document.getElementById('lisaValik').onclick = function () { lisaKysimus('valik'); };
       document.getElementById('lisaOV').onclick = function () { lisaKysimus('oigevale'); };
     }
+    if (!lugeda) document.getElementById('impordiNupp').onclick = avaImport;
+    document.getElementById('ekspordiNupp').onclick = async function () {
+      if (muudetud || salvestan) await salvesta();
+      laeAlla('/viktoriinid/' + V.id + '/eksport', (V.nimi || 'viktoriin') + '.xlsx');
+    };
     document.getElementById('kopeeri').onclick = async function () {
       if (muudetud) await salvesta();
       var r = await api('/viktoriinid/' + V.id + '/kopeeri', { keha: {} }); if (r.ok) location.hash = '#/muuda/' + r.id;
@@ -251,6 +273,7 @@
     await laeKategooriad();
     joonistaKoik();
     laeMangud();
+    if (/\/import$/.test(location.hash) && V.saab_muuta) { history.replaceState(null, '', '#/muuda/' + V.id); avaImport(); }
   }
   async function laeKategooriad() {
     var r = await api('/kategooriad');
@@ -258,7 +281,138 @@
   }
   function kat(id) { for (var i = 0; i < KAT.length; i++) if (KAT[i].id === id) return KAT[i]; return null; }
 
-  function joonistaKoik() { joonistaList(); joonistaKysimus(); joonistaEelvaade(); naitaProbleemid(null); }
+  function joonistaKoik() { joonistaJrkNupud(); joonistaList(); joonistaKysimus(); joonistaEelvaade(); naitaProbleemid(null); }
+
+  // ── Faili allalaadimine (päis x-session-token, seepärast fetch + blob) ──
+  async function laeAlla(url, failinimi) {
+    var r = await fetch('/api/viktoriin' + url, { headers: { 'x-session-token': TOKEN } });
+    if (!r.ok) { alert('Allalaadimine ebaõnnestus'); return; }
+    var b = await r.blob(), a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = failinimi.replace(/[\\/:*?"<>|]+/g, '');
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+  }
+
+  // ── Exceli import: fail -> eelvaade -> "Lisa" / "Asenda kõik" ──
+  var importid = null;
+  function avaImport() {
+    var el = document.getElementById('importAla'); if (!el) return;
+    importid = null;
+    el.innerHTML = '<div class="kaart import-paneel"><div class="rida"><h2 style="margin:0" class="vahe">📥 Impordi küsimused Excelist</h2><button class="x" id="impKinni" aria-label="Sulge">✕</button></div>'
+      + '<p class="hall" style="margin:6px 0 12px">Sobib sinu tavaline tabel: <b>Nr · Voor · Küsimus · A · B · C · D · Õige vastus · Aeg (s)</b>. „Voor“ = valdkond, „Õige vastus“ = õige variandi tekst (või täht A–D). Saad ka .csv faili.</p>'
+      + '<div class="rida"><label class="vk-nupp pea" style="cursor:pointer">Vali fail (.xlsx / .csv)<input type="file" id="impFail" accept=".xlsx,.xlsm,.csv,.txt" hidden></label>'
+      + '<button class="vk-nupp" id="impPohi">⬇ Lae alla tühi põhi</button><span class="hall" id="impOlek"></span></div>'
+      + '<div id="impTulemus"></div></div>';
+    document.getElementById('impKinni').onclick = function () { el.innerHTML = ''; importid = null; };
+    document.getElementById('impPohi').onclick = function () { laeAlla('/import-naidis', 'viktoriini-pohi.xlsx'); };
+    document.getElementById('impFail').onchange = async function (e) {
+      var fail = e.target.files[0]; if (!fail) return;
+      var olek = document.getElementById('impOlek'); olek.textContent = 'Loen faili…';
+      if (muudetud || salvestan) await salvesta();
+      var fd = new FormData(); fd.append('fail', fail);
+      var r = await api('/viktoriinid/' + V.id + '/import', { keha: fd });
+      e.target.value = '';
+      if (!r.ok) { olek.textContent = ''; document.getElementById('impTulemus').innerHTML = '<div class="vk-teade viga">' + esc(r.veateade) + (r.hoiatused && r.hoiatused.length ? '<br>' + r.hoiatused.map(esc).join('<br>') : '') + '</div>'; return; }
+      olek.textContent = fail.name;
+      importid = r;
+      naitaImport();
+    };
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function naitaImport() {
+    var r = importid, el = document.getElementById('impTulemus');
+    var nimed = {}; r.kysimused.forEach(function (k) { if (k.valdkond) nimed[k.valdkond] = (nimed[k.valdkond] || 0) + 1; });
+    var olemas = KAT.map(function (c) { return c.nimi.toLocaleLowerCase('et'); });
+    var uued = Object.keys(nimed).filter(function (n) { return olemas.indexOf(n.toLocaleLowerCase('et')) < 0; });
+    var puudulikke = r.kysimused.filter(function (k) { return k.oige === null || k.vastused.filter(Boolean).length < 2; }).length;
+    var ainultTyhi = V.kysimused.length === 1 && !V.kysimused[0].tekst && !V.kysimused[0].vastused.some(Boolean);
+    el.innerHTML = '<p style="margin:14px 0 4px;font-weight:800;font-size:16px">Leidsin ' + r.kysimused.length + ' küsimust'
+      + (Object.keys(nimed).length ? ' · ' + Object.keys(nimed).length + ' valdkonda (' + Object.keys(nimed).map(function (n) { return esc(n) + ' ' + nimed[n]; }).join(', ') + ')' : '') + '</p>'
+      + (uued.length ? '<p class="hall" style="margin:0">Uued valdkonnad luuakse automaatselt: ' + uued.map(esc).join(', ') + '</p>' : '')
+      + (r.hoiatused.length ? '<div class="hoiatused"><b>Vaata üle (' + r.hoiatused.length + '):</b><br>' + r.hoiatused.map(esc).join('<br>') + '</div>' : '')
+      + '<div class="import-keri"><table class="import-tabel"><thead><tr><th>#</th><th>Voor</th><th>Küsimus</th><th>Vastused (õige rohelisega)</th><th>Aeg</th></tr></thead><tbody>'
+      + r.kysimused.map(function (k, i) {
+          var halb = k.oige === null || k.vastused.filter(Boolean).length < 2;
+          return '<tr class="' + (halb ? 'puudulik' : '') + '"><td>' + (i + 1) + '</td><td>' + esc(k.valdkond || '—') + '</td><td>' + esc(k.tekst) + '</td><td>'
+            + k.vastused.map(function (v, j) { return '<span class="' + (j === k.oige ? 'v-oige' : 'v-vale') + '">' + VK.TAHED[j] + ') ' + esc(v || '—') + (j === k.oige ? ' ✓' : '') + '</span>'; }).join('<br>')
+            + (k.oige === null ? '<br><b style="color:#B56A00">õige märkimata</b>' : '') + '</td><td>' + k.aeg + ' s</td></tr>';
+        }).join('') + '</tbody></table></div>'
+      + '<div class="nupud" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'
+      + '<button class="vk-nupp pea" id="impLisa">' + (ainultTyhi ? 'Lisa ' + r.kysimused.length + ' küsimust' : '+ Lisa ' + r.kysimused.length + ' küsimust lõppu') + '</button>'
+      + (ainultTyhi ? '' : '<button class="vk-nupp" id="impAsenda">↻ Asenda kõik ' + V.kysimused.length + ' küsimust nendega</button>')
+      + '<button class="vk-nupp" id="impLoobu">Loobu</button></div>'
+      + (puudulikke ? '<p class="hall">' + puudulikke + ' küsimusel on puudus (kollane rida) — saad need pärast lisamist parandada, enne mängu tuleb need korda teha.</p>' : '');
+    document.getElementById('impLisa').onclick = function () { kinnitaImport(ainultTyhi); };
+    var as = document.getElementById('impAsenda');
+    if (as) as.onclick = function () { if (confirm('Asendada kõik praegused ' + V.kysimused.length + ' küsimust failist loetud ' + r.kysimused.length + ' küsimusega?')) kinnitaImport(true); };
+    document.getElementById('impLoobu').onclick = function () { document.getElementById('importAla').innerHTML = ''; importid = null; };
+  }
+  async function kinnitaImport(asenda) {
+    var r = importid; if (!r) return;
+    document.querySelectorAll('#impTulemus button').forEach(function (b) { b.disabled = true; });
+    // valdkonnad: olemasolev sama nimega või uus (värvid järjest)
+    var idd = {}, nimed = [];
+    r.kysimused.forEach(function (k) { if (k.valdkond && nimed.indexOf(k.valdkond) < 0) nimed.push(k.valdkond); });
+    for (var i = 0; i < nimed.length; i++) {
+      var leitud = KAT.filter(function (c) { return c.nimi.toLocaleLowerCase('et') === nimed[i].toLocaleLowerCase('et'); })[0];
+      if (leitud) { idd[nimed[i]] = leitud.id; continue; }
+      var u = await api('/kategooriad', { keha: { nimi: nimed[i], varv: VARVID[(KAT.length + i) % VARVID.length] } });
+      if (u.ok) idd[nimed[i]] = u.id;
+    }
+    await laeKategooriad();
+    var uued = r.kysimused.map(function (k) { var c = Object.assign({}, k); c.kategooria = k.valdkond ? (idd[k.valdkond] || null) : null; delete c.valdkond; return c; });
+    var algus = asenda ? 0 : V.kysimused.length;
+    V.kysimused = asenda ? uued : V.kysimused.concat(uued);
+    valitud = algus; katFilter = null; eelmineJrk = null;
+    document.getElementById('importAla').innerHTML = '<div class="vk-teade ok">✓ ' + uued.length + ' küsimust ' + (asenda ? 'asendatud' : 'lisatud') + '. Kontrolli üle ja vajuta „Alusta mängu“.</div>';
+    importid = null;
+    muuda(); joonistaKoik();
+    await salvesta();
+  }
+
+  // ── Järjekord: sega valdkonnad läbisegi / pane valdkonniti kokku / võta tagasi ──
+  var eelmineJrk = null;
+  function joonistaJrkNupud() {
+    var el = document.getElementById('jrkNupud'); if (!el) return;
+    if (V.kysimused.length < 3) { el.innerHTML = ''; return; }
+    var onValdkondi = V.kysimused.some(function (k) { return kat(k.kategooria); });
+    el.innerHTML = '<button class="vk-nupp vaike" id="jrkSega" title="Sega küsimused nii, et sama valdkonna küsimused ei tuleks järjest">🔀 Sega</button>'
+      + (onValdkondi ? '<button class="vk-nupp vaike" id="jrkVald" title="Pane iga valdkonna küsimused kokku (voorudena)">▦ Valdkonniti</button>' : '')
+      + (eelmineJrk ? '<button class="vk-nupp vaike" id="jrkTagasi">↶ Võta tagasi</button>' : '');
+    document.getElementById('jrkSega').onclick = function () { muudaJrk(segaValdkonnad(V.kysimused)); };
+    var vb = document.getElementById('jrkVald'); if (vb) vb.onclick = function () { muudaJrk(valdkonniti(V.kysimused)); };
+    var tb = document.getElementById('jrkTagasi'); if (tb) tb.onclick = function () { var t = eelmineJrk; eelmineJrk = null; rakendaJrk(t); };
+  }
+  function muudaJrk(uus) { eelmineJrk = V.kysimused.slice(); rakendaJrk(uus); }
+  function rakendaJrk(uus) {
+    var praegune = V.kysimused[valitud];
+    V.kysimused = uus;
+    valitud = Math.max(0, V.kysimused.indexOf(praegune));
+    katFilter = null; muuda(); joonistaKoik();
+  }
+  function sega(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  // Segamine nii, et sama valdkond ei tuleks järjest (kui võimalik): võta alati see valdkond, kus on kõige rohkem järel
+  function segaValdkonnad(kys) {
+    var grupid = {}, votmed = [];
+    sega(kys).forEach(function (k) { var v = kat(k.kategooria) ? String(k.kategooria) : '_' + Math.random(); if (!grupid[v]) { grupid[v] = []; votmed.push(v); } grupid[v].push(k); });
+    var tulem = [], eelmine = null;
+    while (tulem.length < kys.length) {
+      var valik = sega(votmed.filter(function (v) { return grupid[v].length; }))
+        .sort(function (a, b) { return grupid[b].length - grupid[a].length; });
+      var v = valik.filter(function (x) { return x !== eelmine; })[0] || valik[0];
+      tulem.push(grupid[v].shift()); eelmine = v;
+    }
+    return tulem;
+  }
+  // Valdkonniti: valdkonnad selles järjekorras, kus nad esimest korda esinevad; valdkonna sees järjekord säilib; valdkonnata lõppu
+  function valdkonniti(kys) {
+    var jrk = [];
+    kys.forEach(function (k) { var c = kat(k.kategooria) ? k.kategooria : 0; if (jrk.indexOf(c) < 0) jrk.push(c); });
+    jrk = jrk.filter(function (c) { return c; }).concat(jrk.indexOf(0) >= 0 ? [0] : []);
+    var tulem = [];
+    jrk.forEach(function (c) { kys.forEach(function (k) { if ((kat(k.kategooria) ? k.kategooria : 0) === c) tulem.push(k); }); });
+    return tulem;
+  }
 
   function kysimuseVead(k) {
     var v = [];

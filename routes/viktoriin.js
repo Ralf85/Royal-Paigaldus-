@@ -279,6 +279,274 @@ router.delete('/viktoriinid/:id', koostaja, async (req, res) => {
   res.json({ ok: true });
 });
 
+// ── EXCELI IMPORT ─────────────────────────────────────────────────────────
+// Loeb .xlsx või .csv faili küsimusteks ja tagastab EELVAATE (ei salvesta midagi). Toimetaja lisab need
+// viktoriini alles siis, kui kasutaja vajutab "Lisa". Veerud tuntakse ära päise nime järgi (eesti/inglise),
+// päiseta failis eeldatakse järjekorda: küsimus, vastus A, B, C, D, õige, aeg, valdkond.
+// Kui failis on mitu lehte ja valdkonna veergu pole, saab lehe nimest valdkond.
+const ExcelJS = require('exceljs');
+const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+
+const norm = s => String(s == null ? '' : s).replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+const lihtne = s => norm(s).toLocaleLowerCase('et').replace(/[.:()]/g, '').trim();
+function lahtriTekst(c) {
+  if (c == null) return '';
+  if (c.value && typeof c.value === 'object' && c.value.richText) return c.value.richText.map(t => t.text).join('');
+  if (c.value && typeof c.value === 'object' && 'result' in c.value) return String(c.value.result == null ? '' : c.value.result);
+  if (c.value instanceof Date) return c.value.toLocaleDateString('et-EE');
+  return c.text != null ? String(c.text) : String(c.value == null ? '' : c.value);
+}
+function loeCsv(tekst) {
+  tekst = tekst.replace(/^\uFEFF/, '');
+  const esimene = tekst.split(/\r?\n/)[0] || '';
+  const eraldaja = [';', '\t', ','].map(e => [e, esimene.split(e).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const read = []; let rida = [], v = '', jutum = false;
+  for (let i = 0; i < tekst.length; i++) {
+    const c = tekst[i];
+    if (jutum) { if (c === '"' && tekst[i + 1] === '"') { v += '"'; i++; } else if (c === '"') jutum = false; else v += c; }
+    else if (c === '"') jutum = true;
+    else if (c === eraldaja) { rida.push(v); v = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && tekst[i + 1] === '\n') i++; rida.push(v); read.push(rida); rida = []; v = ''; }
+    else v += c;
+  }
+  if (v || rida.length) { rida.push(v); read.push(rida); }
+  return [{ nimi: '', read }];
+}
+async function loeExcel(puhver) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(puhver);
+  const lehed = [];
+  wb.eachSheet(ws => {
+    if (ws.state && ws.state !== 'visible') return;
+    const read = [];
+    ws.eachRow({ includeEmpty: false }, row => {
+      const r = [];
+      for (let i = 1; i <= Math.max(row.cellCount, 12); i++) r.push(lahtriTekst(row.getCell(i)));
+      read.push(r);
+    });
+    lehed.push({ nimi: ws.name, read });
+  });
+  return lehed;
+}
+const MUSTRID = {
+  kysimus: /^(küsimus|kysimus|küsimuse tekst|question|q)$|küsimus$/,
+  nr: /^(nr|jrk|#|number|no)$/,
+  valdkond: /valdkond|kategooria|teema|category|topic|rubriik|^voor$|^voor \d*$|^round$/,
+  aeg: /^(aeg|aeg s|aeg sek|sekundid|sek|time|seconds|aeg sekundites)$/,
+  oigeVastus: /^(õige vastus|correct answer|õige variant tekstina)$/,
+  vale: /^(vale|vale vastus|wrong|wrong answer|incorrect)\s*\d*$/,
+  oigeTaht: /^(õige|oige|correct|vastus|õige täht|õige a-d|õige a–d|õige nr|õige vastus a-d|õige vastus a–d|answer|key)$/,
+  variant: /^([a-d]|vastus [a-d1-4]|variant [a-d1-4]|[a-d] variant|valik [a-d1-4]|answer [a-d1-4]|option [a-d1-4]|vastusevariant [a-d1-4]|[1-4])$/
+};
+function onTahtVeerg(read, j) {
+  const v = read.map(r => norm(r[j])).filter(Boolean);
+  return v.length > 0 && v.filter(x => /^([a-dA-D]|[1-4])$/.test(x)).length >= v.length * 0.7;
+}
+function oigeIndeks(vaartus, vastused, tekstEnne) {
+  const s = norm(vaartus);
+  if (!s) return null;
+  // "Õige vastus" veerus on tavaliselt variandi TEKST (nt "4" küünalt) — siis otsi esmalt sama tekstiga varianti
+  if (tekstEnne) {
+    const l0 = s.toLocaleLowerCase('et');
+    const i0 = vastused.findIndex(v => norm(v).toLocaleLowerCase('et') === l0);
+    if (i0 >= 0) return i0;
+  }
+  if (/^[a-dA-D]$/.test(s)) return s.toUpperCase().charCodeAt(0) - 65;
+  if (/^[1-4]$/.test(s)) return Number(s) - 1;
+  const l = s.toLocaleLowerCase('et');
+  const i = vastused.findIndex(v => norm(v).toLocaleLowerCase('et') === l);
+  if (i >= 0) return i;
+  if (/^(õige|tõene|jah|true|yes|t)$/.test(l)) return vastused.findIndex(v => /^(õige|tõene|jah|true)$/i.test(norm(v))) >= 0 ? vastused.findIndex(v => /^(õige|tõene|jah|true)$/i.test(norm(v))) : null;
+  if (/^(vale|väär|ei|false|no|f)$/.test(l)) return vastused.findIndex(v => /^(vale|väär|ei|false)$/i.test(norm(v))) >= 0 ? vastused.findIndex(v => /^(vale|väär|ei|false)$/i.test(norm(v))) : null;
+  return null;
+}
+function segaIndeksid(n) { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = crypto.randomInt(0, i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+function parsiLehed(lehed) {
+  const kysimused = [], hoiatused = [];
+  // Juhendi/info lehed jäävad vahele (allalaaditud failis on teisel lehel "Juhend")
+  lehed = lehed.filter(l => !/^(juhend|juhised|info|instructions|readme|selgitus)$/i.test(norm(l.nimi)));
+  const mituLehte = lehed.filter(l => l.read.some(r => r.some(c => norm(c)))).length > 1;
+  for (const leht of lehed) {
+    let read = leht.read.filter(r => r.some(c => norm(c)));
+    if (!read.length) continue;
+    const pref = mituLehte ? `Leht „${leht.nimi}“, ` : '';
+    // Päis: esimene rida, kus mõni lahter on "Küsimus"/"Question"
+    let pIdx = read.findIndex((r, i) => i < 5 && r.some(c => MUSTRID.kysimus.test(lihtne(c))));
+    let veerud = {};
+    let algusRida = 0;
+    if (pIdx >= 0) {
+      const pais = read[pIdx].map(lihtne);
+      algusRida = pIdx + 1;
+      const andmed = read.slice(algusRida);
+      pais.forEach((h, j) => {
+        if (!h) return;
+        if (veerud.kysimus === undefined && MUSTRID.kysimus.test(h)) veerud.kysimus = j;
+        else if (MUSTRID.valdkond.test(h)) veerud.valdkond = veerud.valdkond === undefined ? j : veerud.valdkond;
+        else if (MUSTRID.aeg.test(h) || /^aeg/.test(h)) veerud.aeg = veerud.aeg === undefined ? j : veerud.aeg;
+        else if (MUSTRID.nr.test(h)) veerud.nr = j;
+        else if (MUSTRID.oigeVastus.test(h) && !onTahtVeerg(andmed, j)) veerud.oigeTekst = j;
+        else if (MUSTRID.vale.test(h)) (veerud.vale = veerud.vale || []).push(j);
+        else if (MUSTRID.variant.test(h)) (veerud.variandid = veerud.variandid || []).push(j);
+        else if (MUSTRID.oigeTaht.test(h) || /^õige/.test(h) || MUSTRID.oigeVastus.test(h)) veerud.oige = j;
+      });
+      // A–D veerud + "Õige vastus" (õige variandi tekst) -> see on õige vastuse näitaja, mitte eraldi variant
+      if (veerud.variandid && veerud.oigeTekst !== undefined && !veerud.vale) { veerud.oige = veerud.oigeTekst; delete veerud.oigeTekst; }
+      // Õige vastuse veerg: tähed/numbrid (A–D, 1–4) või variandi tekst? Päis otsustab ("Õige (A–D)", "Õige nr"),
+      // muidu loeme tähtedeks ainult siis, kui seal on ainult tähed A–D (numbrid võivad olla ka vastuse tekst, nt "4" küünalt).
+      if (veerud.oige !== undefined) {
+        const ph = pais[veerud.oige] || '';
+        const vaartused = andmed.map(r => norm(r[veerud.oige])).filter(Boolean);
+        veerud.oigeOnTaht = /a-d|a–d|täht|taht|\bnr\b|number|letter|1-4|1–4/.test(ph)
+          || (vaartused.length > 0 && vaartused.every(x => /^[a-dA-D]$/.test(x)));
+      }
+      if (veerud.kysimus === undefined) { hoiatused.push(pref + 'küsimuse veergu ei leitud'); continue; }
+      if (!veerud.variandid && !veerud.oigeTekst) {
+        // päises nimetamata veerud küsimuse järel = variandid
+        const vabad = [];
+        for (let j = veerud.kysimus + 1; j < pais.length + 4; j++) if (![veerud.valdkond, veerud.aeg, veerud.nr, veerud.oige].includes(j)) vabad.push(j);
+        veerud.variandid = vabad.filter(j => andmed.some(r => norm(r[j]))).slice(0, 4);
+      }
+    } else {
+      // Päiseta: küsimus, A, B, C, D, õige, aeg, valdkond — õige veerg leitakse sisu järgi
+      const laius = Math.max(...read.map(r => r.map(norm).filter(Boolean).length ? r.length : 0));
+      veerud.kysimus = 0;
+      let taht = -1;
+      for (let j = 2; j < laius; j++) if (onTahtVeerg(read, j)) { taht = j; break; }
+      if (taht > 0) {
+        veerud.variandid = []; for (let j = 1; j < taht && veerud.variandid.length < 4; j++) veerud.variandid.push(j);
+        veerud.oige = taht; veerud.oigeOnTaht = true;
+        if (read.some(r => /^\d+$/.test(norm(r[taht + 1])))) veerud.aeg = taht + 1;
+        const vd = veerud.aeg !== undefined ? taht + 2 : taht + 1;
+        if (read.some(r => norm(r[vd]))) veerud.valdkond = vd;
+      } else {
+        // õige vastuse veergu pole: eeldame, et esimene vastus on õige (segame variandid)
+        veerud.oigeTekst = 1; veerud.vale = [2, 3, 4].filter(j => read.some(r => norm(r[j])));
+        hoiatused.push(pref + 'päist ega õige vastuse veergu ei leitud — eeldasin, et igas reas on esimene vastus õige');
+      }
+    }
+    read.slice(algusRida).forEach((r, i) => {
+      const reaNr = algusRida + i + 1 + (pIdx >= 0 ? 0 : 0);
+      const koht = `${pref}rida ${reaNr}`;
+      const ktekst = norm(r[veerud.kysimus]);
+      if (!ktekst) return;
+      let vastused, oige = null;
+      if (veerud.oigeTekst !== undefined) {
+        const oigeT = norm(r[veerud.oigeTekst]);
+        const valed = (veerud.vale || []).map(j => norm(r[j])).filter(Boolean);
+        const koik = [oigeT, ...valed].filter(Boolean).slice(0, 4);
+        if (valed.length > 3) hoiatused.push(`${koht}: vastuseid oli üle 4, võtsin esimesed 4`);
+        if (koik.length === 2 && koik.every(v => /^(õige|vale|tõene|väär|true|false|jah|ei)$/i.test(v))) {
+          vastused = ['Õige', 'Vale']; oige = /^(õige|tõene|true|jah)$/i.test(oigeT) ? 0 : 1;
+        } else {
+          const jrk = segaIndeksid(koik.length);
+          vastused = jrk.map(x => koik[x]); oige = oigeT ? jrk.indexOf(0) : null;
+        }
+      } else {
+        const kandidaadid = (veerud.variandid || []).map(j => norm(r[j]));
+        vastused = kandidaadid.filter(Boolean);
+        if (vastused.length > 4) { hoiatused.push(`${koht}: vastuseid oli üle 4, võtsin esimesed 4`); vastused = vastused.slice(0, 4); }
+        // õige indeks loetakse algsete veergude järgi (tühjad vahelt välja)
+        const ov = veerud.oige !== undefined ? r[veerud.oige] : '';
+        const tekstEnne = !veerud.oigeOnTaht;
+        let i0 = oigeIndeks(ov, kandidaadid, tekstEnne);
+        if (i0 !== null && kandidaadid[i0]) oige = vastused.indexOf(kandidaadid[i0]); else if (i0 !== null) oige = oigeIndeks(ov, vastused, tekstEnne);
+        if (oige !== null && (oige < 0 || oige >= vastused.length)) oige = null;
+      }
+      let tyyp = 'valik';
+      if (vastused.length === 2 && vastused.every(v => /^(õige|vale|tõene|väär|true|false)$/i.test(v))) {
+        const oigeTekst = oige !== null ? vastused[oige] : '';
+        vastused = ['Õige', 'Vale']; tyyp = 'oigevale';
+        if (oige !== null) oige = /^(õige|tõene|true)$/i.test(oigeTekst) ? 0 : 1;
+      }
+      if (vastused.length < 2) hoiatused.push(`${koht}: vähem kui 2 vastusevarianti — täienda enne mängu`);
+      if (oige === null) hoiatused.push(`${koht}: õiget vastust ei leitud — märgi see enne mängu`);
+      if (ktekst.length > 300) hoiatused.push(`${koht}: küsimus lühendati 300 märgini`);
+      while (vastused.length < 2) vastused.push('');
+      let aeg = veerud.aeg !== undefined ? parseInt(norm(r[veerud.aeg]).replace(/\D/g, ''), 10) : NaN;
+      if (Number.isNaN(aeg)) aeg = VAIKIMISI_AEG;
+      const valdkond = veerud.valdkond !== undefined ? norm(r[veerud.valdkond]).slice(0, 40) : (mituLehte ? norm(leht.nimi).slice(0, 40) : '');
+      const k = puhastaKysimus({ tyyp, tekst: ktekst, vastused, oige, aeg });
+      k.valdkond = valdkond;   // nimi; toimetaja seob selle valdkonnaga (loob vajadusel uue)
+      kysimused.push(k);
+    });
+  }
+  return { kysimused, hoiatused };
+}
+
+router.post('/viktoriinid/:id/import', koostaja, importUpload.single('fail'), async (req, res) => {
+  const v = await leiaViktoriin(req, res, true); if (!v) return;
+  if (!req.file) return viga(res, 400, 'Fail puudub');
+  const nimi = String(req.file.originalname || '').toLowerCase();
+  let lehed;
+  try {
+    if (/\.csv$|\.txt$/.test(nimi)) lehed = loeCsv(req.file.buffer.toString('utf8'));
+    else if (/\.xlsx$|\.xlsm$/.test(nimi)) lehed = await loeExcel(req.file.buffer);
+    else if (/\.xls$/.test(nimi)) return viga(res, 400, 'Vana .xls vormingut ei saa lugeda. Salvesta Excelis „Salvesta nimega → Exceli töövihik (.xlsx)“ ja proovi uuesti.');
+    else return viga(res, 400, 'Vali .xlsx või .csv fail');
+  } catch (e) {
+    return viga(res, 400, 'Faili ei õnnestunud lugeda: ' + e.message);
+  }
+  const { kysimused, hoiatused } = parsiLehed(lehed);
+  if (!kysimused.length) return viga(res, 400, 'Failist ei leitud ühtegi küsimust', { hoiatused });
+  if (kysimused.length + v.kysimused.length > MAX_KYSIMUSI) hoiatused.unshift(`Viktoriinis saab olla kuni ${MAX_KYSIMUSI} küsimust`);
+  res.json({ ok: true, kysimused: kysimused.slice(0, MAX_KYSIMUSI), hoiatused: hoiatused.slice(0, 60) });
+});
+
+// ── EXCELI ALLALAADIMINE (sama kuju, mida import loeb — saab alla laadida, Excelis täiendada ja uuesti üles laadida) ──
+// Veerud: Nr | Voor | Küsimus | A | B | C | D | Õige vastus | Aeg (s). "Voor" = valdkond, "Õige vastus" = õige variandi tekst.
+async function saadaExcel(res, failinimi, pealkiri, read) {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Küsimused');
+  const laiused = [6, 22, 52, 20, 20, 20, 20, 22, 9];
+  ws.columns = laiused.map(w => ({ width: w }));
+  ws.addRow([pealkiri]);
+  ws.mergeCells(1, 1, 1, 9);
+  ws.getRow(1).font = { italic: true, color: { argb: 'FF555555' } };
+  const p = ws.addRow(['Nr', 'Voor', 'Küsimus', 'A', 'B', 'C', 'D', 'Õige vastus', 'Aeg (s)']);
+  p.eachCell(c => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C4A3A' } }; c.alignment = { horizontal: 'center' }; });
+  read.forEach(r => {
+    const rida = ws.addRow(r);
+    rida.getCell(8).font = { bold: true, color: { argb: 'FF2C4A3A' } };
+    [1, 4, 5, 6, 7, 8, 9].forEach(j => { rida.getCell(j).alignment = { horizontal: 'center' }; });
+  });
+  ws.views = [{ state: 'frozen', ySplit: 2 }];
+  const j = wb.addWorksheet('Juhend');
+  j.getColumn(1).width = 100;
+  ['Kuidas täita:',
+   '• Üks rida = üks küsimus. Päise rida (Nr, Voor, Küsimus, ...) jäta alles.',
+   '• Voor = valdkond (nt Sport, Jõulud ja popkultuur). Uus valdkond tekib importimisel ise.',
+   '• A–D = vastusevariandid. Vähemalt 2, kuni 4. Õige/vale küsimusel kirjuta A = Õige, B = Vale.',
+   '• Õige vastus = õige variandi TEKST täpselt nagu A–D veerus (või täht A–D).',
+   '• Aeg (s) = vastamise aeg sekundites (5–240). Tühi = 20 s.',
+   '• Nr veergu ei loeta — küsimused tulevad ridade järjekorras.',
+   'Üles laadimine: Royal → Viktoriin → ava viktoriin → „📥 Impordi Excelist“.'].forEach(t => j.addRow([t]));
+  j.getRow(1).font = { bold: true };
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', "attachment; filename*=UTF-8''" + encodeURIComponent(failinimi));
+  await wb.xlsx.write(res);
+  res.end();
+}
+// Tühi põhi (näidisridadega)
+router.get('/import-naidis', koostaja, async (req, res) => {
+  await saadaExcel(res, 'viktoriini-pohi.xlsx', 'Viktoriini põhi. Täida read ja laadi üles: Viktoriin → ava viktoriin → „Impordi Excelist“. Juhend on teisel lehel.', [
+    [1, 'Geograafia', 'Mis on Eesti pealinn?', 'Tartu', 'Tallinn', 'Pärnu', 'Narva', 'Tallinn', 20],
+    [2, 'Loodus', 'Suur Munamägi on Eesti kõrgeim tipp.', 'Õige', 'Vale', '', '', 'Õige', 15],
+    [3, 'Sport', 'Mitu mängijat on korvpallis ühest võistkonnast korraga väljakul?', '4', '6', '7', '5', '5', 10]]);
+});
+// Viktoriin Excelina
+router.get('/viktoriinid/:id/eksport', koostaja, async (req, res) => {
+  const v = await leiaViktoriin(req, res, false); if (!v) return;
+  const kat = await pool.query('SELECT id, nimi FROM vk_kategooriad');
+  const nimed = new Map(kat.rows.map(x => [x.id, x.nimi]));
+  const read = v.kysimused.map(puhastaKysimus).map((k, i) => {
+    const vv = k.vastused.concat(['', '', '', '']).slice(0, 4);
+    return [i + 1, (k.kategooria && nimed.get(k.kategooria)) || '', k.tekst, vv[0], vv[1], vv[2], vv[3], k.oige !== null ? k.vastused[k.oige] : '', k.aeg];
+  });
+  const failinimi = (v.nimi || 'viktoriin').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, ' ') + '.xlsx';
+  await saadaExcel(res, failinimi, v.kysimused.length + ' küsimust — ' + v.nimi + '. Õige vastus on veerus H. Muuda ja laadi uuesti üles („Impordi Excelist“ → „Asenda kõik“).', read);
+});
+
 router.post('/viktoriinid/:id/pilt', koostaja, upload.single('pilt'), async (req, res) => {
   const v = await leiaViktoriin(req, res, true); if (!v) return;
   if (!pilvOlemas()) return viga(res, 400, 'Piltide üleslaadimine pole seadistatud');
@@ -864,5 +1132,5 @@ module.exports = router;
 Object.assign(module.exports, {
   valmis,
   lehed: { koostaja: leht('viktoriin.html'), juht: leht('viktoriin-juht.html'), ekraan: leht('viktoriin-ekraan.html'), mangija: leht('viktoriin-mang.html') },
-  _test: { puhastaKysimus, puudused, edetabel, arvutaPunktid }
+  _test: { puhastaKysimus, puudused, edetabel, arvutaPunktid, parsiLehed, loeCsv, loeExcel }
 });
