@@ -88,4 +88,58 @@ t('koostisosa olek: pasta olemas, hapukoor kontrolli, kana puudu', () => {
   const teadmata = P.koostisOlek({ nimi: 'pasta', kogus: 400 }, [{ nimi: 'Pasta', olek: 'olemas' }], nyyd);
   assert.strictEqual(teadmata.olek, 'olemas'); assert.strictEqual(teadmata.kysi, true);
 });
+// ── Laiendus 2: kataloog, kategooriad, üllatus, kommentaarid, nädalamenüü ──
+const { KATALOOG } = require('../pere-kataloog');
+const kat = KATALOOG.map((x, i) => Object.assign({ id: i + 100, tehtud: [], sagedus: 'piiranguta' }, x));
+t('kataloogis on vähemalt 70 rooga, igas kategoorias valik', () => {
+  assert.ok(KATALOOG.length >= 70);
+  ['supp', 'kana', 'liha', 'kala', 'pasta', 'ahjuroog', 'taimne', 'lastele', 'maailm'].forEach(k => assert.ok(KATALOOG.filter(r => r.kategooriad.includes(k)).length >= 8, k));
+  assert.ok(kat.filter(r => P.onKategoorias(r, 'kiire')).length >= 15);
+  KATALOOG.forEach(r => { assert.ok(r.koostis.length >= 2, r.nimi); assert.ok(r.aeg_min > 0); });
+});
+t('valmistooted on märgitud (allergiaga ei pakuta enne pakendi kontrolli)', () => {
+  const h = KATALOOG.find(r => r.nimi === 'Hernesupp suitsulihaga');
+  assert.ok(h.koostis.find(k => k.nimi === 'suitsuribi').liit);
+  assert.strictEqual(P.roaSobivus(h, [{ nimi: 'X', ei_tohi: 'seller' }]).olek, 'kinnitamata');
+});
+t('kategooria „Supp“: ainult supid, sobivad ees, gluteeniga on lõpus ja käsitsi valida ei saa', () => {
+  const l = P.kategooriaValik(kat, [{ nimi: 'G', ei_tohi: ['gluteen'] }], { kategooria: 'supp', tana: '2026-12-21' });
+  assert.ok(l.every(i => i.roog.kategooriad.includes('supp')));
+  assert.strictEqual(l[0].olek, 'sobib');
+  const ramen = l.find(i => i.roog.nimi === 'Ramen kanaga');
+  assert.strictEqual(ramen.olek, 'valistatud'); assert.strictEqual(ramen.kasitsi, false);
+  assert.ok(l.indexOf(ramen) > l.findIndex(i => i.olek !== 'sobib') - 1);
+});
+t('„Üllata“: 4 eri rooga, eri kategooriatest, ainult sobivad', () => {
+  let s = 7; const juhus = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const u = P.yllata(kat, [{ nimi: 'L', ei_tohi: ['kala'] }], { juhus, tana: '2026-12-21' });
+  assert.strictEqual(u.length, 4);
+  assert.strictEqual(new Set(u.map(i => i.roog.id)).size, 4);
+  assert.strictEqual(new Set(u.map(i => i.roog.kategooriad[0])).size, 4);
+  assert.ok(u.every(i => i.olek === 'sobib' && !i.roog.kategooriad.includes('kala')));
+});
+t('kommentaar „Supp oli liiga võrtsine“ -> meeldetuletus „vähem vürtse“', () => {
+  const a = P.analyysiKommentaar('Supp oli liiga võrtsine', KATALOOG.find(r => r.nimi === 'Ramen kanaga').koostis);
+  assert.strictEqual(a.probleemid[0].tyyp, 'vurtsikas'); assert.ok(/vähem vürtse/.test(a.probleemid[0].soovitus));
+});
+t('kommentaar „liiga palju sibulat“ -> retsepti muudatus sibul 1 -> 0,5 tk', () => {
+  const a = P.analyysiKommentaar('Liiga palju sibulat, aga muidu hea', KATALOOG.find(r => r.nimi === 'Makaronid hakklihaga').koostis);
+  assert.deepStrictEqual(a.probleemid[0].muudatus, { koostis: 'sibul', vana: 1, uus: 0.5, yhik: 'tk', tegur: 0.6 });
+  assert.strictEqual(P.analyysiKommentaar('Väga hea, kõigile maitses!', []).probleemid.length, 0);
+  const k2 = P.analyysiKommentaar('liiga palju küüslauku', [{ nimi: 'kana', kogus: 500, yhik: 'g' }]).probleemid[0];
+  assert.strictEqual(k2.soovitus, 'Pane vähem: küüslauku'); assert.strictEqual(k2.muudatus, null);
+});
+t('nädalamenüü: sama koostisosa liidetakse, olemas/puudu varu järgi', () => {
+  const mak = kat.find(r => r.nimi === 'Makaronid hakklihaga'), kot = kat.find(r => r.nimi === 'Kotletid kartulipudruga');
+  const l = P.koondaOstunimekiri([{ roog: mak, sojaid: 4 }, { roog: kot, sojaid: 8 }], [{ nimi: 'Sibul', olek: 'olemas', kogus: 5, yhik: 'tk' }], Date.parse('2026-12-21'));
+  const hakk = l.find(x => x.nimi === 'hakkliha');
+  assert.strictEqual(hakk.kogus, 1500); assert.deepStrictEqual(hakk.road, ['Makaronid hakklihaga', 'Kotletid kartulipudruga']); assert.strictEqual(hakk.olek, 'puudu');
+  assert.strictEqual(l.find(x => x.nimi === 'sibul').olek, 'olemas');
+});
+t('pakk/purk ümardatakse terveks, tükk pooleks', () => {
+  assert.strictEqual(P.skaleeri({ kogus: 1, yhik: 'purk' }, 4, 3), 1);
+  assert.strictEqual(P.skaleeri({ kogus: 1, yhik: 'purk' }, 4, 6), 2);
+  assert.strictEqual(P.skaleeri({ kogus: 1, yhik: 'tk' }, 4, 3), 1);
+  assert.strictEqual(P.skaleeri({ kogus: 400, yhik: 'g' }, 4, 3), 300);
+});
 console.log(`\n${n} testi läbitud`);

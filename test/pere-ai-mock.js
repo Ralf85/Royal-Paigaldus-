@@ -8,6 +8,15 @@ http.createServer((req, res) => {
   req.on('data', c => { keha += c; });
   req.on('end', () => {
     let fail = '';
+    // Retseptilugemine (lehe tekst, mitte pilt)
+    try {
+      const j0 = JSON.parse(keha);
+      if (typeof j0.messages[0].content === 'string' && j0.messages[0].content.includes('toiduretsepti')) {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ leitud: true, nimi: 'Vanaema kapsahautis', aeg_min: 50, portsjonid: 4,
+          koostis: ['1 kg hapukapsast', '500 g sealiha', '1 tl soola', '1 sibul'], juhis: 'Hauta kõike koos tund aega.' }) }] }));
+      }
+    } catch (e) {}
     try {
       const j = JSON.parse(keha);
       const blokk = j.messages[0].content.find(b => b.source && b.source.data);
@@ -26,3 +35,13 @@ http.createServer((req, res) => {
     res.end(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify(vastus) }] }));
   });
 }).listen(PORT, () => console.log('AI asendus pordil ' + PORT));
+
+// Retseptilehed testile (http://localhost:8097/...) — üks masinloetava retseptiga, teine ainult tekstiga
+const RETSEPT_LD = `<html><head><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage"},{"@type":"Recipe","name":"Kõrvitsa-kanakarri","totalTime":"PT45M","recipeYield":"4 portsjonit",
+  "recipeIngredient":["500 g kanafileed","400 g kõrvitsat","1 purk kookospiima","2 spl karripastat","1 tl soola"],"recipeInstructions":[{"@type":"HowToStep","text":"Pruunista kana."},{"@type":"HowToStep","text":"Lisa ülejäänu."}]}]}</script></head><body>Retsept</body></html>`;
+http.createServer((req, res) => {
+  if (req.url === '/ld') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(RETSEPT_LD); }
+  if (req.url === '/tekst') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<html><body><h1>Vanaema kapsahautis</h1><p>Võta 1 kg hapukapsast...</p></body></html>'); }
+  if (req.url === '/suuna') { res.writeHead(302, { location: 'http://169.254.169.254/latest/meta-data/' }); return res.end(); }
+  res.writeHead(404); res.end();
+}).listen(8097);

@@ -47,7 +47,7 @@
     tk: 'tk', tükk: 'tk', tükki: 'tk', pk: 'pk', pakk: 'pk', pakki: 'pk',
     purk: 'purk', purki: 'purk', prk: 'purk', pudel: 'pudel', pudelit: 'pudel', pdl: 'pudel',
     karp: 'karp', karpi: 'karp', kimp: 'kimp', rull: 'rull', rulli: 'rull', viil: 'viil', viilu: 'viil',
-    kott: 'kott', kotti: 'kott', x: 'tk'
+    kott: 'kott', kotti: 'kott', x: 'tk', tl: 'tl', spl: 'spl', sl: 'spl', küünt: 'küünt', küüs: 'küünt', 'näputäis': 'näputäis', dkg: 'dkg'
   };
   var NUMBER = '(\\d+(?:[.,]\\d+)?)';
   var YHIK_RE = '(' + Object.keys(YHIKUD).sort(function (a, b) { return b.length - a.length; }).join('|') + ')';
@@ -168,8 +168,8 @@
   // ── Välistused ──────────────────────────────────────────────────────────
   // Range välistuse sõna -> koostisosade märksõnad. Tundmatut sõna (nt "seened") otsitakse otse nimest.
   var ALLERGEENID = {
-    gluteen: ['gluteen', 'nisu', 'rukis', 'rukki', 'oder', 'kaer', 'speltanisu', 'jahu', 'makaron', 'pasta', 'spagett', 'nuudl', 'kuskuss', 'leib', 'sai', 'riivsai', 'tortilla', 'lavaš', 'pelmeen', 'pannkoo', 'küpsis', 'pitsapõhi', 'manna'],
-    piim: ['piim', 'laktoos', 'koor', 'hapukoor', 'vahukoor', 'juust', 'või', 'jogurt', 'kohupiim', 'keefir', 'kefiir', 'rjaženka', 'mozzarella', 'parmesan', 'skyr', 'petipiim'],
+    gluteen: ['gluteen', 'nisu', 'rukis', 'rukki', 'oder', 'kaer', 'speltanisu', 'jahu', 'makaron', 'pasta', 'spagett', 'nuudl', 'kuskuss', 'leib', 'sai', 'riivsai', 'tortilla', 'lavaš', 'pelmeen', 'pannkoo', 'küpsis', 'pitsapõhi', 'manna', 'saiad', 'lasanje', 'tangud', 'kruubid', 'pita', 'krutoon', 'lehttainas', 'bulgur'],
+    piim: ['piim', 'laktoos', 'koor', 'hapukoor', 'vahukoor', 'juust', 'või', 'jogurt', 'kohupiim', 'keefir', 'kefiir', 'rjaženka', 'mozzarella', 'parmesan', 'skyr', 'petipiim', 'halloumi', 'cheddar', 'feta', 'kodujuust'],
     muna: ['muna', 'munad', 'majonees'],
     kala: ['kala', 'lõhe', 'forell', 'tursk', 'räim', 'kilu', 'heering', 'tuunikala', 'ahven', 'koha', 'angerjas'],
     mereannid: ['krevet', 'krabi', 'rannakarp', 'kalmaar', 'homaar', 'mereand'],
@@ -191,10 +191,14 @@
     sonad.push(t);
     return sonad;
   }
+  // Sõnad, mis näevad välja nagu allergeen, aga ei ole seda (nt kookospiim pole piimatoode)
+  var ERANDID = { piim: ['kookospiim', 'kookoskoor', 'kookosekoor', 'tacokest'], gluteen: ['tomatipasta', 'karripasta', 'tomatipüree', 'maapähklipasta'] };
   // Kas koostisosa (objekt) sisaldab terminit? Kontrollitud liittoote puhul vaadatakse ka „sisaldab“ välja.
   function koostisSisaldab(k, termin) {
     var sonad = terminiSonad(termin);
-    var tekstid = [k.nimi].concat(k.vasted || []).concat(k.kontrollitud ? (k.sisaldab || []) : []);
+    var voti = SYNONYYMID[norm(termin)] || norm(termin);
+    var erand = (ERANDID[voti] || []).some(function (e) { return norm(k.nimi).indexOf(e) !== -1; });
+    var tekstid = (erand ? [] : [k.nimi].concat(k.vasted || [])).concat(k.kontrollitud ? (k.sisaldab || []) : []);
     for (var i = 0; i < tekstid.length; i++) {
       for (var j = 0; j < sonad.length; j++) {
         if (sisaldabSona(tekstid[i], sonad[j]) || norm(tekstid[i]) === norm(sonad[j])) return true;
@@ -348,11 +352,150 @@
     return { soovitused: valitud, koik: koik };
   }
 
+  // ── Kategooriad: „Mida täna teed?“ ─────────────────────────────────────
+  var ROA_KATEGOORIAD = [
+    { id: 'supp', nimi: 'Supp', ikoon: '🍲' }, { id: 'kana', nimi: 'Kana', ikoon: '🍗' }, { id: 'liha', nimi: 'Liha', ikoon: '🥩' },
+    { id: 'kala', nimi: 'Kala', ikoon: '🐟' }, { id: 'pasta', nimi: 'Pasta', ikoon: '🍝' }, { id: 'ahjuroog', nimi: 'Ahjuroog', ikoon: '🔥' },
+    { id: 'kiire', nimi: 'Kiire (≤30 min)', ikoon: '⚡' }, { id: 'taimne', nimi: 'Taimne', ikoon: '🥗' }, { id: 'lastele', nimi: 'Lastele', ikoon: '🧒' },
+    { id: 'maailm', nimi: 'Maailma köök', ikoon: '🌍' }
+  ];
+  function onKategoorias(r, k) {
+    if (!k) return true;
+    if (k === 'kiire') return !!r.aeg_min && r.aeg_min <= 30;
+    return (r.kategooriad || []).indexOf(k) !== -1;
+  }
+  // Kõik kategooria road järjekorras: sobivad ees (lemmik, enamik kodus, kõige kauem tegemata), siis ülejäänud.
+  function kategooriaValik(road, sojad, valikud) {
+    valikud = valikud || {};
+    var tulem = soovitused((road || []).filter(function (r) { return onKategoorias(r, valikud.kategooria); }), sojad, valikud);
+    var jrk = { sobib: 0, sagedus_tais: 1, liiga_pikk: 2, kinnitamata: 3, valistatud: 4 };
+    tulem.koik.sort(function (a, b) {
+      return (jrk[a.olek] - jrk[b.olek]) || ((b.lemmik || []).length - (a.lemmik || []).length)
+        || (a.sobivus.ei_meeldi.length - b.sobivus.ei_meeldi.length) || ((b.kattuvus || 0) - (a.kattuvus || 0))
+        || String(a.viimati || '').localeCompare(String(b.viimati || '')) || a.roog.nimi.localeCompare(b.roog.nimi, 'et');
+    });
+    return tulem.koik;
+  }
+  // „Üllata“: 3–4 erinevat sobivat rooga, võimalusel eri kategooriatest ja mitte viimase 2 nädala korduseid.
+  function yllata(road, sojad, valikud) {
+    valikud = valikud || {};
+    var juhus = valikud.juhus || Math.random;
+    var mitu = valikud.mitu || 4;
+    var tana = valikud.tana || new Date().toISOString().slice(0, 10);
+    var koik = soovitused(road, sojad, valikud).koik.filter(function (i) { return i.olek === 'sobib'; });
+    var varske = koik.filter(function (i) { return !i.viimati || paev(tana) - paev(i.viimati) >= 14; });
+    var hulk = varske.length >= mitu ? varske : koik;
+    var valitud = [], kat = {};
+    // kaal: lemmik ja kodus olemas annavad eelise, aga juhus otsustab
+    var kaalud = hulk.map(function (i) { return 1 + (i.lemmik || []).length * 0.8 + (i.kattuvus || 0) + (i.sobivus.ei_meeldi.length ? -0.5 : 0); });
+    for (var voor = 0; voor < 2 && valitud.length < mitu; voor++) {
+      var jarjekord = hulk.map(function (i, n) { return { i: i, v: Math.pow(juhus(), 1 / Math.max(0.2, kaalud[n])) }; }).sort(function (a, b) { return b.v - a.v; });
+      for (var j = 0; j < jarjekord.length && valitud.length < mitu; j++) {
+        var i = jarjekord[j].i;
+        if (valitud.indexOf(i) !== -1) continue;
+        var pea = (i.roog.kategooriad || [])[0] || '';
+        if (voor === 0 && kat[pea]) continue;   // esimesel ringil igast kategooriast üks
+        kat[pea] = true; i.silt = 'Üllatus'; valitud.push(i);
+      }
+    }
+    return valitud;
+  }
+
+  // ── Kommentaar pärast söögitegemist: „Supp oli liiga vürtsikas“ -> järgmisel korral meeldetuletus ──
+  var MAITSED = [
+    { re: /v[üuõ]r[ts]+|terav|tuline|tulise|kibe/, tyyp: 'vurtsikas', tekst: 'liiga vürtsikas', soovitus: 'Pane vähem vürtse/tšillit (nt pool kogusest).', sonad: ['tšilli', 'pipar', 'karri', 'paprikapulber', 'ingver', 'vürts', 'maitsesegu', 'sinep'], tegur: 0.5 },
+    { re: /soola|soolane|soolas/, tyyp: 'soolane', tekst: 'liiga soolane', soovitus: 'Pane vähem soola (puljong ja sojakaste on juba soolased).', sonad: ['sool', 'puljong', 'sojakaste'], tegur: 0.5, ainult_liiga: true },
+    { re: /mage|maitsetu|lahja|igav/, tyyp: 'mage', tekst: 'liiga mage', soovitus: 'Maitsesta julgemalt — soola, pipart, ürte või veidi sidrunit.' },
+    { re: /magus/, tyyp: 'magus', tekst: 'liiga magus', soovitus: 'Pane vähem suhkrut/mett.', sonad: ['suhkur', 'mesi', 'moos'], tegur: 0.5 },
+    { re: /hapu(?!koor)/, tyyp: 'hapu', tekst: 'liiga hapu', soovitus: 'Vähem hapukust (sidrun, äädikas, hapukapsas, tomat).', sonad: ['sidrun', 'äädikas', 'hapukapsas'], tegur: 0.5 },
+    { re: /kuiv/, tyyp: 'kuiv', tekst: 'liiga kuiv', soovitus: 'Rohkem kastet või vedelikku, lühem küpsetusaeg.' },
+    { re: /vesine|vedel|lahjaks/, tyyp: 'vesine', tekst: 'liiga vesine', soovitus: 'Vähem vedelikku või keeda kauem kaaneta.' },
+    { re: /paks|sitke/, tyyp: 'paks', tekst: 'liiga paks', soovitus: 'Lisa veidi vedelikku.' },
+    { re: /rasvane|rasvast|õline/, tyyp: 'rasvane', tekst: 'liiga rasvane', soovitus: 'Vähem õli/võid või võta lahjem liha.' },
+    { re: /kõrb/, tyyp: 'korbes', tekst: 'kõrbes', soovitus: 'Madalam kuumus või lühem aeg.' },
+    { re: /toores|pooltoores|kõva/, tyyp: 'toores', tekst: 'jäi tooreks/kõvaks', soovitus: 'Küpseta/keeda kauem.' },
+    { re: /pudru|üle ?keedetud|liiga pehme|lagunes/, tyyp: 'pehme', tekst: 'liiga pehmeks', soovitus: 'Lühem keeduaeg.' }
+  ];
+  function tyvi(sona) { return norm(sona).replace(/(dega|tega|ga|st|t|d|i|e|a)$/, ''); }
+  // koostis: roa koostisosad (et „liiga palju sibulat“ leiaks rea „sibul“). Tagastab { probleemid: [...] }
+  function analyysiKommentaar(tekst, koostis) {
+    var t = norm(tekst);
+    var tulem = { probleemid: [] };
+    if (!t) return tulem;
+    var lisa = function (p) { if (!tulem.probleemid.some(function (x) { return x.tyyp === p.tyyp && x.koostis === p.koostis; })) tulem.probleemid.push(p); };
+    var leiaKoostis = function (sona) {
+      var tv = tyvi(sona);
+      if (tv.length < 3) return null;
+      return (koostis || []).find(function (k) {
+        return [k.nimi].concat(k.vasted || []).some(function (n) { var nn = norm(n); return nn.indexOf(tv) === 0 || tv.indexOf(nn) === 0 || (tv.length >= 4 && nn.indexOf(tv) !== -1); });
+      }) || null;
+    };
+    var muudatus = function (k, tegur) {
+      if (!k || k.kogus == null) return null;
+      var uus = k.yhik === 'tk' || k.yhik === 'küünt' ? Math.max(0.5, Math.round(k.kogus * tegur * 2) / 2) : Math.round(k.kogus * tegur * 10) / 10;
+      if (uus === k.kogus) return null;
+      return { koostis: k.nimi, vana: k.kogus, uus: uus, yhik: k.yhik || '', tegur: tegur };
+    };
+    // „liiga palju/vähe X“, „rohkem/vähem X“
+    var m, re = /(liiga palju|palju|liiga vähe|vähe|rohkem|vähem|puudu jäi|jäi puudu)\s+([a-zõäöüšž]+)/g;
+    while ((m = re.exec(t))) {
+      var k = leiaKoostis(m[2]);
+      var vahem = /palju|vähem/.test(m[1]) && !/puudu/.test(m[1]);
+      if (!k) {
+        // Koostisosa pole retseptis (nt lisati ise küüslauku) — jätame meeldetuletuse, aga retsepti muuta ei paku
+        if (m[2].length >= 4 && !/^(toitu|aega|kaua|kõike|seda|asju|rohkem|vähem|liiga)$/.test(m[2]))
+          lisa({ tyyp: vahem ? 'vahem' : 'rohkem', koostis: m[2], tekst: (vahem ? 'liiga palju: ' : 'liiga vähe: ') + m[2], soovitus: (vahem ? 'Pane vähem: ' : 'Pane rohkem: ') + m[2], muudatus: null });
+        continue;
+      }
+      lisa({ tyyp: vahem ? 'vahem' : 'rohkem', koostis: k.nimi, tekst: (vahem ? 'liiga palju: ' : 'liiga vähe: ') + k.nimi,
+        soovitus: (vahem ? 'Pane vähem: ' : 'Pane rohkem: ') + k.nimi, muudatus: muudatus(k, vahem ? 0.6 : 1.5) });
+    }
+    MAITSED.forEach(function (r) {
+      if (!r.re.test(t)) return;
+      if (r.ainult_liiga && !/liiga|väga|nii/.test(t)) return;
+      var k = (r.sonad || []).map(function (s) { return (koostis || []).find(function (x) { return norm(x.nimi).indexOf(s) !== -1; }); }).filter(Boolean)[0];
+      lisa({ tyyp: r.tyyp, tekst: r.tekst, soovitus: r.soovitus, koostis: k ? k.nimi : null, muudatus: k && r.tegur ? muudatus(k, r.tegur) : null });
+    });
+    if (/jäi puudu|ei jätkunud|vähe toitu|kõik ei saanud|oleks võinud rohkem/.test(t) && !tulem.probleemid.some(function (p) { return p.tyyp === 'rohkem'; }))
+      lisa({ tyyp: 'kogus_vaike', tekst: 'toitu jäi väheks', soovitus: 'Tee suurem kogus (nt +1–2 portsjonit).' });
+    if (/jäi üle|liiga palju toitu|jäi alles|ülejääk/.test(t))
+      lisa({ tyyp: 'kogus_suur', tekst: 'toitu jäi üle', soovitus: 'Tee väiksem kogus.' });
+    if (/lapsed? ei söönud|ei maitsenud|ei meeldinud|ei sööda/.test(t))
+      lisa({ tyyp: 'ei_maitsenud', tekst: 'kõigile ei maitsenud', soovitus: 'Vaata üle, kellele ei sobinud — vajadusel lisa tema profiili „Ei meeldi“.' });
+    return tulem;
+  }
+
+  // ── Nädalamenüü: kõigi valitud roogade koostisosad üheks nimekirjaks (sama nimi + ühik liidetakse) ──
+  // plaan: [{ roog, sojaid }], varu: koduvaru read. Tagastab [{ nimi, kogus, yhik, road: [...], olek, kysi, pohi }]
+  function koondaOstunimekiri(plaan, varu, nyyd) {
+    var kokku = {}, jarjekord = [];
+    (plaan || []).forEach(function (p) {
+      (p.roog.koostis || []).forEach(function (k) {
+        var voti = norm(k.nimi) + '|' + (k.yhik || '');
+        var kog = skaleeri(k, p.roog.portsjonid, p.sojaid || p.roog.portsjonid);
+        if (!kokku[voti]) { kokku[voti] = { nimi: k.nimi, vasted: k.vasted || [], kogus: null, yhik: k.yhik || '', road: [], pohi: k.pohi !== false }; jarjekord.push(voti); }
+        var r = kokku[voti];
+        if (kog != null) r.kogus = Math.round(((r.kogus || 0) + Number(kog)) * 10) / 10;
+        if (r.road.indexOf(p.roog.nimi) === -1) r.road.push(p.roog.nimi);
+        if (k.pohi !== false) r.pohi = true;
+      });
+    });
+    return jarjekord.map(function (v) {
+      var r = kokku[v];
+      var o = koostisOlek(r, varu, nyyd);
+      r.olek = o.olek; r.kysi = o.kysi; r.varu = o.varu ? { id: o.varu.id, nimi: o.varu.nimi, kogus: o.varu.kogus, yhik: o.varu.yhik } : null;
+      // Kui kodus on teada kogus samas ühikus ja seda on vähem kui vaja -> puudu
+      if (o.olek === 'olemas' && o.varu && o.varu.kogus != null && r.kogus != null && (o.varu.yhik || '') === r.yhik && Number(o.varu.kogus) < r.kogus) { r.olek = 'kontrolli'; r.kysi = true; }
+      return r;
+    });
+  }
+
   // Roa koostis portsjonite järgi (roog on tehtud roog.portsjonid inimesele)
   function skaleeri(k, portsjonid, sojaid) {
     if (k.kogus == null || !portsjonid || !sojaid) return k.kogus;
     var v = Number(k.kogus) * sojaid / portsjonid;
-    return k.yhik === 'tk' ? Math.max(1, Math.ceil(v)) : Math.round(v * 10) / 10;
+    if (['pk', 'purk', 'pudel', 'karp', 'kott', 'viil'].indexOf(k.yhik) !== -1) return Math.max(1, Math.ceil(v - 0.15));   // pakk on terve
+    return k.yhik === 'tk' || k.yhik === 'küünt' ? Math.max(0.5, Math.round(v * 2) / 2) : Math.round(v * 10) / 10;
   }
 
   return {
@@ -360,6 +503,8 @@
     loeRida: loeRida, loeRead: loeRead, KATEGOORIAD: KATEGOORIAD, kategooria: kategooria, sisaldabSona: sisaldabSona,
     OLEKUD: OLEKUD, varuOlek: varuOlek, SAGEDUSED: SAGEDUSED, sagedusSeis: sagedusSeis, viimatiTehtud: viimatiTehtud,
     ALLERGEENID: ALLERGEENID, koostisSisaldab: koostisSisaldab, loend: loend, roaSobivus: roaSobivus,
-    varuVaste: varuVaste, koostisOlek: koostisOlek, kattuvus: kattuvus, soovitused: soovitused, skaleeri: skaleeri
+    varuVaste: varuVaste, koostisOlek: koostisOlek, kattuvus: kattuvus, soovitused: soovitused, skaleeri: skaleeri,
+    ROA_KATEGOORIAD: ROA_KATEGOORIAD, onKategoorias: onKategoorias, kategooriaValik: kategooriaValik, yllata: yllata,
+    analyysiKommentaar: analyysiKommentaar, koondaOstunimekiri: koondaOstunimekiri
   };
 });

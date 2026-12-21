@@ -17,7 +17,10 @@ const crypto = require('crypto');
 const multer = require('multer');
 const { pool } = require('../db');
 const P = require('../public/pere-loogika');
-const { aiFailid, loeDokument, arv, puhasKuupaev } = require('../ailugeja');
+const { aiFailid, loeDokument, arv, puhasKuupaev, kysiAI, loeJson } = require('../ailugeja');
+const { KATALOOG, KATALOOG_VERSIOON, LIIT_SONAD } = require('../pere-kataloog');
+const dns = require('dns').promises;
+const net = require('net');
 
 const AI_PIIR_PAEVAS = 40;   // tšekilugemisi ühe pere kohta 24 h jooksul
 
@@ -161,6 +164,24 @@ async function looTabelid() {
       op_id VARCHAR(60) UNIQUE,                                 -- topeltvajutuse kaitse
       loodud TIMESTAMPTZ DEFAULT NOW()
     );
+    -- Laiendus 2 (21.12.2026): roogade kategooriad, oma/lingist road, nädalamenüü, kommentaarid pärast söögitegemist
+    ALTER TABLE pere_leibkonnad ADD COLUMN IF NOT EXISTS kataloog_versioon INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE pere_road ADD COLUMN IF NOT EXISTS kategooriad TEXT[] NOT NULL DEFAULT '{}';
+    ALTER TABLE pere_road ADD COLUMN IF NOT EXISTS allikas VARCHAR(10) NOT NULL DEFAULT 'oma';   -- 'kataloog' | 'oma' | 'link'
+    ALTER TABLE pere_road ADD COLUMN IF NOT EXISTS link TEXT;
+    ALTER TABLE pere_road ADD COLUMN IF NOT EXISTS juhis TEXT;
+    ALTER TABLE pere_tehtud ADD COLUMN IF NOT EXISTS kommentaar TEXT;
+    ALTER TABLE pere_tehtud ADD COLUMN IF NOT EXISTS hinne SMALLINT;                             -- 1 hea, 0 ok, -1 ei meeldinud
+    ALTER TABLE pere_tehtud ADD COLUMN IF NOT EXISTS analuus JSONB;
+    ALTER TABLE pere_tehtud ADD COLUMN IF NOT EXISTS lahendatud BOOLEAN NOT NULL DEFAULT false;
+    CREATE TABLE IF NOT EXISTS pere_plaan (                     -- nädalamenüü: road, mida plaanime teha
+      id SERIAL PRIMARY KEY,
+      leibkond_id INTEGER NOT NULL REFERENCES pere_leibkonnad(id) ON DELETE CASCADE,
+      roog_id INTEGER NOT NULL REFERENCES pere_road(id) ON DELETE CASCADE,
+      sojaid INTEGER NOT NULL DEFAULT 4,
+      kes VARCHAR(60) NOT NULL DEFAULT '',
+      loodud TIMESTAMPTZ DEFAULT NOW()
+    );
   `);
 }
 let valmisLubadus = null;
@@ -287,10 +308,7 @@ router.post('/leibkond', noudaKonto, async (req, res) => {
     await c.query('BEGIN');
     const lk = (await c.query('INSERT INTO pere_leibkonnad (nimi) VALUES ($1) RETURNING id', [nimi])).rows[0].id;
     await c.query(`INSERT INTO pere_liikmed (leibkond_id, kasutaja, nimi, roll) VALUES ($1,$2,$3,'omanik')`, [lk, req.kasutaja.kasutaja, minuNimi]);
-    for (const r of ALGROAD) {
-      await c.query('INSERT INTO pere_road (leibkond_id, nimi, aeg_min, portsjonid, koostis) VALUES ($1,$2,$3,$4,$5)',
-        [lk, r.nimi, r.aeg_min, r.portsjonid || 4, JSON.stringify(r.koostis)]);
-    }
+    await lisaKataloog(c, lk);
     await c.query('COMMIT');
     res.json({ ok: true, id: lk });
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
@@ -688,6 +706,34 @@ router.post('/tsekk/:id/loobu', noudaLiige, async (req, res) => {
 });
 
 // ── 3. PERE MAITSED JA ÕHTUSÖÖK ─────────────────────────────────────────
+// Kataloogi road perele. Olemasolevat (ka peidetud või ise muudetud) rooga sama nimega ei lisata ega muudeta —
+// varasematele kataloogiroogadele lisatakse ainult kategooriad, kui need puudusid.
+async function lisaKataloog(c, lk) {
+  const olemas = await c.query('SELECT id, LOWER(nimi) AS n, kategooriad FROM pere_road WHERE leibkond_id=$1', [lk]);
+  const kaart = new Map(olemas.rows.map(r => [r.n, r]));
+  for (const r of KATALOOG) {
+    const o = kaart.get(r.nimi.toLowerCase());
+    if (o) {
+      if (!o.kategooriad || !o.kategooriad.length) await c.query(`UPDATE pere_road SET kategooriad=$1, allikas='kataloog' WHERE id=$2`, [r.kategooriad, o.id]);
+      continue;
+    }
+    await c.query(`INSERT INTO pere_road (leibkond_id, nimi, aeg_min, portsjonid, koostis, kategooriad, allikas) VALUES ($1,$2,$3,$4,$5,$6,'kataloog')`,
+      [lk, r.nimi, r.aeg_min, r.portsjonid || 4, JSON.stringify(r.koostis), r.kategooriad]);
+  }
+  await c.query('UPDATE pere_leibkonnad SET kataloog_versioon=$1 WHERE id=$2', [KATALOOG_VERSIOON, lk]);
+}
+async function kataloogAjakohaseks(lk) {
+  const v = await pool.query('SELECT kataloog_versioon FROM pere_leibkonnad WHERE id=$1', [lk]);
+  if (!v.rows.length || v.rows[0].kataloog_versioon >= KATALOOG_VERSIOON) return;
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query('SELECT pg_advisory_xact_lock(7312, $1)', [lk]);
+    const v2 = await c.query('SELECT kataloog_versioon FROM pere_leibkonnad WHERE id=$1', [lk]);
+    if (v2.rows[0].kataloog_versioon < KATALOOG_VERSIOON) await lisaKataloog(c, lk);
+    await c.query('COMMIT');
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+}
 function inimeneJson(r, kas) {
   return { id: r.id, nimi: r.nimi, laps: r.laps, mina: !!(kas && r.kasutaja === kas), taiskasvanu: !!r.kasutaja,
     lemmikud: r.lemmikud || [], ei_meeldi: r.ei_meeldi || [], ei_tohi: r.ei_tohi || [] };
@@ -695,23 +741,28 @@ function inimeneJson(r, kas) {
 async function roadJaTehtud(lk) {
   const [road, tehtud] = await Promise.all([
     pool.query('SELECT * FROM pere_road WHERE leibkond_id=$1 AND aktiivne ORDER BY nimi', [lk]),
-    pool.query(`SELECT id, roog_id, to_char(kuupaev,'YYYY-MM-DD') AS kuupaev, kes FROM pere_tehtud WHERE leibkond_id=$1 AND kuupaev > CURRENT_DATE - 120 ORDER BY kuupaev DESC, id DESC`, [lk])
+    pool.query(`SELECT id, roog_id, to_char(kuupaev,'YYYY-MM-DD') AS kuupaev, kes, kommentaar, hinne, analuus, lahendatud FROM pere_tehtud
+      WHERE leibkond_id=$1 AND (kuupaev > CURRENT_DATE - 120 OR (kommentaar IS NOT NULL AND NOT lahendatud)) ORDER BY kuupaev DESC, id DESC`, [lk])
   ]);
   return road.rows.map(r => {
     const t = tehtud.rows.filter(x => x.roog_id === r.id);
+    const markused = t.filter(x => !x.lahendatud && (x.kommentaar || (x.analuus && x.analuus.probleemid && x.analuus.probleemid.length)));
     return { id: r.id, nimi: r.nimi, aeg_min: r.aeg_min, portsjonid: r.portsjonid, koostis: r.koostis || [], sagedus: r.sagedus,
-      tehtud: t.map(x => x.kuupaev), tehtud_kirjed: t.slice(0, 5) };
+      kategooriad: r.kategooriad || [], allikas: r.allikas, link: r.link, juhis: r.juhis,
+      tehtud: t.filter(x => x.kuupaev).map(x => x.kuupaev), tehtud_kirjed: t.slice(0, 5), markused: markused.slice(0, 5) };
   });
 }
 router.get('/maitsed', noudaLiige, async (req, res) => {
-  const [inim, road] = await Promise.all([
+  await kataloogAjakohaseks(req.lk);
+  const [inim, road, plaan] = await Promise.all([
     pool.query('SELECT * FROM pere_inimesed WHERE leibkond_id=$1 ORDER BY laps, nimi', [req.lk]),
-    roadJaTehtud(req.lk)
+    roadJaTehtud(req.lk),
+    plaanList(req.lk)
   ]);
   const t = tana();
   res.json({ ok: true, tana: t, inimesed: inim.rows.map(r => inimeneJson(r, req.kasutaja.kasutaja)),
     road: road.map(r => Object.assign(r, { seis: P.sagedusSeis(r.sagedus, r.tehtud, t), viimati: P.viimatiTehtud(r.tehtud) })),
-    sagedused: P.SAGEDUSED });
+    sagedused: P.SAGEDUSED, kategooriad: P.ROA_KATEGOORIAD, plaan });
 });
 // Täiskasvanu muudab oma profiili ja lasteprofiile. Teise täiskasvanu profiili muuta ei saa.
 async function inimeneLubatud(req, id) {
@@ -765,13 +816,19 @@ function puhastaKoostis(list) {
     sisaldab: loendVoi(k && k.sisaldab, 15), eraldatav: !!(k && k.eraldatav), pohi: !(k && k.pohi === false)
   })).filter(k => k.nimi);
 }
+function puhastaKategooriad(v) {
+  const lubatud = P.ROA_KATEGOORIAD.map(k => k.id).filter(k => k !== 'kiire');
+  return (Array.isArray(v) ? v : String(v || '').split(',')).map(x => String(x).trim()).filter(x => lubatud.includes(x)).slice(0, 6);
+}
 router.post('/road', noudaLiige, async (req, res) => {
   const b = req.body || {};
   const nimi = tekst(b.nimi, 80);
   if (!nimi) return res.json({ ok: false, veateade: 'Roa nimi puudub' });
-  const r = await pool.query('INSERT INTO pere_road (leibkond_id, nimi, aeg_min, portsjonid, koostis, sagedus) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
+  const r = await pool.query(`INSERT INTO pere_road (leibkond_id, nimi, aeg_min, portsjonid, koostis, sagedus, kategooriad, allikas, link, juhis)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
     [req.lk, nimi, parseInt(b.aeg_min, 10) || null, Math.max(1, Math.min(20, parseInt(b.portsjonid, 10) || 4)), JSON.stringify(puhastaKoostis(b.koostis)),
-      P.SAGEDUSED[b.sagedus] ? b.sagedus : 'piiranguta']);
+      P.SAGEDUSED[b.sagedus] ? b.sagedus : 'piiranguta', puhastaKategooriad(b.kategooriad), b.allikas === 'link' ? 'link' : 'oma',
+      /^https?:\/\//.test(String(b.link || '')) ? String(b.link).slice(0, 500) : null, b.juhis ? String(b.juhis).slice(0, 4000) : null]);
   saada(req.lk, 'maitsed', {});
   res.json({ ok: true, id: r.rows[0].id });
 });
@@ -785,6 +842,8 @@ router.patch('/road/:id', noudaLiige, async (req, res) => {
   if ('koostis' in b) pane('koostis', JSON.stringify(puhastaKoostis(b.koostis)));
   if ('sagedus' in b) { if (!P.SAGEDUSED[b.sagedus]) return res.json({ ok: false, veateade: 'Vigane sagedus' }); pane('sagedus', b.sagedus); }
   if ('aktiivne' in b) pane('aktiivne', !!b.aktiivne);
+  if ('kategooriad' in b) pane('kategooriad', puhastaKategooriad(b.kategooriad));
+  if ('juhis' in b) pane('juhis', b.juhis ? String(b.juhis).slice(0, 4000) : null);
   if (!sets.length) return res.json({ ok: false, veateade: 'Midagi ei muudetud' });
   vals.push(parseInt(req.params.id, 10) || 0, req.lk);
   const r = await pool.query(`UPDATE pere_road SET ${sets.join(', ')} WHERE id=$${vals.length - 1} AND leibkond_id=$${vals.length} RETURNING id`, vals);
@@ -794,16 +853,21 @@ router.patch('/road/:id', noudaLiige, async (req, res) => {
 });
 // „Tegime seda“ — AINULT see läheb kordusena kirja (soovituse vaatamine ega ostunimekirja lisamine ei lähe)
 router.post('/road/:id/tehtud', noudaLiige, async (req, res) => {
-  const roog = await pool.query('SELECT id FROM pere_road WHERE id=$1 AND leibkond_id=$2', [parseInt(req.params.id, 10) || 0, req.lk]);
+  const roog = await pool.query('SELECT id, koostis FROM pere_road WHERE id=$1 AND leibkond_id=$2', [parseInt(req.params.id, 10) || 0, req.lk]);
   if (!roog.rows.length) return res.json({ ok: false, veateade: 'Rooga ei leitud' });
   const t = tana();
   const kp = puhasKuupaev(req.body.kuupaev) || t;
   if (kp > t || P.paev(kp) < P.paev(t) - 30) return res.json({ ok: false, veateade: 'Vali kuupäev viimase 30 päeva seest' });
   const op = opOk(req.body.op_id) ? req.body.op_id : null;
-  const r = await pool.query(`INSERT INTO pere_tehtud (leibkond_id, roog_id, kuupaev, kes, op_id) VALUES ($1,$2,$3,$4,$5)
-    ON CONFLICT (op_id) DO NOTHING RETURNING id`, [req.lk, roog.rows[0].id, kp, req.liige.nimi, op]);
+  const kommentaar = tekst(req.body.kommentaar, 500) || null;
+  const hinne = [1, 0, -1].includes(Number(req.body.hinne)) && req.body.hinne !== null && req.body.hinne !== '' ? Number(req.body.hinne) : null;
+  const analuus = kommentaar ? P.analyysiKommentaar(kommentaar, roog.rows[0].koostis || []) : null;
+  const r = await pool.query(`INSERT INTO pere_tehtud (leibkond_id, roog_id, kuupaev, kes, op_id, kommentaar, hinne, analuus) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+    ON CONFLICT (op_id) DO NOTHING RETURNING id`, [req.lk, roog.rows[0].id, kp, req.liige.nimi, op, kommentaar, hinne, analuus ? JSON.stringify(analuus) : null]);
+  // Nädalamenüüst läheb üks selle roa rida maha (tehtud)
+  if (r.rows.length) await pool.query(`DELETE FROM pere_plaan WHERE id = (SELECT id FROM pere_plaan WHERE leibkond_id=$1 AND roog_id=$2 ORDER BY id LIMIT 1)`, [req.lk, roog.rows[0].id]);
   saada(req.lk, 'maitsed', {});
-  res.json({ ok: true, id: r.rows.length ? r.rows[0].id : null, juba: !r.rows.length });
+  res.json({ ok: true, id: r.rows.length ? r.rows[0].id : null, juba: !r.rows.length, analuus });
 });
 router.delete('/tehtud/:id', noudaLiige, async (req, res) => {
   await pool.query('DELETE FROM pere_tehtud WHERE id=$1 AND leibkond_id=$2', [parseInt(req.params.id, 10) || 0, req.lk]);
@@ -815,6 +879,7 @@ router.delete('/tehtud/:id', noudaLiige, async (req, res) => {
 router.post('/soovitused', noudaLiige, async (req, res) => {
   const ids = (Array.isArray(req.body.sojad) ? req.body.sojad : []).map(x => parseInt(x, 10)).filter(Boolean);
   if (!ids.length) return res.json({ ok: false, veateade: 'Vali, kes täna söövad' });
+  await kataloogAjakohaseks(req.lk);
   const [inim, road, varu] = await Promise.all([
     pool.query('SELECT * FROM pere_inimesed WHERE leibkond_id=$1 AND id = ANY($2)', [req.lk, ids]),
     roadJaTehtud(req.lk),
@@ -823,11 +888,21 @@ router.post('/soovitused', noudaLiige, async (req, res) => {
   const sojad = inim.rows.map(r => inimeneJson(r));
   const aeg = parseInt(req.body.aeg, 10) || null;
   const t = tana();
-  const s = P.soovitused(road, sojad, { tana: t, aeg, varu: varu.map(v => Object.assign({}, v, { _olek: v.tegelik_olek })), nyyd: Date.now() });
+  const valikud = { tana: t, aeg, varu: varu.map(v => Object.assign({}, v, { _olek: v.tegelik_olek })), nyyd: Date.now() };
   const kirjelda = (i) => ({ id: i.roog.id, nimi: i.roog.nimi, aeg_min: i.roog.aeg_min, silt: i.silt || null, olek: i.olek, kasitsi: i.kasitsi,
     lemmik: i.lemmik || [], kattuvus: i.kattuvus == null ? null : Math.round(i.kattuvus * 100), kohandused: i.sobivus.kohandused,
-    ei_meeldi: i.sobivus.ei_meeldi, pohjused: i.sobivus.pohjused, viimati: i.viimati, sagedus: i.roog.sagedus, jargmine: i.sagedus.jargmine });
-  res.json({ ok: true, sojaid: Math.max(1, Math.min(20, parseInt(req.body.sojaid, 10) || sojad.length)), soovitused: s.soovitused.map(kirjelda),
+    ei_meeldi: i.sobivus.ei_meeldi, pohjused: i.sobivus.pohjused, viimati: i.viimati, sagedus: i.roog.sagedus, jargmine: i.sagedus.jargmine,
+    kategooriad: i.roog.kategooriad || [], markusi: (i.roog.markused || []).length, allikas: i.roog.allikas });
+  const sojaid = Math.max(1, Math.min(20, parseInt(req.body.sojaid, 10) || sojad.length));
+  // „Üllata“: 3–4 sobivat rooga eri kategooriatest
+  if (req.body.yllata) return res.json({ ok: true, sojaid, reziim: 'yllata', soovitused: P.yllata(road, sojad, valikud).map(kirjelda), koik: [] });
+  // Kategooria (Supp, Kana, Liha …): kõik selle kategooria road, sobivad ees
+  const kat = String(req.body.kategooria || '');
+  if (kat && P.ROA_KATEGOORIAD.some(k => k.id === kat)) {
+    return res.json({ ok: true, sojaid, reziim: 'kategooria', kategooria: kat, soovitused: [], koik: P.kategooriaValik(road, sojad, Object.assign({ kategooria: kat }, valikud)).map(kirjelda).map(x => Object.assign(x, { silt: null })) });
+  }
+  const s = P.soovitused(road, sojad, valikud);
+  res.json({ ok: true, sojaid, reziim: 'soovitus', soovitused: s.soovitused.map(kirjelda),
     koik: s.koik.map(kirjelda).sort((a, b) => a.nimi.localeCompare(b.nimi, 'et')) });
 });
 
@@ -854,7 +929,8 @@ router.get('/road/:id', noudaLiige, async (req, res) => {
   });
   const t = tana();
   res.json({ ok: true, roog: { id: r.id, nimi: r.nimi, aeg_min: r.aeg_min, portsjonid: r.portsjonid, sagedus: r.sagedus,
-    viimati: P.viimatiTehtud(r.tehtud), seis: P.sagedusSeis(r.sagedus, r.tehtud, t), tehtud_kirjed: r.tehtud_kirjed },
+    viimati: P.viimatiTehtud(r.tehtud), seis: P.sagedusSeis(r.sagedus, r.tehtud, t), tehtud_kirjed: r.tehtud_kirjed,
+    markused: r.markused, juhis: r.juhis, link: r.link, kategooriad: r.kategooriad, allikas: r.allikas },
     sojaid, koostis, sobivus: P.roaSobivus(r, inim.rows.map(x => inimeneJson(x))), tana: t });
 });
 // „Kas jagub?“ — Jagub: kasutaja kinnitas, et asi on kodus (varu „Olemas“, kontrollitud nüüd).
@@ -912,23 +988,184 @@ router.post('/lisa-puuduvad', noudaLiige, async (req, res) => {
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
 });
 
-// ── Algne väike pereroogade valik (pere saab muuta, lisada ja peita) ──
-// liit = valmistoode, mille koostist me ei tea (allergia korral kontrolli pakendit); eraldatav = saab eraldi serveerida.
-const K = (nimi, kogus, yhik, lisa) => Object.assign({ nimi, kogus, yhik }, lisa || {});
-const ALGROAD = [
-  { nimi: 'Makaronid hakklihaga', aeg_min: 25, koostis: [K('makaronid', 400, 'g', { vasted: ['pasta', 'makaron'] }), K('hakkliha', 500, 'g'), K('sibul', 1, 'tk', { eraldatav: true }), K('või', 20, 'g', { pohi: false }), K('sool', null, '', { pohi: false })] },
-  { nimi: 'Kanapasta hapukoorekastmes', aeg_min: 30, koostis: [K('pasta', 400, 'g', { vasted: ['makaron', 'spagett'] }), K('kanafilee', 500, 'g', { vasted: ['kana'] }), K('hapukoor', 200, 'g'), K('küüslauk', 2, 'tk', { pohi: false }), K('riivjuust', 100, 'g', { vasted: ['juust'], eraldatav: true })] },
-  { nimi: 'Kotletid kartulipudruga', aeg_min: 45, koostis: [K('hakkliha', 500, 'g'), K('muna', 1, 'tk', { vasted: ['munad'] }), K('riivsai', 3, 'spl', { pohi: false }), K('sibul', 1, 'tk'), K('kartul', 1, 'kg'), K('piim', 1, 'dl'), K('või', 30, 'g', { pohi: false })] },
-  { nimi: 'Pannkoogid moosiga', aeg_min: 30, koostis: [K('nisujahu', 250, 'g', { vasted: ['jahu'] }), K('muna', 3, 'tk', { vasted: ['munad'] }), K('piim', 0.5, 'l'), K('moos', null, '', { liit: true, eraldatav: true }), K('õli', null, '', { pohi: false })] },
-  { nimi: 'Kanasupp', aeg_min: 50, koostis: [K('kanakoivad', 600, 'g', { vasted: ['kana'] }), K('kartul', 500, 'g'), K('porgand', 2, 'tk'), K('sibul', 1, 'tk', { eraldatav: false }), K('puljongikuubik', 1, 'tk', { liit: true, pohi: false })] },
-  { nimi: 'Kalapulgad kartulipudruga', aeg_min: 30, koostis: [K('kalapulgad', 1, 'pk', { liit: true }), K('kartul', 1, 'kg'), K('piim', 1, 'dl'), K('või', 30, 'g', { pohi: false }), K('kurk', 1, 'tk', { eraldatav: true })] },
-  { nimi: 'Kanatortillad', aeg_min: 25, koostis: [K('tortillad', 1, 'pk', { liit: true, vasted: ['tortilla'] }), K('kanafilee', 400, 'g', { vasted: ['kana'] }), K('tomat', 2, 'tk', { eraldatav: true }), K('kurk', 1, 'tk', { eraldatav: true }), K('riivjuust', 100, 'g', { vasted: ['juust'], eraldatav: true }), K('hapukoor', 200, 'g', { eraldatav: true })] },
-  { nimi: 'Hakklihakaste kartulitega', aeg_min: 40, koostis: [K('hakkliha', 500, 'g'), K('sibul', 1, 'tk'), K('hapukoor', 200, 'g'), K('nisujahu', 1, 'spl', { vasted: ['jahu'], pohi: false }), K('kartul', 1, 'kg')] },
-  { nimi: 'Ahjulõhe riisiga', aeg_min: 35, koostis: [K('lõhefilee', 500, 'g', { vasted: ['lõhe'] }), K('riis', 300, 'g'), K('sidrun', 1, 'tk', { pohi: false }), K('kurk', 1, 'tk', { eraldatav: true })] },
-  { nimi: 'Omlett', aeg_min: 15, portsjonid: 2, koostis: [K('munad', 4, 'tk', { vasted: ['muna'] }), K('piim', 1, 'dl'), K('sink', 100, 'g', { liit: true, eraldatav: true }), K('tomat', 1, 'tk', { eraldatav: true })] },
-  { nimi: 'Pelmeenid hapukoorega', aeg_min: 15, koostis: [K('pelmeenid', 800, 'g', { liit: true }), K('hapukoor', 200, 'g', { eraldatav: true }), K('till', null, '', { pohi: false, eraldatav: true })] },
-  { nimi: 'Spagetid bolognese', aeg_min: 40, koostis: [K('spagetid', 400, 'g', { vasted: ['spagett', 'pasta'] }), K('hakkliha', 500, 'g'), K('purustatud tomatid', 1, 'purk', { vasted: ['tomatikonserv'] }), K('sibul', 1, 'tk'), K('porgand', 1, 'tk')] }
-];
+// ── Kommentaarid: märkus lahendatud / retsepti muudatus ──
+router.patch('/tehtud/:id', noudaLiige, async (req, res) => {
+  const r = await pool.query('UPDATE pere_tehtud SET lahendatud=$1 WHERE id=$2 AND leibkond_id=$3 RETURNING id', [req.body.lahendatud !== false, parseInt(req.params.id, 10) || 0, req.lk]);
+  if (!r.rows.length) return res.json({ ok: false, veateade: 'Kirjet ei leitud' });
+  saada(req.lk, 'maitsed', {});
+  res.json({ ok: true });
+});
+// Kokk muudab retsepti kommentaari põhjal (nt sibul 1 tk -> 0,5 tk) ja märge loetakse lahendatuks
+router.post('/road/:id/muudatus', noudaLiige, async (req, res) => {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const r = await c.query('SELECT koostis FROM pere_road WHERE id=$1 AND leibkond_id=$2 FOR UPDATE', [parseInt(req.params.id, 10) || 0, req.lk]);
+    if (!r.rows.length) { await c.query('ROLLBACK'); return res.json({ ok: false, veateade: 'Rooga ei leitud' }); }
+    const koostis = r.rows[0].koostis || [];
+    const k = koostis.find(x => P.norm(x.nimi) === P.norm(req.body.koostis));
+    const uus = kogusVoi(req.body.uus);
+    if (!k || uus == null) { await c.query('ROLLBACK'); return res.json({ ok: false, veateade: 'Koostisosa ei leitud' }); }
+    k.kogus = uus;
+    await c.query('UPDATE pere_road SET koostis=$1 WHERE id=$2', [JSON.stringify(koostis), parseInt(req.params.id, 10)]);
+    if (req.body.tehtud_id) await c.query('UPDATE pere_tehtud SET lahendatud=true WHERE id=$1 AND leibkond_id=$2', [parseInt(req.body.tehtud_id, 10) || 0, req.lk]);
+    await c.query('COMMIT');
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+  saada(req.lk, 'maitsed', {});
+  res.json({ ok: true });
+});
+// Meie tehtud road (ajalugu) — kes tegi, millal, mida arvati
+router.get('/ajalugu', noudaLiige, async (req, res) => {
+  const r = await pool.query(`SELECT t.id, t.roog_id, r.nimi, to_char(t.kuupaev,'YYYY-MM-DD') AS kuupaev, t.kes, t.kommentaar, t.hinne, t.analuus, t.lahendatud
+    FROM pere_tehtud t JOIN pere_road r ON r.id=t.roog_id WHERE t.leibkond_id=$1 ORDER BY t.kuupaev DESC, t.id DESC LIMIT 60`, [req.lk]);
+  res.json({ ok: true, ajalugu: r.rows });
+});
+
+// ── Nädalamenüü ──
+async function plaanList(lk) {
+  const r = await pool.query(`SELECT p.id, p.roog_id, p.sojaid, p.kes, r.nimi, r.aeg_min FROM pere_plaan p JOIN pere_road r ON r.id=p.roog_id
+    WHERE p.leibkond_id=$1 ORDER BY p.id`, [lk]);
+  return r.rows;
+}
+router.get('/plaan', noudaLiige, async (req, res) => res.json({ ok: true, plaan: await plaanList(req.lk) }));
+router.post('/plaan', noudaLiige, async (req, res) => {
+  const roog = await pool.query('SELECT id, portsjonid FROM pere_road WHERE id=$1 AND leibkond_id=$2', [parseInt(req.body.roog_id, 10) || 0, req.lk]);
+  if (!roog.rows.length) return res.json({ ok: false, veateade: 'Rooga ei leitud' });
+  const n = await pool.query('SELECT COUNT(*)::int AS n FROM pere_plaan WHERE leibkond_id=$1', [req.lk]);
+  if (n.rows[0].n >= 21) return res.json({ ok: false, veateade: 'Menüüs on juba 21 rooga' });
+  const r = await pool.query('INSERT INTO pere_plaan (leibkond_id, roog_id, sojaid, kes) VALUES ($1,$2,$3,$4) RETURNING id',
+    [req.lk, roog.rows[0].id, Math.max(1, Math.min(20, parseInt(req.body.sojaid, 10) || roog.rows[0].portsjonid)), req.liige.nimi]);
+  saada(req.lk, 'maitsed', {});
+  res.json({ ok: true, id: r.rows[0].id });
+});
+router.delete('/plaan/:id', noudaLiige, async (req, res) => {
+  await pool.query('DELETE FROM pere_plaan WHERE id=$1 AND leibkond_id=$2', [parseInt(req.params.id, 10) || 0, req.lk]);
+  saada(req.lk, 'maitsed', {});
+  res.json({ ok: true });
+});
+// Kõigi menüü roogade koostisosad üheks nimekirjaks: olemas/kontrolli/puudu + kas juba poenimekirjas
+router.get('/plaan/ostunimekiri', noudaLiige, async (req, res) => {
+  const [plaan, road, varu, nimekiri] = await Promise.all([
+    plaanList(req.lk), roadJaTehtud(req.lk), varuList(req.lk),
+    pool.query('SELECT id, nimi, nimi_norm FROM pere_kaubad WHERE leibkond_id=$1 AND NOT ostetud AND NOT kustutatud', [req.lk])
+  ]);
+  const p2 = plaan.map(p => ({ roog: road.find(r => r.id === p.roog_id), sojaid: p.sojaid })).filter(p => p.roog);
+  const read = P.koondaOstunimekiri(p2, varu.map(v => Object.assign({}, v, { _olek: v.tegelik_olek })), Date.now()).map(r => {
+    const n = nimekiri.rows.find(x => [r.nimi].concat(r.vasted || []).some(s => x.nimi_norm === P.norm(s) || P.sisaldabSona(x.nimi_norm, s)));
+    return Object.assign(r, { nimekirjas: n ? { id: n.id, nimi: n.nimi } : null });
+  });
+  res.json({ ok: true, road: p2.map(p => p.roog.nimi), read });
+});
+
+// ── Retsept lingist ──
+// Turvalisus: ainult avalikud http(s) aadressid. Sisevõrgu, localhost'i ja pilve metaandmete aadresse ei loeta
+// (muidu saaks lingiga serveri seest midagi pärida). Iga ümbersuunamine kontrollitakse uuesti.
+function privaatneIp(ip) {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split('.').map(Number);
+    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  }
+  const x = ip.toLowerCase();
+  if (x.startsWith('::ffff:')) return privaatneIp(x.slice(7));
+  return x === '::1' || x === '::' || x.startsWith('fc') || x.startsWith('fd') || x.startsWith('fe80');
+}
+async function kontrolliAadress(url) {
+  let u;
+  try { u = new URL(url); } catch (e) { throw new Error('Vigane aadress'); }
+  if (!/^https?:$/.test(u.protocol)) throw new Error('Ainult http/https lingid');
+  if (u.username || u.password) throw new Error('Vigane aadress');
+  if (u.port && !['80', '443'].includes(u.port) && !process.env.PERE_LUBA_LOKAALNE) throw new Error('Vigane aadress');
+  if (process.env.PERE_LUBA_LOKAALNE && /^(localhost|127\.0\.0\.1)$/.test(u.hostname)) return u;   // ainult testides
+  const ipd = await dns.lookup(u.hostname, { all: true }).catch(() => []);
+  if (!ipd.length) throw new Error('Sellist lehte ei leitud');
+  if (ipd.some(a => privaatneIp(a.address))) throw new Error('Seda aadressi ei saa lugeda');
+  return u;
+}
+async function tooLeht(url) {
+  let praegune = url;
+  for (let i = 0; i < 4; i++) {
+    const u = await kontrolliAadress(praegune);
+    const r = await fetch(u.href, { redirect: 'manual', signal: AbortSignal.timeout(10000),
+      headers: { 'user-agent': 'Mozilla/5.0 (RoyalPere retseptilugeja)', accept: 'text/html,application/xhtml+xml' } });
+    if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { praegune = new URL(r.headers.get('location'), u).href; continue; }
+    if (!r.ok) throw new Error('Leht ei avanenud (' + r.status + ')');
+    if (!/html|text/i.test(r.headers.get('content-type') || '')) throw new Error('See pole veebileht');
+    // Kuni 2 MB
+    const lugeja = r.body.getReader(); const tykid = []; let kokku = 0;
+    for (;;) { const { value, done } = await lugeja.read(); if (done) break; kokku += value.length; if (kokku > 2 * 1024 * 1024) { try { lugeja.cancel(); } catch (e) {} break; } tykid.push(value); }
+    return { html: Buffer.concat(tykid.map(t => Buffer.from(t))).toString('utf8'), url: u.href };
+  }
+  throw new Error('Liiga palju ümbersuunamisi');
+}
+function minutid(iso) {
+  const m = String(iso || '').match(/P(?:\d+D)?T?(?:(\d+)H)?(?:(\d+)M)?/i);
+  if (!m) return null;
+  const v = (parseInt(m[1] || 0, 10) * 60) + parseInt(m[2] || 0, 10);
+  return v > 0 ? v : null;
+}
+function tekstiks(v) {
+  if (!v) return '';
+  if (typeof v === 'string') return v;
+  if (Array.isArray(v)) return v.map(tekstiks).filter(Boolean).join('\n');
+  if (typeof v === 'object') return tekstiks(v.text || v.itemListElement || v.name || '');
+  return String(v);
+}
+function puhasHtml(s) { return String(s || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim(); }
+// Paljud retseptilehed (nt nami-nami, toidutare, BBC) kirjeldavad retsepti masinloetavalt (schema.org Recipe) — siis AI-d pole vaja.
+function leiaRecipe(html) {
+  const re = /<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi;
+  let m;
+  const otsi = (o) => {
+    if (!o || typeof o !== 'object') return null;
+    if (Array.isArray(o)) { for (const x of o) { const y = otsi(x); if (y) return y; } return null; }
+    const t = [].concat(o['@type'] || []);
+    if (t.some(x => /recipe/i.test(x))) return o;
+    return otsi(o['@graph']) || otsi(o.mainEntity);
+  };
+  while ((m = re.exec(html))) {
+    try { const r = otsi(JSON.parse(m[1].trim())); if (r) return r; } catch (e) {}
+  }
+  return null;
+}
+const MAITSEAINED = ['sool', 'pipar', 'suhkur', 'õli', 'vesi', 'maitseaine', 'ürdi', 'loorber', 'köömn', 'kaneel', 'paprikapulber', 'basiilik', 'till', 'petersell', 'oregano', 'tüümian', 'muskaat', 'vürts', 'salt', 'pepper', 'oil', 'water'];
+function koostisRidadest(read) {
+  return (read || []).slice(0, 40).map(rida => {
+    const r = P.loeRida(puhasHtml(rida));
+    if (!r) return null;
+    const nimi = r.nimi.charAt(0).toLowerCase() + r.nimi.slice(1);
+    const n = P.norm(nimi);
+    return { nimi: nimi.slice(0, 60), kogus: r.kogus, yhik: r.yhik, vasted: [], liit: LIIT_SONAD.some(w => n.includes(w)), eraldatav: false,
+      kontrollitud: false, sisaldab: [], pohi: !MAITSEAINED.some(w => n.includes(w)) };
+  }).filter(Boolean);
+}
+const RETSEPTI_JUHIS = `Sa loed veebilehe teksti ja leiad sealt ühe toiduretsepti. Vasta AINULT JSON-objektiga:
+{"leitud": true/false, "nimi": "<roa nimi eesti keeles>", "aeg_min": <kokku minutites või null>, "portsjonid": <number või null>,
+ "koostis": ["<kogus ühik koostisosa eesti keeles, nt '500 g hakkliha', '2 tk sibul', '1 tl sool'>", ...],
+ "juhis": "<valmistamise sammud lühidalt eesti keeles, kuni 1200 tähemärki>"}
+Kui retsept on teises keeles, tõlgi koostisosad eesti keelde. Ära lisa koostisosi, mida tekstis pole.`;
+router.post('/retsept-link', noudaLiige, async (req, res) => {
+  const url = String(req.body.url || '').trim();
+  if (!/^https?:\/\//i.test(url)) return res.json({ ok: false, veateade: 'Kleebi retsepti veebiaadress (algab https://)' });
+  let leht;
+  try { leht = await tooLeht(url); } catch (e) { return res.json({ ok: false, veateade: e.name === 'TimeoutError' ? 'Leht ei vastanud õigeks ajaks' : (e.message || 'Lehte ei saanud avada') }); }
+  const rec = leiaRecipe(leht.html);
+  if (rec && rec.recipeIngredient) {
+    const yld = parseInt(String(tekstiks(rec.recipeYield)).match(/\d+/) || '', 10);
+    return res.json({ ok: true, allikas: 'leht', retsept: { nimi: puhasHtml(tekstiks(rec.name)).slice(0, 80), aeg_min: minutid(rec.totalTime) || minutid(rec.cookTime),
+      portsjonid: yld > 0 && yld <= 20 ? yld : 4, koostis: koostisRidadest([].concat(rec.recipeIngredient)), juhis: puhasHtml(tekstiks(rec.recipeInstructions)).slice(0, 3000), link: leht.url } });
+  }
+  // Masinloetavat retsepti polnud -> AI loeb lehe tekstist (sama AI mis tšekilugejal, päevapiir kehtib)
+  const piir = await pool.query(`SELECT COUNT(*)::int AS n FROM pere_ai_logi WHERE leibkond_id=$1 AND aeg > NOW() - INTERVAL '24 hours'`, [req.lk]);
+  if (piir.rows[0].n >= AI_PIIR_PAEVAS) return res.json({ ok: false, veateade: 'Tänane AI-lugemiste piir on täis — proovi homme uuesti.' });
+  await pool.query('INSERT INTO pere_ai_logi (leibkond_id) VALUES ($1)', [req.lk]);
+  const tekstLehelt = puhasHtml(leht.html.replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, ' ')).slice(0, 15000);
+  const v = await kysiAI([{ role: 'user', content: RETSEPTI_JUHIS + '\n\nLEHE TEKST:\n' + tekstLehelt }], 2000);
+  if (!v.ok) return res.json({ ok: false, veateade: v.veateade });
+  const j = loeJson(v.tekst);
+  if (!j || j.leitud === false || !Array.isArray(j.koostis) || !j.koostis.length) return res.json({ ok: false, veateade: 'Sellelt lehelt retsepti ei leitud' });
+  res.json({ ok: true, allikas: 'ai', retsept: { nimi: tekst(j.nimi, 80), aeg_min: parseInt(j.aeg_min, 10) || null, portsjonid: Math.max(1, Math.min(20, parseInt(j.portsjonid, 10) || 4)),
+    koostis: koostisRidadest(j.koostis), juhis: String(j.juhis || '').slice(0, 3000), link: leht.url } });
+});
 
 // ── Leht ──
 const path = require('path');
@@ -938,4 +1175,4 @@ function leht(req, res) {
 }
 
 module.exports = router;
-Object.assign(module.exports, { leht, valmis, _test: { ALGROAD, voogudes } });
+Object.assign(module.exports, { leht, valmis, _test: { voogudes, privaatneIp, leiaRecipe, koostisRidadest } });

@@ -324,6 +324,85 @@ function fail(sisu, nimi) {
   assert.ok(s, 'teine pereliige sai kana kohe');
   ok('TEST 3: hapukoor kinnitatud, nimekirja läks ainult kana — teise pereliikme nimekirjas täpselt üks kord');
 
+  // ═══ LAIENDUS 2: kataloog, kategooriad, üllatus, nädalamenüü, kommentaarid, retsept lingist ═══
+  // Olemasolev pere saab kataloogi juurde; peidetud rooga tagasi ei tooda
+  const lk = (await A('GET', '/mina')).leibkond.id;
+  await db.query(`UPDATE pere_road SET aktiivne=false WHERE leibkond_id=$1 AND nimi='Omlett'`, [lk]);
+  await db.query(`DELETE FROM pere_road WHERE leibkond_id=$1 AND nimi IN ('Tomatisupp','Seljanka')`, [lk]);
+  await db.query(`UPDATE pere_leibkonnad SET kataloog_versioon=0 WHERE id=$1`, [lk]);
+  m = await A('GET', '/maitsed');
+  assert.ok(m.road.length >= 75, 'road: ' + m.road.length);
+  assert.ok(m.road.some(r => r.nimi === 'Tomatisupp') && !m.road.some(r => r.nimi === 'Omlett'));
+  assert.strictEqual((await db.query(`SELECT COUNT(*)::int AS n FROM pere_road WHERE leibkond_id=$1 AND LOWER(nimi)='omlett'`, [lk])).rows[0].n, 1);
+  await Promise.all([A('GET', '/maitsed'), B('GET', '/maitsed')]);
+  assert.strictEqual((await db.query(`SELECT COUNT(*) - COUNT(DISTINCT LOWER(nimi)) AS d FROM pere_road WHERE leibkond_id=$1`, [lk])).rows[0].d, '0');
+  ok('olemasolev pere sai 79 roaga kataloogi; peidetud rooga tagasi ei tulnud, topelt road puuduvad');
+
+  r = await A('POST', '/soovitused', { sojad: [gren, lauren, ralf], kategooria: 'supp' });
+  assert.strictEqual(r.reziim, 'kategooria'); assert.ok(r.koik.length >= 12 && r.koik.every(x => x.kategooriad.includes('supp')));
+  r = await A('POST', '/soovitused', { sojad: [gren, lauren, ralf], kategooria: 'kana' });
+  assert.ok(r.koik.length >= 10 && r.koik.every(x => x.kategooriad.includes('kana')));
+  r = await A('POST', '/soovitused', { sojad: [gren, lauren, ralf], kategooria: 'kiire' });
+  assert.ok(r.koik.every(x => x.aeg_min <= 30));
+  r = await A('POST', '/soovitused', { sojad: [gren, lauren, ralf], yllata: true });
+  assert.ok(r.soovitused.length >= 3 && r.soovitused.length <= 4 && r.soovitused.every(x => x.olek === 'sobib'));
+  ok('„Mida täna teed?“: Supp / Kana / Kiire näitavad oma roogi; „Üllata“ annab 3–4 sobivat');
+
+  // Oma roog ja nädalamenüü
+  r = await B('POST', '/road', { nimi: 'Liisu kanasalat', aeg_min: 20, kategooriad: ['kana', 'vale'], koostis: [{ nimi: 'kanafilee', kogus: 300, yhik: 'g' }, { nimi: 'salat', kogus: 1, yhik: 'tk' }] });
+  assert.ok(r.ok);
+  const omaId = r.id;
+  m = await A('GET', '/maitsed');
+  const oma = m.road.find(x => x.id === omaId);
+  assert.deepStrictEqual(oma.kategooriad, ['kana']); assert.strictEqual(oma.allikas, 'oma');
+  const kotl = m.road.find(x => x.nimi === 'Kotletid kartulipudruga');
+  await A('POST', '/plaan', { roog_id: mak.id, sojaid: 4 });
+  await B('POST', '/plaan', { roog_id: kotl.id, sojaid: 8 });
+  await A('POST', '/plaan', { roog_id: omaId, sojaid: 4 });
+  const pl = await B('GET', '/plaan/ostunimekiri');
+  const hakk = pl.read.find(x => x.nimi === 'hakkliha');
+  assert.strictEqual(hakk.kogus, 1500); assert.strictEqual(hakk.road.length, 2);
+  assert.ok(hakk.nimekirjas, 'hakkliha on juba poenimekirjas (lisati varem)');
+  assert.ok(pl.read.some(x => x.nimi === 'salat'));
+  assert.strictEqual((await V('GET', '/plaan/ostunimekiri'))._s, 403);
+  ok('oma roog kategooriaga; nädalamenüü ühine ostunimekiri liidab kogused ja näitab, mis on juba nimekirjas');
+
+  // Tegime seda + kommentaar -> analüüs -> järgmisel korral roa vaates; retsepti muudatus
+  r = await B('POST', `/road/${mak.id}/tehtud`, { op_id: opid(), hinne: 0, kommentaar: 'Liiga palju sibulat ja natuke liiga vürtsine' });
+  assert.ok(r.ok && r.analuus.probleemid.some(p => p.tyyp === 'vahem' && p.koostis === 'sibul') && r.analuus.probleemid.some(p => p.tyyp === 'vurtsikas'));
+  assert.strictEqual((await A('GET', '/plaan')).plaan.filter(x => x.roog_id === mak.id).length, 0, 'tehtud roog läks menüüst maha');
+  vaade = await A('GET', `/road/${mak.id}`);
+  const mk = vaade.roog.markused[0];
+  assert.ok(mk && /sibulat/.test(mk.kommentaar) && mk.kes === 'Liisu');
+  r = await A('POST', '/soovitused', { sojad: [gren, lauren, ralf], kategooria: 'liha' });
+  assert.strictEqual(r.koik.find(x => x.id === mak.id).markusi, 1);
+  const mud = mk.analuus.probleemid.find(p => p.muudatus).muudatus;
+  assert.ok((await A('POST', `/road/${mak.id}/muudatus`, { tehtud_id: mk.id, koostis: mud.koostis, uus: mud.uus })).ok);
+  vaade = await A('GET', `/road/${mak.id}`);
+  assert.strictEqual(vaade.koostis.find(x => x.nimi === 'sibul').kogus, 0.5);
+  assert.strictEqual(vaade.roog.markused.length, 0, 'lahendatud märkus ei näita enam');
+  const aj = await A('GET', '/ajalugu');
+  assert.ok(aj.ajalugu.some(x => x.nimi === 'Makaronid hakklihaga' && x.kes === 'Liisu' && x.hinne === 0));
+  ok('kommentaar „liiga palju sibulat, liiga vürtsine“ -> analüüs, meeldetuletus roa juures, kokk muutis retsepti (sibul 0,5 tk); ajaloos näha');
+
+  // Retsept lingist
+  r = await A('POST', '/retsept-link', { url: 'http://localhost:8097/ld' });
+  assert.ok(r.ok, JSON.stringify(r)); assert.strictEqual(r.allikas, 'leht');
+  assert.strictEqual(r.retsept.nimi, 'Kõrvitsa-kanakarri'); assert.strictEqual(r.retsept.aeg_min, 45); assert.strictEqual(r.retsept.portsjonid, 4);
+  assert.deepStrictEqual(r.retsept.koostis.map(k => [k.nimi, k.kogus, k.yhik]), [['kanafileed', 500, 'g'], ['kõrvitsat', 400, 'g'], ['kookospiima', 1, 'purk'], ['karripastat', 2, 'spl'], ['soola', 1, 'tl']]);
+  assert.ok(r.retsept.koostis.find(k => k.nimi === 'karripastat').liit, 'karripasta on valmistoode');
+  assert.strictEqual(r.retsept.koostis.find(k => k.nimi === 'soola').pohi, false);
+  r = await A('POST', '/retsept-link', { url: 'http://localhost:8097/tekst' });
+  assert.ok(r.ok && r.allikas === 'ai' && r.retsept.nimi === 'Vanaema kapsahautis' && r.retsept.koostis.length === 4);
+  r = await A('POST', '/retsept-link', { url: 'http://localhost:8097/suuna' });
+  assert.ok(!r.ok && /ei saa lugeda/.test(r.veateade), 'ümbersuunamine pilve metaandmetele blokeeritud');
+  r = await A('POST', '/retsept-link', { url: 'http://192.168.1.1/' });
+  assert.ok(!r.ok, 'sisevõrk blokeeritud');
+  r = await A('POST', '/retsept-link', { url: 'file:///etc/passwd' });
+  assert.ok(!r.ok);
+  assert.strictEqual((await V('POST', '/retsept-link', { url: 'http://localhost:8097/ld' }))._s, 403);
+  ok('retsept lingist: masinloetav leht ja tekstileht (AI) loetud; sisevõrgu ja ümbersuunamise aadressid blokeeritud');
+
   aVoog.sulge(); bVoog.sulge(); vVoog.sulge(); vVoog2.sulge();
   await db.end();
   console.log(`\n${n} testi läbitud`);
