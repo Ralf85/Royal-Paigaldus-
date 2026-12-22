@@ -194,7 +194,9 @@
         + (SEADED.admin && v.omanik_nimi ? ' · ' + esc(v.omanik_nimi) : '') + '<br>Muudetud ' + kp(v.muudetud) + '</div>'
         + '<div class="nupud"><a class="vk-nupp vaike" href="#/muuda/' + v.id + '">' + (v.naidis && !SEADED.admin ? 'Vaata' : 'Ava') + '</a>'
         + '<button class="vk-nupp vaike" data-kopeeri="' + v.id + '">Kopeeri</button>'
-        + '<button class="vk-nupp vaike pea" data-mangi="' + v.id + '">▶ Mängi</button></div></div>';
+        + '<button class="vk-nupp vaike pea" data-mangi="' + v.id + '">▶ Mängi</button>'
+        + (SEADED.admin || !v.naidis ? '<button class="vk-nupp vaike ohtlik" data-kustuta="' + v.id + '" data-nimi="' + esc(v.nimi) + '" title="Kustuta viktoriin">Kustuta</button>' : '')
+        + '</div></div>';
     }).join('') : '<p class="hall">Viktoriine veel pole.</p>') + '</div>';
     if (SEADED.admin) html += '<div class="kaart" style="margin-top:24px" id="lubatudKaart"><h2>Kes saavad viktoriine teha?</h2><p class="hall">Admin näeb kõiki viktoriine. Siin lubatud töötaja (nt Liis) logib sisse oma PIN-iga, näeb avalehel „Viktoriin“ plaati ja ainult oma viktoriine. Teistele Royal moodulitele see ligipääsu ei anna.</p><div id="lubatud" class="hall">Laen…</div></div>';
     html += '<div id="teade"></div>';
@@ -211,6 +213,16 @@
       b.onclick = async function () { var r = await api('/viktoriinid/' + b.dataset.kopeeri + '/kopeeri', { keha: {} }); if (r.ok) location.hash = '#/muuda/' + r.id; };
     });
     leht.querySelectorAll('[data-mangi]').forEach(function (b) { b.onclick = function () { alustaMang(Number(b.dataset.mangi), b); }; });
+    // Kustutamine: viktoriin kaob nimekirjast; mängitud mängude tulemused jäävad andmebaasi alles
+    leht.querySelectorAll('[data-kustuta]').forEach(function (b) {
+      b.onclick = async function () {
+        if (!confirm('Kustutada viktoriin „' + b.dataset.nimi + '“?\n\nSee kaob nimekirjast. Juba mängitud mängude tulemused jäävad alles.')) return;
+        b.disabled = true;
+        var r = await api('/viktoriinid/' + b.dataset.kustuta, { meetod: 'DELETE' });
+        if (!r.ok) { alert(r.veateade || 'Kustutamine ebaõnnestus'); b.disabled = false; return; }
+        naitaNimekiri();
+      };
+    });
     if (SEADED.admin) laeLubatud();
   }
   async function laeLubatud() {
