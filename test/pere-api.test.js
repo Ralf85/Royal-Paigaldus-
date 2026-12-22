@@ -262,6 +262,22 @@ function fail(sisu, nimi) {
   assert.ok((await A('PATCH', '/inimesed/' + lauren, { ei_meeldi: ['seened'] })).ok, 'lapse profiili muudab iga täiskasvanu');
   assert.ok(!(await A('POST', '/inimesed', { nimi: 'Ralf 2' })).ok, 'üks oma profiil konto kohta');
   ok('profiilid: täiskasvanu oma + lapsed ilma kontota; „Lemmikud“, „Ei meeldi“, „Ei tohi süüa“ eraldi');
+  // Ralf tegi kogemata Liisule lapse profiili -> muudab täiskasvanuks; Liisu seob selle hiljem oma kontoga
+  await B('DELETE', '/inimesed/' + liisu);
+  const liisuLaps = (await A('POST', '/inimesed', { nimi: 'Liisu', laps: true, ei_meeldi: ['koriander'] })).inimene.id;
+  r = await A('PATCH', '/inimesed/' + liisuLaps, { laps: false });
+  assert.ok(r.ok && r.inimene.laps === false && r.inimene.taiskasvanu === false);
+  const vaba = (await A('POST', '/inimesed', { nimi: 'Vanaema', laps: false, kontota: true })).inimene;
+  assert.ok(!vaba.laps && !vaba.taiskasvanu, 'kontota täiskasvanu');
+  assert.ok(!(await A('POST', '/inimesed/' + liisuLaps + '/mina')).ok, 'Ralfil on juba oma profiil');
+  r = await B('POST', '/inimesed/' + liisuLaps + '/mina');
+  assert.ok(r.ok && r.inimene.mina && !r.inimene.laps);
+  assert.strictEqual((await A('PATCH', '/inimesed/' + liisuLaps, { ei_meeldi: [] }))._s, 403, 'nüüd muudab ainult Liisu ise');
+  assert.ok(!(await B('POST', '/inimesed/' + vaba.id + '/mina')).ok, 'teist profiili enda omaks ei seo');
+  assert.strictEqual((await B('GET', '/maitsed')).inimesed.filter(x => x.nimi === 'Liisu').length, 1);
+  await B('PATCH', '/inimesed/' + liisuLaps, { ei_tohi: ['pähklid'] });
+  await A('DELETE', '/inimesed/' + vaba.id);
+  ok('lapse profiil -> täiskasvanu; Liisu seob olemasoleva profiili „See olen mina“ nupuga, topelt-Liisut ei teki');
 
   let m = await A('GET', '/maitsed');
   const mak = m.road.find(x => x.nimi === 'Makaronid hakklihaga');

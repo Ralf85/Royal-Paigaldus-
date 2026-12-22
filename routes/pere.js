@@ -769,7 +769,8 @@ async function inimeneLubatud(req, id) {
   const r = await pool.query('SELECT * FROM pere_inimesed WHERE id=$1 AND leibkond_id=$2', [id, req.lk]);
   if (!r.rows.length) return null;
   const x = r.rows[0];
-  return (x.laps || x.kasutaja === req.kasutaja.kasutaja) ? x : false;
+  // Kontota profiile (lapsed ja kontota täiskasvanud) muudab iga pereliige; kontoga täiskasvanu profiili ainult tema ise
+  return (!x.kasutaja || x.kasutaja === req.kasutaja.kasutaja) ? x : false;
 }
 router.post('/inimesed', noudaLiige, async (req, res) => {
   const b = req.body || {};
@@ -778,7 +779,7 @@ router.post('/inimesed', noudaLiige, async (req, res) => {
   const laps = !!b.laps;
   try {
     const r = await pool.query(`INSERT INTO pere_inimesed (leibkond_id, nimi, kasutaja, laps, lemmikud, ei_meeldi, ei_tohi) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [req.lk, nimi, laps ? null : req.kasutaja.kasutaja, laps, loendVoi(b.lemmikud), loendVoi(b.ei_meeldi), loendVoi(b.ei_tohi)]);
+      [req.lk, nimi, (laps || b.kontota) ? null : req.kasutaja.kasutaja, laps, loendVoi(b.lemmikud), loendVoi(b.ei_meeldi), loendVoi(b.ei_tohi)]);
     saada(req.lk, 'maitsed', {});
     res.json({ ok: true, inimene: inimeneJson(r.rows[0], req.kasutaja.kasutaja) });
   } catch (e) {
@@ -795,9 +796,20 @@ router.patch('/inimesed/:id', noudaLiige, async (req, res) => {
   const pane = (veerg, v) => { vals.push(v); sets.push(`${veerg}=$${vals.length}`); };
   if ('nimi' in b && tekst(b.nimi, 60)) pane('nimi', tekst(b.nimi, 60));
   ['lemmikud', 'ei_meeldi', 'ei_tohi'].forEach(k => { if (k in b) pane(k, loendVoi(b[k])); });
+  if ('laps' in b && !x.kasutaja) pane('laps', !!b.laps);   // laps <-> täiskasvanu (kontoga profiil on alati täiskasvanu)
   if (!sets.length) return res.json({ ok: false, veateade: 'Midagi ei muudetud' });
   vals.push(x.id);
   const r = await pool.query(`UPDATE pere_inimesed SET ${sets.join(', ')}, muudetud=NOW() WHERE id=$${vals.length} RETURNING *`, vals);
+  saada(req.lk, 'maitsed', {});
+  res.json({ ok: true, inimene: inimeneJson(r.rows[0], req.kasutaja.kasutaja) });
+});
+// „See olen mina“: kontota profiil (nt Ralfi tehtud „Liisu“) seotakse liitunud pereliikme kontoga — teist profiili ei teki
+router.post('/inimesed/:id/mina', noudaLiige, async (req, res) => {
+  const oma = await pool.query('SELECT id FROM pere_inimesed WHERE leibkond_id=$1 AND kasutaja=$2', [req.lk, req.kasutaja.kasutaja]);
+  if (oma.rows.length) return res.json({ ok: false, veateade: 'Sinu kontoga on juba seotud profiil' });
+  const r = await pool.query(`UPDATE pere_inimesed SET kasutaja=$1, laps=false, muudetud=NOW() WHERE id=$2 AND leibkond_id=$3 AND kasutaja IS NULL RETURNING *`,
+    [req.kasutaja.kasutaja, parseInt(req.params.id, 10) || 0, req.lk]);
+  if (!r.rows.length) return res.json({ ok: false, veateade: 'Seda profiili ei saa enda omaks siduda' });
   saada(req.lk, 'maitsed', {});
   res.json({ ok: true, inimene: inimeneJson(r.rows[0], req.kasutaja.kasutaja) });
 });

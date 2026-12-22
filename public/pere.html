@@ -1251,13 +1251,13 @@
     leht('<h3>⚙ Menüü seaded</h3>'
       + '<label class="silt">Meie pere maitsed</label><div class="abi" style="margin-bottom:6px">Profiile näevad ainult pere liikmed. Lastel eraldi kontot pole.</div>'
       + m.inimesed.map(function (i) {
-        var muuta = i.laps || i.mina;
-        return '<div class="mark"><span style="flex:1"><b>' + esc(i.nimi) + '</b>' + (i.laps ? ' <span class="abi">laps</span>' : '') + (i.mina ? ' <span class="abi">(sina)</span>' : '')
+        var muuta = !i.taiskasvanu || i.mina;
+        return '<div class="mark"><span style="flex:1"><b>' + esc(i.nimi) + '</b>' + (i.laps ? ' <span class="abi">laps</span>' : (i.mina ? '' : ' <span class="abi">täiskasvanu</span>')) + (i.mina ? ' <span class="abi">(sina)</span>' : '')
           + '<br><span class="abi">❤️ ' + esc(i.lemmikud.join(', ') || '—') + (i.ei_meeldi.length ? ' · 🙁 ' + esc(i.ei_meeldi.join(', ')) : '') + '</span>'
           + (i.ei_tohi.length ? '<br><span class="abi" style="color:var(--punane)">⛔ ei tohi: ' + esc(i.ei_tohi.join(', ')) + '</span>' : '') + '</span>'
           + (muuta ? '<button class="nupp hall" data-prof="' + i.id + '" style="padding:7px 10px">Muuda</button>' : '') + '</div>';
       }).join('')
-      + '<div class="nupud">' + (m.inimesed.some(function (i) { return i.mina; }) ? '' : '<button class="nupp" id="sOma">+ Minu profiil</button>') + '<button class="nupp hall" id="sLaps">+ Lapse profiil</button></div>'
+      + '<div class="nupud">' + (m.inimesed.some(function (i) { return i.mina; }) ? '' : '<button class="nupp" id="sOma">+ Minu profiil</button>') + '<button class="nupp hall" id="sLaps">+ Pereliige</button></div>'
       + '<button class="nupp lai hall" id="sAjalugu" style="margin-top:14px">📖 Meie tehtud road ja kommentaarid</button>'
       + '<label class="silt" style="margin-top:18px">Pere road ja kordamise sagedus (' + m.road.length + ')</label>'
       + '<input class="vali" id="sOtsi" placeholder="Otsi rooga…" style="margin-bottom:6px">'
@@ -1312,15 +1312,19 @@
     var uus = !i;
     if (uus) {
       // Alustuseks ainult nimi, lemmikroog ja mida ei söö — ülejäänut saab hiljem täiendada
-      leht('<h3>' + (laps ? 'Lapse profiil' : 'Minu profiil') + '</h3>'
+      leht('<h3>' + (laps ? 'Uus pereliige' : 'Minu profiil') + '</h3>'
         + '<label class="silt">Nimi</label><input class="vali" id="pNimi" value="' + esc(laps ? '' : (mina.liige ? mina.liige.nimi : '')) + '">'
+        + (laps ? '<div class="kiibid" id="pTyyp" style="margin-top:8px"><button class="kiip on" data-laps="1">🧒 Laps</button><button class="kiip" data-laps="0">🧑 Täiskasvanu</button></div>'
+          + '<div class="abi" style="margin-top:4px">Kui täiskasvanu liitub hiljem oma kontoga, saab ta selle profiili „See olen mina“ nupuga enda omaks siduda.</div>' : '')
         + '<label class="silt">Lemmikroog</label><input class="vali" id="pLemmik" list="roadList" placeholder="nt Makaronid hakklihaga">' + roadDatalist()
         + '<label class="silt">Mida ei söö?</label><input class="vali" id="pEi" placeholder="nt sibul, seened">'
         + '<label class="mark" style="border:none"><input type="checkbox" id="pAllergia"><span>See on allergia — <b>ei tohi süüa</b> (range välistus)</span></label>'
         + '<button class="nupp lai" id="pSalv">Salvesta</button>');
+      var onLaps = !!laps;
+      if ($('pTyyp')) $('pTyyp').onclick = function (e) { var b = e.target.closest('[data-laps]'); if (!b) return; onLaps = b.dataset.laps === '1'; Array.prototype.forEach.call(this.children, function (c) { c.classList.toggle('on', c === b); }); };
       $('pSalv').onclick = async function () {
         var ei = $('pEi').value, al = $('pAllergia').checked;
-        var x = await api('/inimesed', { method: 'POST', json: { nimi: $('pNimi').value, laps: !!laps, lemmikud: $('pLemmik').value ? [$('pLemmik').value] : [], ei_meeldi: al ? [] : ei, ei_tohi: al ? ei : [] } });
+        var x = await api('/inimesed', { method: 'POST', json: { nimi: $('pNimi').value, laps: onLaps, kontota: !!laps, lemmikud: $('pLemmik').value ? [$('pLemmik').value] : [], ei_meeldi: al ? [] : ei, ei_tohi: al ? ei : [] } });
         if (!x.ok) return toast(x.veateade || 'Ei õnnestunud');
         if (valitudSojad) { valitudSojad.push(x.inimene.id); localStorage.setItem('pere_sojad', JSON.stringify(valitudSojad)); }
         sulgeLeht(); await laadiMaitsed(); toast('Profiil salvestatud');
@@ -1329,13 +1333,25 @@
     }
     leht('<h3>' + esc(i.nimi) + '</h3>'
       + '<label class="silt">Nimi</label><input class="vali" id="pNimi" value="' + esc(i.nimi) + '">'
+      + (!i.taiskasvanu ? '<div class="kiibid" id="pTyyp" style="margin-top:8px"><button class="kiip' + (i.laps ? ' on' : '') + '" data-laps="1">🧒 Laps</button><button class="kiip' + (!i.laps ? ' on' : '') + '" data-laps="0">🧑 Täiskasvanu</button></div>' : '')
+      + (!i.taiskasvanu && !(olek.maitsed.inimesed || []).some(function (q) { return q.mina; }) ? '<button class="nupp lai hall" id="pMina">👤 See olen mina — seo minu kontoga</button>' : '')
       + '<label class="silt">❤️ Lemmikud (komaga)</label><input class="vali" id="pLem" list="roadList" value="' + esc(i.lemmikud.join(', ')) + '">' + roadDatalist()
       + '<label class="silt">🙁 Ei meeldi</label><input class="vali" id="pEm" value="' + esc(i.ei_meeldi.join(', ')) + '" placeholder="nt sibul — võib pakkuda „serveeri eraldi“">'
       + '<label class="silt" style="color:var(--punane)">⛔ Ei tohi süüa (allergia, range)</label><input class="vali" id="pEt" value="' + esc(i.ei_tohi.join(', ')) + '" placeholder="nt pähklid, gluteen, piim">'
       + '<div class="abi" style="margin-top:4px">Rooga, mis sisaldab seda — või mille valmistoote koostist pole kinnitatud — ei pakuta sobivana.</div>'
       + '<div class="nupud"><button class="nupp" id="pSalv">Salvesta</button><button class="nupp punane" id="pKust">Kustuta</button></div>');
+    var onLaps = i.laps;
+    if ($('pTyyp')) $('pTyyp').onclick = function (e) { var b = e.target.closest('[data-laps]'); if (!b) return; onLaps = b.dataset.laps === '1'; Array.prototype.forEach.call(this.children, function (c) { c.classList.toggle('on', c === b); }); };
+    if ($('pMina')) $('pMina').onclick = async function () {
+      if (!confirm('Siduda profiil „' + i.nimi + '“ sinu kontoga? Pärast seda saad seda muuta ainult sina.')) return;
+      var x = await api('/inimesed/' + i.id + '/mina', { method: 'POST' });
+      if (!x.ok) return toast(x.veateade || 'Ei õnnestunud');
+      toast('Profiil on nüüd sinu oma'); await laadiMaitsed(); menuuSeaded();
+    };
     $('pSalv').onclick = async function () {
-      var x = await api('/inimesed/' + i.id, { method: 'PATCH', json: { nimi: $('pNimi').value, lemmikud: $('pLem').value, ei_meeldi: $('pEm').value, ei_tohi: $('pEt').value } });
+      var keha = { nimi: $('pNimi').value, lemmikud: $('pLem').value, ei_meeldi: $('pEm').value, ei_tohi: $('pEt').value };
+      if (!i.taiskasvanu) keha.laps = onLaps;
+      var x = await api('/inimesed/' + i.id, { method: 'PATCH', json: keha });
       if (!x.ok) return toast(x.veateade || 'Ei õnnestunud');
       await laadiMaitsed(); menuuSeaded();
     };
