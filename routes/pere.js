@@ -20,6 +20,7 @@ const P = require('../public/pere-loogika');
 const { aiFailid, loeDokument, arv, puhasKuupaev, kysiAI, loeJson } = require('../ailugeja');
 const { KATALOOG, KATALOOG_VERSIOON, LIIT_SONAD } = require('../pere-kataloog');
 const dns = require('dns').promises;
+const webpush = require('web-push');
 const net = require('net');
 
 const AI_PIIR_PAEVAS = 40;   // tšekilugemisi ühe pere kohta 24 h jooksul
@@ -174,6 +175,14 @@ async function looTabelid() {
     ALTER TABLE pere_tehtud ADD COLUMN IF NOT EXISTS hinne SMALLINT;                             -- 1 hea, 0 ok, -1 ei meeldinud
     ALTER TABLE pere_tehtud ADD COLUMN IF NOT EXISTS analuus JSONB;
     ALTER TABLE pere_tehtud ADD COLUMN IF NOT EXISTS lahendatud BOOLEAN NOT NULL DEFAULT false;
+    CREATE TABLE IF NOT EXISTS pere_teavitused (                -- „Teavita mind, kui keegi lisab“ (iga telefon eraldi)
+      id SERIAL PRIMARY KEY,
+      leibkond_id INTEGER NOT NULL REFERENCES pere_leibkonnad(id) ON DELETE CASCADE,
+      kasutaja VARCHAR(20) NOT NULL,
+      endpoint TEXT NOT NULL UNIQUE,
+      subscription TEXT NOT NULL,
+      loodud TIMESTAMPTZ DEFAULT NOW()
+    );
     CREATE TABLE IF NOT EXISTS pere_plaan (                     -- nädalamenüü: road, mida plaanime teha
       id SERIAL PRIMARY KEY,
       leibkond_id INTEGER NOT NULL REFERENCES pere_leibkonnad(id) ON DELETE CASCADE,
@@ -348,6 +357,7 @@ router.delete('/liikmed/:id', noudaLiige, noudaOmanik, async (req, res) => {
   const r = await pool.query(`DELETE FROM pere_liikmed WHERE id=$1 AND leibkond_id=$2 AND roll<>'omanik' RETURNING kasutaja`, [parseInt(req.params.id, 10) || 0, req.lk]);
   if (!r.rows.length) return res.json({ ok: false, veateade: 'Liiget ei leitud (pere loojat eemaldada ei saa)' });
   sulgeKasutajaVood(r.rows[0].kasutaja);   // eemaldatu seade lõpetab kohe uuenduste saamise
+  await pool.query('DELETE FROM pere_teavitused WHERE kasutaja=$1 AND leibkond_id=$2', [r.rows[0].kasutaja, req.lk]);
   saada(req.lk, 'liikmed', {});
   res.json({ ok: true });
 });
@@ -356,6 +366,76 @@ router.patch('/mina', noudaLiige, async (req, res) => {
   if (!nimi) return res.json({ ok: false, veateade: 'Nimi puudub' });
   await pool.query('UPDATE pere_liikmed SET nimi=$1 WHERE id=$2', [nimi, req.liige.liige_id]);
   saada(req.lk, 'liikmed', {});
+  res.json({ ok: true });
+});
+
+// ── TEAVITUSED: „Teavita mind, kui keegi lisab“ ─────────────────────────
+// Saaja lülitab teavitused oma telefonis ise sisse (iPhone'is ainult avakuvale lisatud „Puudu“ rakendusest).
+// Kui keegi lisab kaupu, kogume need kokku ja saadame ~2 min pärast viimast lisamist ÜHE teate kõigile teistele
+// pereliikmetele, kelle telefonis teavitused on sees. Lisajale endale teadet ei saadeta. Tööteavitustest eraldi.
+const TEAVITUSE_VIIVE = parseInt(process.env.PERE_TEAVITUS_VIIVE_MS, 10) || 120000;
+const kogumid = new Map();   // 'lk|kasutaja' -> { nimed, taimer }
+function puhastaVapid(v) { return (v || '').trim().replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function kogunesTeavitus(lk, kasutaja, nimi, nimed) {
+  const voti = lk + '|' + kasutaja;
+  const k = kogumid.get(voti) || { lk, kasutaja, nimi, nimed: [], algus: Date.now() };
+  nimed.forEach(n => { if (!k.nimed.includes(n)) k.nimed.push(n); });
+  k.nimi = nimi;
+  clearTimeout(k.taimer);
+  // Ootame ~2 min vaikust, aga mitte kauem kui 3× seda aega esimesest lisamisest (pikk lisamine ei lükka teadet lõpmatult edasi)
+  const viive = Math.max(0, Math.min(TEAVITUSE_VIIVE, k.algus + 3 * TEAVITUSE_VIIVE - Date.now()));
+  k.taimer = setTimeout(() => { kogumid.delete(voti); saadaKogum(k).catch(e => console.error('Pere teavitus:', e.message)); }, viive);
+  if (k.taimer.unref) k.taimer.unref();
+  kogumid.set(voti, k);
+}
+async function saadaPush(sub, sisu) {
+  // Ainult lokaalsetes testides: saadame teate testserverisse päris teavitusteenuse asemel
+  if (process.env.PERE_PUSH_TEST_URL) {
+    await fetch(process.env.PERE_PUSH_TEST_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint, sisu }) });
+    return;
+  }
+  webpush.setVapidDetails('mailto:info@royalco.ee', puhastaVapid(process.env.VAPID_PUBLIC_KEY), puhastaVapid(process.env.VAPID_PRIVATE_KEY));
+  await webpush.sendNotification(sub, JSON.stringify(sisu), { TTL: 6 * 3600 });
+}
+async function saadaKogum(k) {
+  // Ainult praegused pereliikmed (eemaldatud liige ei saa enam midagi), lisaja ise mitte
+  const r = await pool.query(`SELECT t.id, t.subscription FROM pere_teavitused t
+    JOIN pere_liikmed l ON l.kasutaja=t.kasutaja AND l.leibkond_id=t.leibkond_id
+    WHERE t.leibkond_id=$1 AND t.kasutaja<>$2`, [k.lk, k.kasutaja]);
+  if (!r.rows.length) return;
+  const naita = k.nimed.slice(0, 4).map(n => n.toLowerCase()).join(', ') + (k.nimed.length > 4 ? ' (+' + (k.nimed.length - 4) + ')' : '');
+  const sisu = { title: '🛒 Poenimekiri', body: k.nimi + ' lisas: ' + naita, url: '/pere', tag: 'pere-nimekiri' };
+  for (const row of r.rows) {
+    let sub; try { sub = JSON.parse(row.subscription); } catch (e) { continue; }
+    try { await saadaPush(sub, sisu); }
+    catch (e) {
+      if (e.statusCode === 404 || e.statusCode === 410) await pool.query('DELETE FROM pere_teavitused WHERE id=$1', [row.id]);
+      else console.error('Pere teavitus ebaõnnestus:', e.statusCode || '', e.message);
+    }
+  }
+}
+router.get('/teavitused/voti', noudaLiige, (req, res) => {
+  const voti = puhastaVapid(process.env.VAPID_PUBLIC_KEY);
+  if (!voti) return res.json({ ok: false, veateade: 'Teavitused pole serveris seadistatud' });
+  res.json({ ok: true, voti });
+});
+router.post('/teavitused', noudaLiige, async (req, res) => {
+  const sub = req.body && req.body.subscription;
+  if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || !sub.keys || !sub.keys.p256dh || !sub.keys.auth)
+    return res.json({ ok: false, veateade: 'Vigane teavituse luba' });
+  const sone = JSON.stringify({ endpoint: sub.endpoint, keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) } });
+  if (sone.length > 2000) return res.json({ ok: false, veateade: 'Vigane teavituse luba' });
+  await pool.query(`INSERT INTO pere_teavitused (leibkond_id, kasutaja, endpoint, subscription) VALUES ($1,$2,$3,$4)
+    ON CONFLICT (endpoint) DO UPDATE SET leibkond_id=EXCLUDED.leibkond_id, kasutaja=EXCLUDED.kasutaja, subscription=EXCLUDED.subscription`,
+    [req.lk, req.kasutaja.kasutaja, sub.endpoint, sone]);
+  res.json({ ok: true });
+});
+router.post('/teavitused/olek', noudaLiige, async (req, res) => {
+  const r = await pool.query('SELECT 1 FROM pere_teavitused WHERE endpoint=$1 AND kasutaja=$2 AND leibkond_id=$3', [String(req.body.endpoint || ''), req.kasutaja.kasutaja, req.lk]);
+  res.json({ ok: true, sees: r.rows.length > 0 });
+});
+router.delete('/teavitused', noudaLiige, async (req, res) => {
+  await pool.query('DELETE FROM pere_teavitused WHERE endpoint=$1 AND kasutaja=$2', [String(req.body.endpoint || ''), req.kasutaja.kasutaja]);
   res.json({ ok: true });
 });
 
@@ -409,7 +489,7 @@ async function rakendaToiming(c, req, t, muutused) {
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
       [t.id, lk, nimi, n, kogusVoi(v.kogus), tekst(v.yhik, 10), tekst(v.markus, 120), kat, kes]);
     muutused.push(kaupJson(r.rows[0]));
-    return { ok: true, rida: kaupJson(r.rows[0]) };
+    return { ok: true, rida: kaupJson(r.rows[0]), uus: true };
   }
   if (tyyp === 'muuda' || tyyp === 'ostetud' || tyyp === 'kustuta') {
     if (!idOk(t.id)) return { ok: false, veateade: 'Vigane rea id' };
@@ -485,7 +565,9 @@ router.post('/toimingud', noudaLiige, async (req, res) => {
     } finally { c.release(); }
   }
   if (muutused.length) saada(req.lk, 'read', { read: muutused, kes: req.liige.nimi });
-  res.json({ ok: true, tulemused });
+  const uued = tulemused.filter(x => x.uus && x.rida && !x.korduv).map(x => x.rida.nimi);
+  if (uued.length) kogunesTeavitus(req.lk, req.kasutaja.kasutaja, req.liige.nimi, uued);
+  res.json({ ok: true, tulemused: tulemused.map(x => { const y = Object.assign({}, x); delete y.uus; return y; }) });
 });
 
 // „Meie tavalised“ — püsikaubad, mida saab ühe puudutusega lisada
@@ -996,6 +1078,7 @@ router.post('/lisa-puuduvad', noudaLiige, async (req, res) => {
     await c.query('INSERT INTO pere_toimingud (op_id, leibkond_id, tulemus) VALUES ($1,$2,$3)', [op, req.lk, JSON.stringify(tul)]);
     await c.query('COMMIT');
     if (muutused.length) saada(req.lk, 'read', { read: muutused, kes: req.liige.nimi });
+    if (lisatud.length) kogunesTeavitus(req.lk, req.kasutaja.kasutaja, req.liige.nimi, lisatud);
     res.json(tul);
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
 });

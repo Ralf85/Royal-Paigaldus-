@@ -1,7 +1,7 @@
 // pere-sw.js — „Mis meil puudu on?“ lehe võrguta avamine. Kehtib AINULT aadressidel /pere...
 // (ülejäänud Royali rakendust see ei puuduta). Nimekirja andmed ja saatmata muudatused hoiab leht ise
 // telefoni mälus (localStorage); siin hoitakse ainult lehte ennast, et see avaneks ka ilma levita.
-const VARU = 'pere-v1';
+const VARU = 'pere-v2';
 const LEHT = '/pere';
 const FAILID = ['/pere-loogika.js', '/aipilt.js', '/icons/pere-192.png', '/icons/pere-180.png', '/pere-manifest.json'];
 
@@ -42,4 +42,22 @@ self.addEventListener('fetch', e => {
   if (u.pathname.startsWith('/api/')) return;   // andmed: leht ise hoiab vahemälu ja järjekorda
   if (e.request.mode === 'navigate' && (u.pathname === '/pere' || u.pathname.startsWith('/pere/'))) return e.respondWith(avaLeht(e.request));
   if (FAILID.includes(u.pathname)) e.respondWith(fail(e.request, u.pathname));
+});
+
+// Teavitus „Ralf lisas: piim, leib…“. Sama sildiga (tag) teade asendab eelmise, et telefonis ei koguneks hunnikut.
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) {}
+  e.waitUntil(self.registration.showNotification(d.title || '🛒 Poenimekiri', {
+    body: d.body || 'Poenimekirja lisati midagi', icon: '/icons/pere-192.png', badge: '/icons/pere-192.png',
+    tag: d.tag || 'pere-nimekiri', renotify: true, data: { url: d.url || '/pere' }
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/pere';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const avatud = list.find(c => new URL(c.url).pathname.startsWith('/pere'));
+    return avatud ? avatud.focus() : self.clients.openWindow(url);
+  }));
 });

@@ -45,3 +45,10 @@ http.createServer((req, res) => {
   if (req.url === '/suuna') { res.writeHead(302, { location: 'http://169.254.169.254/latest/meta-data/' }); return res.end(); }
   res.writeHead(404); res.end();
 }).listen(8097);
+
+// Teavituste kogumine testile (server saadab siia päris teavitusteenuse asemel, kui PERE_PUSH_TEST_URL on seatud)
+let teated = [];
+http.createServer((req, res) => {
+  if (req.method === 'POST') { let k = ''; req.on('data', c => { k += c; }); req.on('end', () => { try { teated.push(JSON.parse(k)); } catch (e) {} res.end('ok'); }); return; }
+  res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(teated)); teated = [];
+}).listen(8096);

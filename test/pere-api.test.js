@@ -419,6 +419,42 @@ function fail(sisu, nimi) {
   assert.strictEqual((await V('POST', '/retsept-link', { url: 'http://localhost:8097/ld' }))._s, 403);
   ok('retsept lingist: masinloetav leht ja tekstileht (AI) loetud; sisevõrgu ja ümbersuunamise aadressid blokeeritud');
 
+  // ═══ TEAVITUSED ═══
+  const teated = async () => (await fetch('http://localhost:8096/')).json();
+  await oota(5000);   // varasemad lisamised (enne teavituste sisselülitamist) saavad oma kogumise lõpetada
+  await teated();
+  const sub = (nimi) => ({ endpoint: 'https://push.test/' + nimi + '-' + Date.now(), keys: { p256dh: 'BPk' + nimi, auth: 'a' + nimi } });
+  const liisuSub = sub('liisu'), ralfSub = sub('ralf');
+  assert.ok((await A('GET', '/teavitused/voti')).voti);
+  assert.ok((await B('POST', '/teavitused', { subscription: liisuSub })).ok);
+  assert.ok((await A('POST', '/teavitused', { subscription: ralfSub })).ok);
+  assert.ok(!(await B('POST', '/teavitused', { subscription: { endpoint: 'http://10.0.0.1/x', keys: { p256dh: 'a', auth: 'b' } } })).ok, 'ainult https teavitusteenus');
+  assert.strictEqual((await V('POST', '/teavitused', { subscription: sub('vooras') }))._s, 403);
+  assert.strictEqual((await B('POST', '/teavitused/olek', { endpoint: liisuSub.endpoint })).sees, true);
+  const korduvOp = opid();
+  await A('POST', '/toimingud', { toimingud: [{ op_id: korduvOp, tyyp: 'lisa', id: uid(), valjad: { nimi: 'Jogurt' } }] });
+  await oota(300);
+  await A('POST', '/toimingud', { toimingud: [{ op_id: opid(), tyyp: 'lisa', id: uid(), valjad: { nimi: 'Kurk' } }, { op_id: opid(), tyyp: 'lisa', id: uid(), valjad: { nimi: 'Tomatid' } }] });
+  await A('POST', '/toimingud', { toimingud: [{ op_id: korduvOp, tyyp: 'lisa', id: uid(), valjad: { nimi: 'Jogurt' } }] });   // korduv saatmine
+  await A('POST', '/toimingud', { toimingud: [{ op_id: opid(), tyyp: 'muuda', id: leibId, valjad: { kogus: 3 } }] });     // muutmine ei teavita
+  assert.strictEqual((await teated()).length, 0, 'enne kogumisaja lõppu ei saadeta');
+  await oota(2200);
+  let t = await teated();
+  assert.strictEqual(t.length, 1, 'üks teade: ' + JSON.stringify(t));
+  assert.strictEqual(t[0].endpoint, liisuSub.endpoint, 'teade läks Liisule, mitte lisajale endale');
+  assert.strictEqual(t[0].sisu.body, 'Ralf lisas: jogurt, kurk, tomatid'); assert.strictEqual(t[0].sisu.url, '/pere');
+  ok('Ralf lisas 3 kaupa -> Liisu sai ÜHE teate „Ralf lisas: jogurt, kurk, tomatid“, Ralf ise mitte; muutmine ei teavita');
+  await B('POST', '/toimingud', { toimingud: [{ op_id: opid(), tyyp: 'lisa', id: uid(), valjad: { nimi: 'Šokolaad' } }] });
+  await oota(2200);
+  t = await teated();
+  assert.ok(t.length === 1 && t[0].endpoint === ralfSub.endpoint && t[0].sisu.body === 'Liisu lisas: šokolaad');
+  await B('DELETE', '/teavitused', { endpoint: liisuSub.endpoint });
+  assert.strictEqual((await B('POST', '/teavitused/olek', { endpoint: liisuSub.endpoint })).sees, false);
+  await A('POST', '/toimingud', { toimingud: [{ op_id: opid(), tyyp: 'lisa', id: uid(), valjad: { nimi: 'Mesi' } }] });
+  await oota(2200);
+  assert.strictEqual((await teated()).length, 0, 'väljalülitatud telefon teadet ei saa');
+  ok('Liisu lisab -> Ralf saab teate; teavituse väljalülitamise järel teateid ei tule');
+
   aVoog.sulge(); bVoog.sulge(); vVoog.sulge(); vVoog2.sulge();
   await db.end();
   console.log(`\n${n} testi läbitud`);
