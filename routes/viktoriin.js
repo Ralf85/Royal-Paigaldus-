@@ -99,6 +99,8 @@ async function looTabelid() {
       PRIMARY KEY (mangija_id, nr)
     );
     CREATE INDEX IF NOT EXISTS vk_vastused_mang ON vk_vastused(mang_id);
+    ALTER TABLE vk_viktoriinid ADD COLUMN IF NOT EXISTS taust TEXT;   -- suure ekraani taustapilt (jääb viktoriini külge meelde)
+    ALTER TABLE vk_mangud ADD COLUMN IF NOT EXISTS taust TEXT;
     CREATE TABLE IF NOT EXISTS vk_kategooriad (            -- küsimuste valdkonnad (nimi + värv), ühised kõigile koostajatele
       id SERIAL PRIMARY KEY,
       nimi VARCHAR(40) NOT NULL,
@@ -551,15 +553,19 @@ router.post('/viktoriinid/:id/pilt', koostaja, upload.single('pilt'), async (req
   const v = await leiaViktoriin(req, res, true); if (!v) return;
   if (!pilvOlemas()) return viga(res, 400, 'Piltide üleslaadimine pole seadistatud');
   if (!req.file) return viga(res, 400, 'Pilt puudub');
+  res.json({ ok: true, url: await laePilve(req.file.buffer, 1600) });
+});
+// Pilt Cloudinarysse (sama turvaline üleslaadimine, mida rakendus mujal kasutab); tagastab https-aadressi
+async function laePilve(puhver, maxLaius) {
   cloudinary.config({ cloud_name: process.env.CLOUDINARY_CLOUD_NAME, api_key: process.env.CLOUDINARY_API_KEY, api_secret: process.env.CLOUDINARY_API_SECRET });
   const tulemus = await new Promise((resolve, reject) => {
     const s = cloudinary.uploader.upload_stream({ folder: 'royal-paigaldus/viktoriin', resource_type: 'image', quality: 'auto',
-      public_id: crypto.randomBytes(12).toString('hex'), transformation: [{ width: 1600, height: 1600, crop: 'limit' }] },
+      public_id: crypto.randomBytes(12).toString('hex'), transformation: [{ width: maxLaius, height: maxLaius, crop: 'limit' }] },
       (err, r) => err ? reject(err) : resolve(r));
-    s.end(req.file.buffer);
+    s.end(puhver);
   });
-  res.json({ ok: true, url: tulemus.secure_url });
-});
+  return tulemus.secure_url;
+}
 
 // Mängude ajalugu ja tulemused
 router.get('/viktoriinid/:id/mangud', koostaja, async (req, res) => {
@@ -648,7 +654,7 @@ async function laeMang(mid) {
       id: g.id, viktoriin_id: g.viktoriin_id, nimi: g.nimi, omanik_worker_id: g.omanik_worker_id, pin: g.pin,
       ekraani_voti: g.ekraani_voti, kysimused: g.kysimused, ajaboonus: g.ajaboonus, olek: g.olek, nr: g.nr,
       algus: g.algus ? new Date(g.algus).getTime() : null, tahtaeg: g.tahtaeg ? new Date(g.tahtaeg).getTime() : null,
-      loodud: g.loodud, v: 1, mangijad: new Map(), tokenid: new Map(), vastused: new Map(), ootajad: new Set(),
+      loodud: g.loodud, taust: g.taust || '', v: 1, mangijad: new Map(), tokenid: new Map(), vastused: new Map(), ootajad: new Set(),
       taimer: null, jada: Promise.resolve(), puudutatud: Date.now()
     };
     const p2 = await pool.query('SELECT id, token, nimi, eemaldatud FROM vk_mangijad WHERE mang_id=$1 ORDER BY id', [mid]);
@@ -772,7 +778,7 @@ function kontrolliKoikVastasid(M) {
 
 // ── OLEKU VAATED (iga vaataja saab ainult seda, mida tohib) ──
 function yldOlek(M) {
-  const o = { ok: true, v: M.v, nyyd: Date.now(), olek: M.olek, nr: M.nr, kokku: M.kysimused.length, nimi: M.nimi,
+  const o = { ok: true, v: M.v, nyyd: Date.now(), taust: M.taust || '', olek: M.olek, nr: M.nr, kokku: M.kysimused.length, nimi: M.nimi,
     ajaboonus: M.ajaboonus, mangijaid: aktiivsed(M).length };
   if (M.nr >= 0 && M.olek !== 'ootel') {
     const k = M.kysimused[M.nr];
@@ -817,6 +823,7 @@ function juhiOlek(M, req) {
   o.mang_id = M.id; o.viktoriin_id = M.viktoriin_id;
   o.pin = M.pin; o.liitumislink = avalikUrl(req) + '/v/' + M.pin;
   o.ekraan = '/viktoriin/ekraan/' + M.ekraani_voti;
+  o.pilt_lubatud = pilvOlemas();
   o.mangijad = aktiivsed(M).map(P => {
     const x = M.nr >= 0 && M.vastused.get(M.nr) && M.vastused.get(M.nr).get(P.id);
     return { id: P.id, nimi: P.nimi, punktid: nahtavadPunktid(M, P), vastas: !!x };
@@ -893,9 +900,9 @@ router.post('/viktoriinid/:id/alusta', koostaja, async (req, res) => {
   for (let katse = 0; katse < 15; katse++) {
     const pin = String(crypto.randomInt(100000, 1000000));
     try {
-      const r = await pool.query(`INSERT INTO vk_mangud (viktoriin_id, nimi, omanik_worker_id, pin, ekraani_voti, kysimused, ajaboonus)
-        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-        [v.id, v.nimi, req.vk.workerId, pin, crypto.randomBytes(16).toString('hex'), JSON.stringify(kysimused), ajaboonus]);
+      const r = await pool.query(`INSERT INTO vk_mangud (viktoriin_id, nimi, omanik_worker_id, pin, ekraani_voti, kysimused, ajaboonus, taust)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+        [v.id, v.nimi, req.vk.workerId, pin, crypto.randomBytes(16).toString('hex'), JSON.stringify(kysimused), ajaboonus, v.taust || null]);
       return res.json({ ok: true, mang_id: r.rows[0].id, pin });
     } catch (e) {
       if (e.code !== '23505') throw e;   // PIN juba kasutusel aktiivses mängus -> proovi uut
@@ -974,6 +981,27 @@ router.post('/juht/:id/uuenda-kysimused', koostaja, async (req, res) => {
   muutus(M);
   res.json(juhiOlek(M, req));
 });
+
+// Suure ekraani taustapilt: laaditakse mängujuhi lehelt; jääb ka viktoriini külge järgmisteks mängudeks
+router.post('/juht/:id/taust', koostaja, upload.single('pilt'), async (req, res) => {
+  const M = await juhiMang(req, res); if (!M) return;
+  if (!pilvOlemas()) return viga(res, 400, 'Piltide üleslaadimine pole seadistatud');
+  if (!req.file) return viga(res, 400, 'Pilt puudub');
+  const url = await laePilve(req.file.buffer, 2400);
+  await seaTaust(M, url);
+  res.json(juhiOlek(M, req));
+});
+router.delete('/juht/:id/taust', koostaja, async (req, res) => {
+  const M = await juhiMang(req, res); if (!M) return;
+  await seaTaust(M, null);
+  res.json(juhiOlek(M, req));
+});
+async function seaTaust(M, url) {
+  await pool.query('UPDATE vk_mangud SET taust=$1 WHERE id=$2', [url, M.id]);
+  if (M.viktoriin_id) await pool.query('UPDATE vk_viktoriinid SET taust=$1 WHERE id=$2', [url, M.viktoriin_id]);
+  M.taust = url || '';
+  muutus(M);
+}
 
 // Sobimatu hüüdnime eemaldamine (mängija telefon näeb „Mängujuht eemaldas sind“; uue nimega saab uuesti liituda)
 router.post('/juht/:id/eemalda/:mangija', koostaja, async (req, res) => {

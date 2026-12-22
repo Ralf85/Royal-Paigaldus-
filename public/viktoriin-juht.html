@@ -31,6 +31,9 @@
   .lyliti { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1.5px solid var(--vk-piir); border-radius: 12px; cursor: pointer; margin-top: 16px; }
   .lyliti input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--vk-must); flex: none; }
   .lyliti b { display: block; }
+  .taust-rida { display: flex; gap: 14px; align-items: center; padding: 12px 14px; border: 1.5px solid var(--vk-piir); border-radius: 12px; margin-top: 12px; flex-wrap: wrap; }
+  .taust-eel { width: 160px; height: 90px; border-radius: 8px; background: #222 center/cover no-repeat; flex: none; display: flex; align-items: center; justify-content: center; color: #888; font-size: 12px; font-weight: 700; }
+  .taust-rida b { display: block; }
   .ktekst { font-size: 24px; font-weight: 900; line-height: 1.2; margin: 6px 0 14px; }
   .knum { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--vk-tekst2); font-weight: 700; font-size: 14px; }
   .taimer { font-size: 34px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--vk-must); }
@@ -130,7 +133,7 @@
     document.title = o.nimi + ' — mängujuht';
     document.getElementById('lopetaMang').classList.toggle('peidus', o.olek === 'lopp');
     joonistaMangijad();
-    var vaade = [o.olek, o.nr, o.ajaboonus, o.olek === 'ootel' ? o.mangijaid : ''].join('|');
+    var vaade = [o.olek, o.nr, o.ajaboonus, o.taust, o.olek === 'ootel' ? o.mangijaid : ''].join('|');
     if (vaade === eelmineVaade && o.olek === 'kysimus') { uuendaJaotus(); return; }
     eelmineVaade = vaade;
     if (o.olek === 'ootel') joonistaOoteruum();
@@ -168,6 +171,7 @@
       + '<div class="qr" id="qr"></div></div>'
       + '<label class="lyliti"><input type="checkbox" id="ajaboonus"' + (o.ajaboonus ? ' checked' : '') + '>'
       + '<span><b>Ajaboonus</b><span class="hall">Kiirem õige vastus annab kuni 500 lisapunkti (õige vastus = 1000 p). Vaikimisi sees — lülita välja, kui tahad, et kõik õiged saaksid võrdselt 1000 p.</span></span></label>'
+      + taustHtml(o)
       + '<div class="nupud"><button class="vk-nupp must suur" id="projektor2">🖥 Ava projektorivaade</button>'
       + '<button class="vk-nupp pea suur" id="alusta"' + (o.mangijaid ? '' : ' disabled data-keelatud="1"') + '>Esimene küsimus →</button></div>'
       + '<p class="hall">' + (o.mangijaid ? o.mangijaid + ' mängijat valmis. ' : 'Nupp muutub aktiivseks, kui keegi on liitunud. ') + 'Küsimusi mängus: <b>' + o.kokku + '</b>.</p>'
@@ -177,6 +181,32 @@
     document.getElementById('alusta').onclick = function () { tegevus('jargmine'); };
     document.getElementById('ajaboonus').onchange = function (e) { tegevus('ajaboonus', { sees: e.target.checked }); };
     kontrolliMustandit();
+    lubaTaust();
+  }
+  // Suure ekraani taustapilt (jääb viktoriini külge ka järgmisteks mängudeks)
+  function taustHtml(o) {
+    var on = /^https:\/\/res\.cloudinary\.com\//.test(o.taust || '');
+    return '<div class="taust-rida"><div class="taust-eel"' + (on ? ' style="background-image:url(\'' + o.taust + '\')"' : '') + '>' + (on ? '' : 'taustapilti pole') + '</div>'
+      + '<div style="flex:1;min-width:200px"><b>Taustapilt suurele ekraanile</b><span class="hall">Ooteruumis selgelt näha, küsimuste ajal tumedama kihi all (tekst jääb loetavaks). Jääb viktoriini külge ka järgmiseks korraks.</span>'
+      + '<div class="nupud" style="margin-top:8px">'
+      + (o.pilt_lubatud ? '<label class="vk-nupp vaike" style="cursor:pointer">🖼 ' + (on ? 'Vaheta taustapilt' : 'Lae üles taustapilt') + '<input type="file" id="taustFail" accept="image/jpeg,image/png,image/webp" hidden></label>' : '<span class="hall">Piltide üleslaadimine pole seadistatud</span>')
+      + (on ? '<button class="vk-nupp vaike ohtlik" id="taustEemalda">Eemalda</button>' : '') + '<span class="hall" id="taustOlek"></span></div></div></div>';
+  }
+  function lubaTaust() {
+    var f = document.getElementById('taustFail');
+    if (f) f.onchange = async function () {
+      if (!f.files[0]) return;
+      document.getElementById('taustOlek').textContent = 'Laen üles…';
+      var fd = new FormData(); fd.append('pilt', f.files[0]);
+      var r = await VK.paring('/api/viktoriin/juht/' + mid + '/taust', { pais: { 'x-session-token': TOKEN }, keha: fd });
+      if (!r.ok) { document.getElementById('taustOlek').textContent = r.veateade || 'Ei õnnestunud'; return; }
+      O = r; eelmineVaade = ''; joonista();
+    };
+    var e = document.getElementById('taustEemalda');
+    if (e) e.onclick = async function () {
+      var r = await VK.paring('/api/viktoriin/juht/' + mid + '/taust', { pais: { 'x-session-token': TOKEN }, meetod: 'DELETE' });
+      if (r.ok) { O = r; eelmineVaade = ''; joonista(); }
+    };
   }
   // Kui viktoriini on pärast mängu avamist muudetud, saab ooteruumis uued küsimused mängu võtta
   async function kontrolliMustandit() {

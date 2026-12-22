@@ -12,6 +12,14 @@
 <link rel="stylesheet" href="/viktoriin.css">
 <style>
   html, body { height: 100%; }
+  /* Taustapilt (mängujuht laadis üles): ooteruumis ja lõpus heledam kiht, küsimuste ajal tumedam — tekst jääb loetavaks */
+  body.taustaga { background: #111 var(--taust) center / cover no-repeat; }
+  body.taustaga .ekraan { background: rgba(17,17,17,.80); transition: background .6s; }
+  body.taustaga.hele .ekraan { background: rgba(17,17,17,.30); }
+  body.taustaga.hele .ooteruum > div:first-child { background: rgba(17,17,17,.72); border-radius: 2vh; padding: 3vh 2.5vw; }
+  body.taustaga.hele .nimed-pea, body.taustaga.hele .nimed { background: rgba(17,17,17,.6); border-radius: 1.4vh; padding: .6vh 1vw; }
+  body.taustaga.hele .pealkiri { text-shadow: 0 .4vh 2vh rgba(0,0,0,.8); }
+  body.taustaga .ylariba { text-shadow: 0 1px 6px rgba(0,0,0,.7); }
   body { background: var(--vk-must); color: #fff; overflow: hidden; font-size: clamp(14px, 1.45vw, 30px); }
   .ekraan { position: fixed; inset: 0; display: flex; flex-direction: column; padding: 2.2vh 2.6vw; gap: 2vh; }
   .ylariba { display: flex; justify-content: space-between; align-items: center; gap: 2vw; font-weight: 800; color: #B9B9C2; font-size: .95em; }
@@ -157,6 +165,10 @@
 
   function joonista() {
     var o = O;
+    var tOk = /^https:\/\/res\.cloudinary\.com\/[^"'()\s]+$/.test(o.taust || '');
+    document.body.classList.toggle('taustaga', tOk);
+    document.body.classList.toggle('hele', tOk && (o.olek === 'ootel' || o.olek === 'lopp'));
+    if (tOk) document.body.style.setProperty('--taust', 'url("' + o.taust + '")'); else document.body.style.removeProperty('--taust');
     document.getElementById('mnimi').textContent = '· ' + o.nimi;
     document.title = o.nimi + ' — suur ekraan';
     // Paremal üleval alati üldnumber (nt Küsimus 12 / 45); mängu ajal ka liitumise PIN hilinejatele
