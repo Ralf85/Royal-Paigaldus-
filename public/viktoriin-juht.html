@@ -249,6 +249,19 @@
       var b = document.getElementById('t-' + t);
       if (b) b.onclick = function () { tegevus(t); };
     });
+    // Kaitse kogemata vajutuse eest: "Lõpeta vastamine" on samas kohas kui eelmine nupp
+    // ("Järgmine küsimus"), nii et topeltklõps sulgeks uue küsimuse kohe. Nupp ärkab 2 s pärast
+    // ja kui kõik pole veel vastanud, küsib enne kinnitust.
+    var lb = document.getElementById('t-lopeta_aeg');
+    if (lb) {
+      lb.disabled = true; lb.dataset.keelatud = '1';
+      setTimeout(function () { if (lb.isConnected) { delete lb.dataset.keelatud; if (!tegevusKaib) lb.disabled = false; } }, 2000);
+      lb.onclick = function () {
+        var vas = O.vastanuid || 0, kokku = O.mangijaid || 0;
+        if (vas < kokku && !confirm('Vastanud alles ' + vas + ' / ' + kokku + '. Kas lõpetan vastamise?')) return;
+        tegevus('lopeta_aeg');
+      };
+    }
     tiks();
   }
   function uuendaJaotus() {
