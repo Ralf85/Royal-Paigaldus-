@@ -42,8 +42,8 @@
   .salv-olek.ok { color: var(--vk-roheline); }
   .salv-olek.ootel { color: #9A6B00; }
   .salv-olek.viga { color: var(--vk-punane); }
-  .toimetaja { display: grid; grid-template-columns: 250px minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
-  @media (max-width: 1080px) { .toimetaja { grid-template-columns: 220px minmax(0, 1fr); } .eelvaade-veerg { grid-column: 1 / -1; } }
+  .toimetaja { display: grid; grid-template-columns: 280px minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+  @media (max-width: 1080px) { .toimetaja { grid-template-columns: 250px minmax(0, 1fr); } .eelvaade-veerg { grid-column: 1 / -1; } }
   @media (max-width: 720px) { .toimetaja { grid-template-columns: 1fr; } }
   /* Laiemal ekraanil: küsimuste nimekiri kerib eraldi, muutmise kast ja eelvaade jäävad paigale */
   @media (min-width: 721px) {
@@ -105,7 +105,13 @@
   .mangud-tabel .r { text-align: right; }
   details.tulem summary { cursor: pointer; font-weight: 700; }
   /* Valdkonnad (kategooriad) */
-  .kat-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .kat-filter { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+  /* Nimekirja kohal: väiksemad nupud, mitu ühte ritta; pikk nimi lõigatakse. Veerg ei keri kunagi küljele (muidu jäi vasak serv peitu) */
+  .k-veerg { overflow-x: hidden; }
+  .k-veerg .kat-filter .kat-chip { font-size: 12px; padding: 3px 9px; gap: 5px; max-width: 100%; min-width: 0; }
+  .k-veerg .kat-filter .kat-chip .knimi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .k-veerg .kat-filter .kat-chip i { width: 8px; height: 8px; }
+  .k-veerg .jrk-nupud .vk-nupp { font-size: 13px; padding: 6px 10px; }
   .kat-chip { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--vk-piir); background: #fff; border-radius: 999px; padding: 4px 11px; font-size: 13px; font-weight: 700; cursor: pointer; color: var(--vk-tekst); }
   .kat-chip i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
   .kat-chip.ak { border-color: var(--vk-must); background: var(--vk-must); color: #fff; }
@@ -469,7 +475,7 @@
     var kasutusel = KAT.filter(function (c) { return arvud[c.id]; });
     if (!kasutusel.length) { el.innerHTML = ''; katFilter = null; return; }
     el.innerHTML = '<button class="kat-chip' + (katFilter === null ? ' ak' : '') + '" data-f="">Kõik <span class="arv">' + V.kysimused.length + '</span></button>'
-      + kasutusel.map(function (c) { return '<button class="kat-chip' + (katFilter === c.id ? ' ak' : '') + '" data-f="' + c.id + '"><i style="background:' + esc(c.varv) + '"></i>' + esc(c.nimi) + ' <span class="arv">' + arvud[c.id] + '</span></button>'; }).join('')
+      + kasutusel.map(function (c) { return '<button class="kat-chip' + (katFilter === c.id ? ' ak' : '') + '" data-f="' + c.id + '" title="' + esc(c.nimi) + '"><i style="background:' + esc(c.varv) + '"></i><span class="knimi">' + esc(c.nimi) + '</span> <span class="arv">' + arvud[c.id] + '</span></button>'; }).join('')
       + (ilma ? '<button class="kat-chip' + (katFilter === 0 ? ' ak' : '') + '" data-f="0">Valdkonnata <span class="arv">' + ilma + '</span></button>' : '');
     el.querySelectorAll('[data-f]').forEach(function (b) { b.onclick = function () { katFilter = b.dataset.f === '' ? null : Number(b.dataset.f); joonistaList(); }; });
   }
