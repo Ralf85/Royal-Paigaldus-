@@ -150,6 +150,7 @@
     else (document.exitFullscreen || function () {}).call(document);
   }
   document.getElementById('taisekraan').onclick = taisekraan;
+  VK.hoiaArkvel();
   document.addEventListener('keydown', function (e) { if (e.key === 'f' || e.key === 'F') taisekraan(); });
   document.addEventListener('fullscreenchange', function () { document.getElementById('taisekraan').classList.toggle('peidus', !!document.fullscreenElement); });
 

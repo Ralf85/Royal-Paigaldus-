@@ -83,6 +83,16 @@ const oigeTekst = k => k.vastused[k.oige];
   assert.strictEqual(r.hoiatused.length, 0, r.hoiatused.join('; '));
   ok('Ralfi tabel: Voor = valdkond, „Õige vastus“ tekstina (ka numbrid 4 ja 5), aeg');
 
+  // 9. Pildi veerg (allalaaditud fail): pilt jääb alles, võõras aadress ei lähe läbi
+  r = parsiLehed(await xlsx([['L', [
+    ['Nr', 'Voor', 'Küsimus', 'A', 'B', 'C', 'D', 'Õige vastus', 'Aeg (s)', 'Pilt'],
+    [1, 'Tunne sugulast', 'Kes on pildil?', 'Mari', 'Kati', '', '', 'Kati', 20, 'https://res.cloudinary.com/demo/image/upload/v1/royal/abc.jpg'],
+    [2, 'Sport', 'Võõras pilt', 'a', 'b', '', '', 'a', 20, 'https://kuri.example/x.jpg']]]]));
+  assert.strictEqual(r.kysimused[0].pilt, 'https://res.cloudinary.com/demo/image/upload/v1/royal/abc.jpg');
+  assert.deepStrictEqual([r.kysimused[0].oige, r.kysimused[0].vastused], [1, ['Mari', 'Kati']]);
+  assert.strictEqual(r.kysimused[1].pilt, '');
+  ok('pildi veerg: pilt jääb alles, ainult Cloudinary aadressid');
+
   // 7. 60 küsimust
   const read = [['Küsimus', 'A', 'B', 'C', 'D', 'Õige']];
   for (let i = 1; i <= 60; i++) read.push(['Küsimus ' + i, 'a', 'b', 'c', 'd', 'ABCD'[i % 4]]);

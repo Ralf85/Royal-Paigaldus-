@@ -26,11 +26,13 @@ const { kliendiIp } = require('../loginkaitse');
 const VAIKIMISI_AEG = 20;          // sekundit küsimuse kohta
 const MIN_AEG = 5, MAX_AEG = 240;
 const EELAEG_MS = 3000;            // küsimus on 3 s ekraanil enne, kui vastata saab (telefonid jõuavad järele)
-const MAX_KYSIMUSI = 100;
+const MAX_KYSIMUSI = 200;
 const MAX_MANGIJAID = 200;
 const OIGE_PUNKTID = 1000, MAX_AJABOONUS = 500;
 const OOTE_MS = 25000;             // pika päringu maksimaalne ooteaeg
-const PIN_KATSEID = 20, PIN_AKEN_MS = 10 * 60 * 1000;  // valed PIN-id ühelt IP-lt 10 min jooksul
+// Valed PIN-id ühelt IP-lt 10 min jooksul. Ühes ruumis on kõik sama WiFi (= sama IP) taga, seepärast piir on helde;
+// 6-kohalist PIN-i (900 000 varianti) ei arva 150 katsega ära.
+const PIN_KATSEID = 150, PIN_AKEN_MS = 10 * 60 * 1000;
 const MANG_KEHTIB_H = 24;          // lõpetamata mängu PIN kehtib kuni 24 h
 
 const upload = multer({
@@ -333,6 +335,7 @@ async function loeExcel(puhver) {
 const MUSTRID = {
   kysimus: /^(küsimus|kysimus|küsimuse tekst|question|q)$|küsimus$/,
   nr: /^(nr|jrk|#|number|no)$/,
+  pilt: /^(pilt|pildi aadress|pildi url|image|foto|picture)$/,
   valdkond: /valdkond|kategooria|teema|category|topic|rubriik|^voor$|^voor \d*$|^round$/,
   aeg: /^(aeg|aeg s|aeg sek|sekundid|sek|time|seconds|aeg sekundites)$/,
   oigeVastus: /^(õige vastus|correct answer|õige variant tekstina)$/,
@@ -383,7 +386,8 @@ function parsiLehed(lehed) {
       const andmed = read.slice(algusRida);
       pais.forEach((h, j) => {
         if (!h) return;
-        if (veerud.kysimus === undefined && MUSTRID.kysimus.test(h)) veerud.kysimus = j;
+        if (MUSTRID.pilt.test(h)) veerud.pilt = j;
+        else if (veerud.kysimus === undefined && MUSTRID.kysimus.test(h)) veerud.kysimus = j;
         else if (MUSTRID.valdkond.test(h)) veerud.valdkond = veerud.valdkond === undefined ? j : veerud.valdkond;
         else if (MUSTRID.aeg.test(h) || /^aeg/.test(h)) veerud.aeg = veerud.aeg === undefined ? j : veerud.aeg;
         else if (MUSTRID.nr.test(h)) veerud.nr = j;
@@ -406,7 +410,7 @@ function parsiLehed(lehed) {
       if (!veerud.variandid && !veerud.oigeTekst) {
         // päises nimetamata veerud küsimuse järel = variandid
         const vabad = [];
-        for (let j = veerud.kysimus + 1; j < pais.length + 4; j++) if (![veerud.valdkond, veerud.aeg, veerud.nr, veerud.oige].includes(j)) vabad.push(j);
+        for (let j = veerud.kysimus + 1; j < pais.length + 4; j++) if (![veerud.valdkond, veerud.aeg, veerud.nr, veerud.oige, veerud.pilt].includes(j)) vabad.push(j);
         veerud.variandid = vabad.filter(j => andmed.some(r => norm(r[j]))).slice(0, 4);
       }
     } else {
@@ -468,7 +472,9 @@ function parsiLehed(lehed) {
       let aeg = veerud.aeg !== undefined ? parseInt(norm(r[veerud.aeg]).replace(/\D/g, ''), 10) : NaN;
       if (Number.isNaN(aeg)) aeg = VAIKIMISI_AEG;
       const valdkond = veerud.valdkond !== undefined ? norm(r[veerud.valdkond]).slice(0, 40) : (mituLehte ? norm(leht.nimi).slice(0, 40) : '');
-      const k = puhastaKysimus({ tyyp, tekst: ktekst, vastused, oige, aeg });
+      // Pilt: allalaaditud Excelis on pildi aadress (Cloudinary) — üles laadides jääb pilt küsimuse juurde
+      const pilt = veerud.pilt !== undefined ? norm(r[veerud.pilt]) : '';
+      const k = puhastaKysimus({ tyyp, tekst: ktekst, vastused, oige, aeg, pilt });
       k.valdkond = valdkond;   // nimi; toimetaja seob selle valdkonnaga (loob vajadusel uue)
       kysimused.push(k);
     });
@@ -500,12 +506,12 @@ router.post('/viktoriinid/:id/import', koostaja, importUpload.single('fail'), as
 async function saadaExcel(res, failinimi, pealkiri, read) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Küsimused');
-  const laiused = [6, 22, 52, 20, 20, 20, 20, 22, 9];
+  const laiused = [6, 22, 52, 20, 20, 20, 20, 22, 9, 30];
   ws.columns = laiused.map(w => ({ width: w }));
   ws.addRow([pealkiri]);
-  ws.mergeCells(1, 1, 1, 9);
+  ws.mergeCells(1, 1, 1, 10);
   ws.getRow(1).font = { italic: true, color: { argb: 'FF555555' } };
-  const p = ws.addRow(['Nr', 'Voor', 'Küsimus', 'A', 'B', 'C', 'D', 'Õige vastus', 'Aeg (s)']);
+  const p = ws.addRow(['Nr', 'Voor', 'Küsimus', 'A', 'B', 'C', 'D', 'Õige vastus', 'Aeg (s)', 'Pilt']);
   p.eachCell(c => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C4A3A' } }; c.alignment = { horizontal: 'center' }; });
   read.forEach(r => {
     const rida = ws.addRow(r);
@@ -522,6 +528,7 @@ async function saadaExcel(res, failinimi, pealkiri, read) {
    '• Õige vastus = õige variandi TEKST täpselt nagu A–D veerus (või täht A–D).',
    '• Aeg (s) = vastamise aeg sekundites (5–240). Tühi = 20 s.',
    '• Nr veergu ei loeta — küsimused tulevad ridade järjekorras.',
+   '• Pilt = küsimuse pildi aadress (tekib ise, kui lisad pildi rakenduses). Ära seda muuda — siis jääb pilt alles ka pärast uuesti üles laadimist.',
    'Üles laadimine: Royal → Viktoriin → ava viktoriin → „📥 Impordi Excelist“.'].forEach(t => j.addRow([t]));
   j.getRow(1).font = { bold: true };
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -543,7 +550,7 @@ router.get('/viktoriinid/:id/eksport', koostaja, async (req, res) => {
   const nimed = new Map(kat.rows.map(x => [x.id, x.nimi]));
   const read = v.kysimused.map(puhastaKysimus).map((k, i) => {
     const vv = k.vastused.concat(['', '', '', '']).slice(0, 4);
-    return [i + 1, (k.kategooria && nimed.get(k.kategooria)) || '', k.tekst, vv[0], vv[1], vv[2], vv[3], k.oige !== null ? k.vastused[k.oige] : '', k.aeg];
+    return [i + 1, (k.kategooria && nimed.get(k.kategooria)) || '', k.tekst, vv[0], vv[1], vv[2], vv[3], k.oige !== null ? k.vastused[k.oige] : '', k.aeg, k.pilt || ''];
   });
   const failinimi = (v.nimi || 'viktoriin').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, ' ') + '.xlsx';
   await saadaExcel(res, failinimi, v.kysimused.length + ' küsimust — ' + v.nimi + '. Õige vastus on veerus H. Muuda ja laadi uuesti üles („Impordi Excelist“ → „Asenda kõik“).', read);

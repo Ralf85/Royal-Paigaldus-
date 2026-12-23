@@ -235,7 +235,7 @@ const P = tok => (m, t, k) => req(m, '/api/viktoriin' + t, k, { 'x-vk-mangija': 
 
   // ── PIN-i proovimise piirang (lukustab selle IP 10 minutiks!) ──
   let viimane;
-  for (let i = 0; i < 21; i++) viimane = await req('GET', '/api/viktoriin/pin/' + String(100000 + i));
+  for (let i = 0; i < 151; i++) viimane = await req('GET', '/api/viktoriin/pin/' + String(100000 + i));
   assert.strictEqual(viimane._s, 429);
   ok('korduv vale PIN -> ajutine lukk');
 

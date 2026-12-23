@@ -90,6 +90,7 @@
     var k = await VK.leiaKoostaja();
     if (!k) { VK.keelatud(document.getElementById('paigutus')); return; }
     TOKEN = k.token;
+    VK.hoiaArkvel();
     VK.kuula({
       url: function () { return '/api/viktoriin/juht/' + mid + '/olek'; },
       pais: function () { return { 'x-session-token': TOKEN }; },

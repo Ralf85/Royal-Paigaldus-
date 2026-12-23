@@ -774,7 +774,7 @@
     valitud = j; muuda(); joonistaKoik();
   }
   function lisaKysimus(tyyp) {
-    if (V.kysimused.length >= 100) return alert('Kuni 100 küsimust');
+    if (V.kysimused.length >= 200) return alert('Kuni 200 küsimust');
     V.kysimused.splice(valitud + 1, 0, { id: Math.random().toString(36).slice(2, 10), tyyp: tyyp, tekst: '',
       vastused: tyyp === 'oigevale' ? ['Õige', 'Vale'] : ['', '', '', ''], oige: null, aeg: SEADED.vaikimisi_aeg, pilt: '',
       kategooria: V.kysimused[valitud] ? V.kysimused[valitud].kategooria || null : null });

@@ -138,6 +138,21 @@
       + '<p><a class="vk-nupp pea" href="/">Logi sisse</a></p><p style="color:var(--vk-tekst2);font-size:14px">Tahad mängida? Ava <a href="/v">royalco.ee/v</a> ja sisesta PIN.</p></div>';
   };
 
+  // Ekraan ärkvel (pikk mäng: projektor, mängujuht ja telefonid ei tohi unerežiimi minna). Brauser võtab
+  // luku ära, kui leht peidetakse — seepärast küsime uuesti, kui leht tuleb nähtavaks.
+  VK.hoiaArkvel = function () {
+    if (!('wakeLock' in navigator) || VK._arkvel) return;
+    VK._arkvel = true;
+    var lukk = null;
+    async function kysi() {
+      if (document.visibilityState !== 'visible' || lukk) return;
+      try { lukk = await navigator.wakeLock.request('screen'); lukk.addEventListener('release', function () { lukk = null; }); } catch (e) { lukk = null; }
+    }
+    document.addEventListener('visibilitychange', kysi);
+    document.addEventListener('click', kysi, { once: true });   // mõni brauser lubab alles pärast puudutust
+    kysi();
+  };
+
   // Taimeri jäänud sekundid serveri kella järgi
   VK.jaanud = function (o) { return o && o.tahtaeg ? Math.max(0, Math.ceil((o.tahtaeg - VK.nyyd()) / 1000)) : 0; };
   VK.eelaeg = function (o) { return o && o.algus ? Math.max(0, Math.ceil((o.algus - VK.nyyd()) / 1000)) : 0; };
