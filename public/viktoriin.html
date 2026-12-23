@@ -65,6 +65,7 @@
   .klist li button.k.ak { border-color: var(--vk-must); box-shadow: 0 0 0 1px var(--vk-must); }
   .klist .nr { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--vk-must); color: #fff; font-weight: 800; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
   .klist .kt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 600; }
+  .klist .kpisi { flex: none; width: 34px; height: 34px; border-radius: 7px; object-fit: cover; border: 1px solid var(--vk-piir); align-self: center; background: #EEEDE7; }
   .klist .hoiatus { color: #B56A00; font-weight: 900; }
   .lisa-nupud { display: grid; gap: 6px; margin-top: 10px; }
   .lisa-nupud .vk-nupp { justify-content: center; }
@@ -472,6 +473,8 @@
       + (ilma ? '<button class="kat-chip' + (katFilter === 0 ? ' ak' : '') + '" data-f="0">Valdkonnata <span class="arv">' + ilma + '</span></button>' : '');
     el.querySelectorAll('[data-f]').forEach(function (b) { b.onclick = function () { katFilter = b.dataset.f === '' ? null : Number(b.dataset.f); joonistaList(); }; });
   }
+  // Väike eelvaade nimekirja jaoks: Cloudinary teeb ise 80x80 pisipildi (kiirem kui täissuurus)
+  function pisipilt(u) { return /^https:\/\/res\.cloudinary\.com\//.test(u) ? u.replace('/upload/', '/upload/w_80,h_80,c_fill/') : u; }
   function joonistaList() {
     var lugeda = !V.saab_muuta;
     joonistaFilter();
@@ -485,6 +488,7 @@
         + (c ? ' style="border-left:6px solid ' + esc(c.varv) + '"' : '') + '>'
         + '<span class="nr">' + (i + 1) + '</span><span style="flex:1;min-width:0"><span class="kt' + (k.tekst ? '' : ' tuhi') + '">' + esc(k.tekst || 'Uus küsimus') + '</span>'
         + (c ? '<span class="kat-silt" style="color:' + esc(c.varv) + '">' + esc(c.nimi) + '</span>' : '') + '</span>'
+        + (k.pilt ? '<img class="kpisi" src="' + esc(pisipilt(k.pilt)) + '" alt="Pilt" title="Küsimusel on pilt" loading="lazy">' : '')
         + (vead.length ? '<span class="hoiatus" aria-label="Puudulik">!</span>' : '') + '</button></li>';
     }).join('') || '<li class="hall">Küsimusi pole</li>';
     document.querySelectorAll('#klist button.k').forEach(function (b) { b.onclick = function () { if (lohistati) return; valitud = Number(b.dataset.i); joonistaKoik(); }; });
