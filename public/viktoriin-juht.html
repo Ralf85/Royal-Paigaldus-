@@ -81,6 +81,7 @@
 <script>
 (function () {
   var mid = location.pathname.split('/').pop();
+  var PINGERIDA_IGA = 5;   // pingerida näidatakse iga 5. küsimuse järel (ja lõpus)
   var esc = VK.esc, O = null, TOKEN = '', tegevusKaib = false, eelmineVaade = '';
   var lava = document.getElementById('lava'), teade = document.getElementById('teade');
   var yhendus = VK.yhendusRiba();
@@ -234,7 +235,13 @@
     if (o.olek === 'kysimus') nupud = '<button class="vk-nupp must suur" id="t-lopeta_aeg">Lõpeta vastamine</button>';
     // Käik: vastamine lõppes -> "Näita vastuseid" -> "Näita pingerida" -> "Järgmine küsimus"
     if (o.olek === 'suletud') nupud = '<button class="vk-nupp pea suur" id="t-vastused">Näita vastuseid →</button>';
-    if (o.olek === 'tulemus') nupud = '<button class="vk-nupp pea suur" id="t-edetabel">Näita pingerida →</button>';
+    // Pingerida tuleb iga PINGERIDA_IGA küsimuse järel ja viimase küsimuse järel; vahepeal läheb otse järgmise küsimuse juurde.
+    // Väike nupp lubab pingerida ka vahepeal näidata, kui juht tahab.
+    if (o.olek === 'tulemus') nupud = (viimane || (o.nr + 1) % PINGERIDA_IGA === 0)
+      ? '<button class="vk-nupp pea suur" id="t-edetabel">Näita pingerida →</button>'
+      : '<button class="vk-nupp pea suur" id="t-jargmine">Järgmine küsimus →</button>'
+        + '<button class="vk-nupp vaike" id="t-edetabel" title="Pingerida tuleb muidu iga ' + PINGERIDA_IGA + '. küsimuse järel">Näita pingerida siiski</button>'
+        + '<span class="hall" style="font-size:13px;align-self:center">Pingerida tuleb ' + (PINGERIDA_IGA - (o.nr + 1) % PINGERIDA_IGA) + ' küsimuse pärast</span>';
     if (o.olek === 'edetabel') nupud = viimane ? '<button class="vk-nupp pea suur" id="t-lopeta">Näita lõpptulemusi 🏆</button>'
       : '<button class="vk-nupp pea suur" id="t-jargmine">Järgmine küsimus →</button>';
     lava.innerHTML = '<div class="knum"><span>Küsimus ' + (o.nr + 1) + ' / ' + o.kokku + (o.ajaboonus ? ' · ajaboonus sees' : '') + '</span>'
@@ -248,6 +255,14 @@
     ['lopeta_aeg', 'vastused', 'edetabel', 'jargmine', 'lopeta'].forEach(function (t) {
       var b = document.getElementById('t-' + t);
       if (b) b.onclick = function () { tegevus(t); };
+    });
+    // Topeltklõpsu kaitse ka teistele nuppudele: uus nupp tekib eelmise kohale, nii et see ärkab alles 0,8 s pärast
+    // (muidu võiks "Näita vastuseid" topeltklõps kohe järgmise küsimuse avada ja vastuste hetk jääks vahele)
+    ['vastused', 'edetabel', 'jargmine', 'lopeta'].forEach(function (t) {
+      var b = document.getElementById('t-' + t);
+      if (!b) return;
+      b.disabled = true; b.dataset.keelatud = '1';
+      setTimeout(function () { if (b.isConnected) { delete b.dataset.keelatud; if (!tegevusKaib) b.disabled = false; } }, 800);
     });
     // Kaitse kogemata vajutuse eest: "Lõpeta vastamine" on samas kohas kui eelmine nupp
     // ("Järgmine küsimus"), nii et topeltklõps sulgeks uue küsimuse kohe. Nupp ärkab 2 s pärast
