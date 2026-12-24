@@ -285,6 +285,7 @@
 <div id="app"><div class="laadib"><div class="keerleja"></div>Laadin…</div></div>
 <div id="toast" hidden></div>
 <script src="/kulujagaja-arvutus.js"></script>
+<script src="/aipilt.js"></script>
 <script>
 (function () {
 'use strict';
@@ -1342,11 +1343,16 @@ function loeTsekk(fail) {
   olek.innerHTML = '<span class="keerleja" style="display:inline-block;width:14px;height:14px;border-width:2px;vertical-align:-2px"></span> Loen tšekki… võid samal ajal ise täita';
   teade.innerHTML = '';
   var kontroller = window.AbortController ? new AbortController() : null;
-  var aeg = setTimeout(function () { if (kontroller) kontroller.abort(); }, 45000);
+  var aeg = setTimeout(function () { if (kontroller) kontroller.abort(); }, 90000);   // pikk tšekk + palju tooteid võtab kauem
   vahendaPilt(fail).then(function (vaike) {
     S.tsekk = vaike;
     var fd = new FormData(); fd.append('fail', vaike, vaike.name || 'tsekk.jpg');
-    return api('/loe', { keha: fd, signal: kontroller && kontroller.signal });
+    // Pikk tšekk lõigatakse originaalist suurendatud ribadeks (aipilt.js), muidu jäävad tootenimed ja hinnad AI jaoks liiga väikeseks
+    var loigud = window.rpAiLoigud ? window.rpAiLoigud(fail).catch(function () { return []; }) : Promise.resolve([]);
+    return loigud.then(function (l) {
+      (l || []).forEach(function (b, i) { fd.append('ai_pilt', b, 'loik' + (i + 1) + '.jpg'); });
+      return api('/loe', { keha: fd, signal: kontroller && kontroller.signal });
+    });
   }).then(function (r) {
     clearTimeout(aeg);
     if (!$('#kv')) return;
@@ -1365,7 +1371,8 @@ function loeTsekk(fail) {
     } else if (r.summa) { pakkus.push('summa ' + eur(r.summa)); if (!F.summa) $('#kv-summa').value = KJ.eur(r.summa).replace(/\u00a0/g, ''); }
     if (r.kaupmees) { pakkus.push(r.kaupmees); F.kaupmees = r.kaupmees; if (!F.nimetus) $('#kv-nimetus').value = r.kaupmees; }
     if (r.kuupaev) { pakkus.push(lyhikp(r.kuupaev)); $('#kv-kp').value = r.kuupaev; }
-    h += pakkus.length ? '<div class="ok">Tšekilt: ' + esc(pakkus.join(' · ')) + '. Kontrolli üle!' + (F.read && F.read.length ? ' Märgi allpool linnukesega tooted, mida jagatakse.' : '') + '</div>' : '<div class="hoiatus">Tšekilt ei õnnestunud midagi lugeda — täida käsitsi.</div>';
+    if (!(F.read && F.read.length) && !r.summa) h += '<div class="hoiatus">Tooteid ega summat ei õnnestunud lugeda. Tee pilt uuesti lähemalt ja otse (terve tšekk kaadris, hea valgus) või sisesta summa käsitsi.</div>';
+    else h += pakkus.length ? '<div class="ok">Tšekilt: ' + esc(pakkus.join(' · ')) + '. Kontrolli üle!' + (F.read && F.read.length ? ' Märgi allpool linnukesega tooted, mida jagatakse.' : '') + '</div>' : '<div class="hoiatus">Tšekilt ei õnnestunud midagi lugeda — täida käsitsi.</div>';
     teade.innerHTML = h;
     joonistaTooted(); uuenda();
   });

@@ -1272,17 +1272,20 @@ router.post('/loe', aiFailid(upload), async (req, res) => {
   if (n.rows[0].n >= AI_PIIR_PAEVAS) return res.json(Object.assign(yld, { ok: false, veateade: 'Tänane tšekilugemise piir on täis — sisesta summa käsitsi.' }));
   await pool.query('INSERT INTO kj_ai_logi (yritus_id) VALUES ($1)', [kj.yid]);
   let v;
-  try { v = await loeDokument(req, JUHIS, { maxTokens: 3000 }); }
+  try { v = await loeDokument(req, JUHIS, { maxTokens: 5000 }); }
   catch (e) { v = { ok: false, veateade: 'Tšeki lugemine ebaõnnestus — sisesta summa käsitsi.' }; }
   if (!v.ok) return res.json(Object.assign(yld, { ok: false, veateade: v.veateade || 'Tšeki lugemine ebaõnnestus — sisesta summa käsitsi.' }));
   const x = v.valjad || {};
   const summa = KJ.sentideks(Math.round(arv(x.kokku) * 100) / 100);
   let kp = puhasKuupaev(x.kuupaev);
   if (kp && Math.abs(new Date(kp) - Date.now()) > 400 * 864e5) kp = '';
-  const read = (Array.isArray(x.read) ? x.read : []).slice(0, 150)
-    .map(t => ({ nimetus: tekst(t && t.nimetus, 120), summa: KJ.sentideks(Math.round(arv(t && t.summa) * 100) / 100) }))
+  const toorRead = Array.isArray(x.read) ? x.read : Array.isArray(x.tooted) ? x.tooted : [];
+  const read = toorRead.slice(0, 150)
+    .map(t => ({ nimetus: tekst(t && (t.nimetus || t.nimi || t.toode || t.name), 120),
+      summa: KJ.sentideks(Math.round(arv(t && (t.summa != null ? t.summa : t.hind != null ? t.hind : t.price)) * 100) / 100) }))
     .filter(t => t.nimetus && Number.isInteger(t.summa) && t.summa !== 0);
   const readKokku = read.reduce((a, t) => a + t.summa, 0);
+  console.log(`Kulujagaja tšekk: pilte ${(req.aiPildid || []).length || 1}, ridu ${read.length}, ridade summa ${readKokku}, kokku ${summa}`);
   res.json(Object.assign(yld, { ok: true, kaupmees: tekst(x.kaupmees, 80), kuupaev: kp, summa: summa > 0 ? summa : null,
     read, read_klapib: !!(read.length && summa > 0 && readKokku === summa) }));
 });
