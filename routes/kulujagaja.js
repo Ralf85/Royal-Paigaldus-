@@ -240,6 +240,8 @@ async function looTabelid() {
       valitud BOOLEAN NOT NULL DEFAULT false
     );
     CREATE INDEX IF NOT EXISTS kj_tsekiread_kulu ON kj_tsekiread(kulu_id);
+    -- Inimene, kes ei saanud tulla (24.12.2026): jääb andmetesse (tema maksed ja vajadusel osad), aga uutest jagamistest välja
+    ALTER TABLE kj_inimesed ADD COLUMN IF NOT EXISTS lahkunud TIMESTAMPTZ;
   `);
 }
 // Lühikood: nimi (ilma täpitähtedeta) + 6 juhuslikku märki. Ära arvata ei saa (~2 miljardit varianti nime kohta).
@@ -340,7 +342,7 @@ async function laeToorandmed(yid, db) {
   const [y, rk, inim, kulud, osad, plaanid, maksed, tsekiread] = await Promise.all([
     db.query(`SELECT id, nimi, to_char(algus,'YYYY-MM-DD') AS algus, to_char(lopp,'YYYY-MM-DD') AS lopp, reziim, teema, kaas_url, kaas_y, valuuta, olek, admin_inimene_id FROM kj_yritused WHERE id=$1`, [yid]),
     db.query('SELECT id, nimi, tyyp, lubab_liitumist, varv, jarjekord, pilt_url FROM kj_rahakotid WHERE yritus_id=$1 ORDER BY jarjekord, id', [yid]),
-    db.query('SELECT id, nimi, rahakott_id, email, iban, iban_saaja, jarjekord FROM kj_inimesed WHERE yritus_id=$1 ORDER BY jarjekord, id', [yid]),
+    db.query('SELECT id, nimi, rahakott_id, email, iban, iban_saaja, jarjekord, lahkunud FROM kj_inimesed WHERE yritus_id=$1 ORDER BY jarjekord, id', [yid]),
     db.query(`SELECT k.id, k.kid, k.nimetus, k.summa, k.valuuta, to_char(k.kuupaev,'YYYY-MM-DD') AS kuupaev, k.maksja_inimene_id, k.maksja_rahakott_id,
         k.lisaja_inimene_id, k.lisaja_admin, k.viis, k.kaupmees, k.kategooria, k.tsekk_url, k.tyhistatud, k.loodud, k.muudetud
       FROM kj_kulud k WHERE k.yritus_id=$1 ORDER BY k.kuupaev DESC, k.id DESC`, [yid]),
@@ -444,8 +446,8 @@ async function vaade(yid, kj, req) {
     ok: true, admin: kj.admin, avalik_url: avalikUrl(req),
     yritus: { id: y.id, nimi: y.nimi, algus: y.algus, lopp: y.lopp, reziim: y.reziim, reziim_nimi: REZIIMID[y.reziim], teema: y.teema, kaas_url: y.kaas_url, kaas_y: y.kaas_y, olek: y.olek, valuuta: y.valuuta, admin_inimene_id: kj.admin ? y.admin_inimene_id : undefined },
     mina: minu ? { id: minu.id, nimi: minu.nimi, rahakott_id: minuRk, email: minu.email, iban: minu.iban, iban_saaja: minu.iban_saaja } : null,
-    rahakotid: t.rahakotid.map(r => Object.assign({}, r, { liikmed: t.inimesed.filter(i => i.rahakott_id === r.id).map(i => i.id), saldo: seis.saldod[r.id] })),
-    inimesed: t.inimesed.map(i => ({ id: i.id, nimi: i.nimi, rahakott_id: i.rahakott_id, iban_jagatud: !!i.iban })),
+    rahakotid: t.rahakotid.map(r => Object.assign({}, r, { liikmed: t.inimesed.filter(i => i.rahakott_id === r.id && !i.lahkunud).map(i => i.id), saldo: seis.saldod[r.id] })),
+    inimesed: t.inimesed.map(i => ({ id: i.id, nimi: i.nimi, rahakott_id: i.rahakott_id, iban_jagatud: !!i.iban, lahkunud: !!i.lahkunud })),
     kulud, kogukulu: seis.kogukulu, plaan, teated, ootel,
     maksed: t.maksed.map(m => ({ id: m.id, kellelt: m.kellelt, kellele: m.kellele, summa: m.summa, olek: m.olek, markis: m.markis, kinnitas: m.kinnitas, loodud: m.loodud, kinnitatud_aeg: m.kinnitatud_aeg,
       saab_kinnitada: m.olek === 'kandsin' && (kj.admin || minuRk === m.kellele), saab_tyhistada: m.olek === 'kandsin' && (kj.admin || minuRk === m.kellelt) })),
@@ -716,6 +718,90 @@ router.post('/admin/inimesed/:id(\\d+)/tosta', noudaAdmin, async (req, res) => {
     return { ok: true, parandatud };
   });
   res.json(r);
+});
+// ── INIMENE EI SAANUD TULLA ──
+// Inimene märgitakse „ei osale“: uutest jagamistest jääb ta välja. Varasemate kulude kohta otsustab admin:
+//   'jaga_umber' — tema osa jagatakse võrdsete jaotustega kuludel teiste vahel ümber (ta ei maksa midagi);
+//                  protsentide/summadega kulud tuleb käsitsi üle vaadata (need näidatakse eelvaates)
+//   'jata'       — varasemad osad jäävad (nt juba ostetud toit) ja ta maksab need lõpparvestuses
+// Kulud, mille ta ise maksis, jäävad alati alles — need saab ta lõpparvestuses tagasi. Toiming on ajaloos nähtav.
+async function lahkumiseAnalyys(c, iid) {
+  const i = (await c.query('SELECT i.*, y.olek FROM kj_inimesed i JOIN kj_yritused y ON y.id=i.yritus_id WHERE i.id=$1', [iid])).rows[0];
+  if (!i) return null;
+  const rk = i.rahakott_id ? (await c.query('SELECT id, tyyp FROM kj_rahakotid WHERE id=$1', [i.rahakott_id])).rows[0] : null;
+  const teisi = rk ? (await c.query('SELECT COUNT(*)::int AS n FROM kj_inimesed WHERE rahakott_id=$1 AND id<>$2 AND lahkunud IS NULL', [rk.id, iid])).rows[0].n : 0;
+  const yksRahakott = rk && !teisi;   // tema rahakotis pole teisi osalejaid -> rahakoti osa kuulub talle
+  const kulud = (await c.query(`SELECT id, nimetus, summa, viis, maksja_inimene_id FROM kj_kulud WHERE yritus_id=$1 AND NOT tyhistatud ORDER BY kuupaev, id`, [i.yritus_id])).rows;
+  const osad = (await c.query('SELECT o.kulu_id, o.rahakott_id, o.inimene_id, o.summa, o.protsent FROM kj_osad o JOIN kj_kulud k ON k.id=o.kulu_id WHERE k.yritus_id=$1 AND NOT k.tyhistatud ORDER BY o.id', [i.yritus_id])).rows;
+  const tema = o => o.inimene_id === iid || (yksRahakott && o.rahakott_id === i.rahakott_id && !o.inimene_id);
+  const arvutatav = [], kasitsi = [];
+  let osaKokku = 0;
+  for (const k of kulud) {
+    const ko = osad.filter(o => o.kulu_id === k.id), minu = ko.filter(tema);
+    if (!minu.length) continue;
+    const osa = minu.reduce((a, o) => a + o.summa, 0);
+    osaKokku += osa;
+    let osalised = null;
+    if (k.viis === 'koik_rahakotid' || k.viis === 'rahakotid') {
+      if (yksRahakott) osalised = [...new Set(ko.map(o => o.rahakott_id).filter(x => x !== i.rahakott_id))].map(x => ({ rahakott_id: x }));
+    } else if (k.viis === 'inimesed') osalised = ko.filter(o => !tema(o)).map(o => ({ inimene_id: o.inimene_id, rahakott_id: o.rahakott_id }));
+    const rida = { id: k.id, nimetus: k.nimetus, summa: k.summa, osa, viis: k.viis };
+    if (osalised && osalised.length) arvutatav.push(Object.assign(rida, { osalised }));
+    else kasitsi.push(Object.assign(rida, { pohjus: osalised ? 'ainult tema oli jaotuses' : (k.viis === 'protsendid' ? 'protsentidega jaotus' : k.viis === 'summad' ? 'summadega jaotus' : 'ühine rahakott') }));
+  }
+  const maksis = kulud.filter(k => k.maksja_inimene_id === iid);
+  return { i, arvutatav, kasitsi, osaKokku, maksis: { n: maksis.length, summa: maksis.reduce((a, k) => a + k.summa, 0) } };
+}
+router.get('/admin/inimesed/:id(\\d+)/lahkumine', noudaAdmin, async (req, res) => {
+  const a = await lahkumiseAnalyys(pool, Number(req.params.id));
+  if (!a) return res.json({ ok: false, veateade: 'Inimest ei leitud' });
+  res.json({ ok: true, nimi: a.i.nimi, avatud: a.i.olek === 'avatud', osa_kokku: a.osaKokku, maksis: a.maksis,
+    arvutatav: a.arvutatav.map(k => ({ id: k.id, nimetus: k.nimetus, summa: k.summa, osa: k.osa })),
+    kasitsi: a.kasitsi.map(k => ({ id: k.id, nimetus: k.nimetus, summa: k.summa, osa: k.osa, pohjus: k.pohjus })) });
+});
+router.post('/admin/inimesed/:id(\\d+)/lahkumine', noudaAdmin, async (req, res) => {
+  const iid = Number(req.params.id), valik = req.body && req.body.vanad;
+  if (!['jaga_umber', 'jata'].includes(valik)) return res.json({ ok: false, veateade: 'Vali, mis saab varasematest kuludest' });
+  const r = await tehing(async (c) => {
+    const lukk = (await c.query('SELECT yritus_id, lahkunud FROM kj_inimesed WHERE id=$1 FOR UPDATE', [iid])).rows[0];
+    if (!lukk) return { ok: false, veateade: 'Inimest ei leitud' };
+    if (lukk.lahkunud) return { ok: false, veateade: 'See inimene on juba märgitud „ei osale“' };
+    if (!(await onAvatud(c, lukk.yritus_id, true))) return { ok: false, veateade: 'Üritus on lõpetatud — ava see enne uuesti' };
+    const a = await lahkumiseAnalyys(c, iid);
+    await c.query('UPDATE kj_inimesed SET lahkunud=NOW() WHERE id=$1', [iid]);
+    let umber = 0;
+    if (valik === 'jaga_umber') {
+      const inim = (await c.query('SELECT id, rahakott_id, lahkunud FROM kj_inimesed WHERE yritus_id=$1', [a.i.yritus_id])).rows;
+      const rkd = (await c.query('SELECT id, nimi, tyyp FROM kj_rahakotid WHERE yritus_id=$1', [a.i.yritus_id])).rows;
+      for (const k of a.arvutatav) {
+        const j = KJ.arvutaJaotus({ summa: k.summa, viis: k.viis, osalised: k.osalised });
+        if (!j.ok) { a.kasitsi.push(Object.assign(k, { pohjus: j.viga })); continue; }
+        j.osad.forEach(o => {
+          if (o.inimene_id) return;
+          const r0 = rkd.find(x => x.id === o.rahakott_id), liikmed = inim.filter(x => x.rahakott_id === o.rahakott_id && !x.lahkunud);
+          if (r0 && r0.tyyp === 'isiklik' && liikmed.length === 1) o.inimene_id = liikmed[0].id;
+        });
+        await c.query('DELETE FROM kj_osad WHERE kulu_id=$1', [k.id]);
+        for (const o of j.osad) await c.query('INSERT INTO kj_osad (kulu_id, rahakott_id, inimene_id, summa, protsent) VALUES ($1,$2,$3,$4,NULL)', [k.id, o.rahakott_id, o.inimene_id || null, o.summa]);
+        await c.query('UPDATE kj_kulud SET muudetud=NOW() WHERE id=$1', [k.id]);
+        const nm = id => (rkd.find(x => x.id === id) || {}).nimi;
+        await logi(c, a.i.yritus_id, 'Admin', 'kulu_muudetud', `${a.i.nimi} ei tulnud — tema osa ${eurT(k.osa)} jagati ümber: ` +
+          Object.entries(j.osad.reduce((s0, o) => { s0[o.rahakott_id] = (s0[o.rahakott_id] || 0) + o.summa; return s0; }, {})).map(([id, x]) => `${nm(Number(id))} ${eurT(x)}`).join(', '), null, k.id);
+        umber++;
+      }
+    }
+    await logi(c, a.i.yritus_id, 'Admin', 'inimene_lahkus', valik === 'jaga_umber'
+      ? `${a.i.nimi} ei osale — ${umber} varasema kulu jaotus arvutati ilma temata ümber` + (a.kasitsi.length ? `, ${a.kasitsi.length} kulu vajab käsitsi ülevaatust` : '')
+      : `${a.i.nimi} ei osale uutes kuludes — varasemad osad (${eurT(a.osaKokku)}) jäid alles`, { valik, inimene: iid });
+    return { ok: true, umber, kasitsi: a.kasitsi.map(k => ({ id: k.id, nimetus: k.nimetus })) };
+  });
+  res.json(r);
+});
+router.post('/admin/inimesed/:id(\\d+)/tagasi', noudaAdmin, async (req, res) => {
+  const r0 = await pool.query('UPDATE kj_inimesed SET lahkunud=NULL WHERE id=$1 AND lahkunud IS NOT NULL RETURNING yritus_id, nimi', [Number(req.params.id)]);
+  if (!r0.rowCount) return res.json({ ok: false, veateade: 'Inimest ei leitud' });
+  await logi(pool, r0.rows[0].yritus_id, 'Admin', 'inimene_tagasi', `${r0.rows[0].nimi} osaleb jälle (ümber jagatud varasemad kulud jäid muutmata)`);
+  res.json({ ok: true });
 });
 // Kõigile rahakotita inimestele oma rahakott korraga
 // ── LEIBKONNAD ARVELDUSEKS ──
@@ -1001,7 +1087,7 @@ async function kuluVorm(c, kj, b, olemasolev) {
   if (summa == null || summa <= 0) return { viga: 'Sisesta summa (nt 12,50)' };
   if (summa > 10000000) return { viga: 'Summa on liiga suur' };
   const kuupaev = onKp(b.kuupaev) ? b.kuupaev : new Date().toISOString().slice(0, 10);
-  const inim = (await c.query('SELECT id, nimi, rahakott_id FROM kj_inimesed WHERE yritus_id=$1', [kj.yid])).rows;
+  const inim = (await c.query('SELECT id, nimi, rahakott_id, lahkunud FROM kj_inimesed WHERE yritus_id=$1', [kj.yid])).rows;
   const rk = (await c.query('SELECT id, nimi, tyyp FROM kj_rahakotid WHERE yritus_id=$1 ORDER BY jarjekord, id', [kj.yid])).rows;
   const maksja = inim.find(i => i.id === int(b.maksja_inimene_id));
   if (!maksja) return { viga: 'Vali, kes maksis' };
@@ -1019,7 +1105,7 @@ async function kuluVorm(c, kj, b, olemasolev) {
     // Muutmisel jäävad salvestamise hetke rahakotid — kui kasutaja just ei vali uuesti „kõigi praeguste vahel“.
     if (olemasolev && olemasolev.viis === 'koik_rahakotid' && !jah(b.uuesti_koik)) osalised = olemasolev.osad.map(o => ({ rahakott_id: o.rahakott_id }));
     else {
-      const liikmetega = new Set(inim.map(i => i.rahakott_id).filter(Boolean));
+      const liikmetega = new Set(inim.filter(i => !i.lahkunud).map(i => i.rahakott_id).filter(Boolean));   // kes ei tulnud, jääb välja
       osalised = rk.filter(r => liikmetega.has(r.id)).map(r => ({ rahakott_id: r.id }));
       const naeb = sisse.map(o => int(o.rahakott_id)).filter(Boolean).sort().join(',');
       if (naeb && naeb !== osalised.map(o => o.rahakott_id).sort().join(',')) return { viga: 'Rahakottide nimekiri muutus vahepeal — kontrolli jaotust uuesti', muutus: true };
