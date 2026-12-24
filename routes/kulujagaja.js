@@ -229,6 +229,17 @@ async function looTabelid() {
       WHERE r.tyyp = 'isiklik' GROUP BY r.id HAVING COUNT(*) = 1) x
     WHERE o.inimene_id IS NULL AND o.rahakott_id = x.rahakott_id;
     ALTER TABLE kj_rahakotid ADD COLUMN IF NOT EXISTS pilt_public_id TEXT;
+    -- Tšeki tooteread (24.12.2026): lisaja märgib linnukesega, mis tooted lähevad jagamisse.
+    -- Märgitud read (valitud) näevad kõik, märkimata read ja tšekipilti ainult lisaja ja admin.
+    CREATE TABLE IF NOT EXISTS kj_tsekiread (
+      id SERIAL PRIMARY KEY,
+      kulu_id INTEGER NOT NULL REFERENCES kj_kulud(id) ON DELETE CASCADE,
+      jrk INTEGER NOT NULL DEFAULT 0,
+      nimetus VARCHAR(120) NOT NULL,
+      summa INTEGER NOT NULL,                                  -- sentides (allahindlusega rida võib olla ka negatiivne)
+      valitud BOOLEAN NOT NULL DEFAULT false
+    );
+    CREATE INDEX IF NOT EXISTS kj_tsekiread_kulu ON kj_tsekiread(kulu_id);
   `);
 }
 // Lühikood: nimi (ilma täpitähtedeta) + 6 juhuslikku märki. Ära arvata ei saa (~2 miljardit varianti nime kohta).
@@ -326,7 +337,7 @@ function noudaAdmin(req, res, next) {
 // ── ANDMED ÜHE ÜRITUSE KOHTA (filtreeritud vaataja järgi) ─────────────────
 async function laeToorandmed(yid, db) {
   db = db || pool;
-  const [y, rk, inim, kulud, osad, plaanid, maksed] = await Promise.all([
+  const [y, rk, inim, kulud, osad, plaanid, maksed, tsekiread] = await Promise.all([
     db.query(`SELECT id, nimi, to_char(algus,'YYYY-MM-DD') AS algus, to_char(lopp,'YYYY-MM-DD') AS lopp, reziim, teema, kaas_url, kaas_y, valuuta, olek, admin_inimene_id FROM kj_yritused WHERE id=$1`, [yid]),
     db.query('SELECT id, nimi, tyyp, lubab_liitumist, varv, jarjekord, pilt_url FROM kj_rahakotid WHERE yritus_id=$1 ORDER BY jarjekord, id', [yid]),
     db.query('SELECT id, nimi, rahakott_id, email, iban, iban_saaja, jarjekord FROM kj_inimesed WHERE yritus_id=$1 ORDER BY jarjekord, id', [yid]),
@@ -335,12 +346,15 @@ async function laeToorandmed(yid, db) {
       FROM kj_kulud k WHERE k.yritus_id=$1 ORDER BY k.kuupaev DESC, k.id DESC`, [yid]),
     db.query('SELECT o.kulu_id, o.rahakott_id, o.inimene_id, o.summa, o.protsent FROM kj_osad o JOIN kj_kulud k ON k.id=o.kulu_id WHERE k.yritus_id=$1 ORDER BY o.id', [yid]),
     db.query('SELECT id, versioon, read, saldod, loodud FROM kj_plaanid WHERE yritus_id=$1 ORDER BY versioon', [yid]),
-    db.query(`SELECT id, kid, plaan_id, rida, kellelt, kellele, summa, olek, markis, kinnitas, loodud, kinnitatud_aeg FROM kj_maksed WHERE yritus_id=$1 AND olek<>'tyhistatud' ORDER BY id`, [yid])
+    db.query(`SELECT id, kid, plaan_id, rida, kellelt, kellele, summa, olek, markis, kinnitas, loodud, kinnitatud_aeg FROM kj_maksed WHERE yritus_id=$1 AND olek<>'tyhistatud' ORDER BY id`, [yid]),
+    db.query('SELECT t.kulu_id, t.nimetus, t.summa, t.valitud FROM kj_tsekiread t JOIN kj_kulud k ON k.id=t.kulu_id WHERE k.yritus_id=$1 ORDER BY t.kulu_id, t.jrk, t.id', [yid])
   ]);
   if (!y.rows.length) return null;
   const osadK = {};
   osad.rows.forEach(o => { (osadK[o.kulu_id] = osadK[o.kulu_id] || []).push(o); });
-  kulud.rows.forEach(k => { k.osad = osadK[k.id] || []; });
+  const readK = {};
+  tsekiread.rows.forEach(t => { (readK[t.kulu_id] = readK[t.kulu_id] || []).push(t); });
+  kulud.rows.forEach(k => { k.osad = osadK[k.id] || []; k.tsekiread = readK[k.id] || []; });
   return { yritus: y.rows[0], rahakotid: rk.rows, inimesed: inim.rows, kulud: kulud.rows, plaanid: plaanid.rows, maksed: maksed.rows };
 }
 function arvutaSeis(t) {
@@ -403,6 +417,9 @@ async function vaade(yid, kj, req) {
       osad: k.osad.map(o => ({ rahakott_id: o.rahakott_id, inimene_id: o.inimene_id, summa: o.summa, protsent: o.protsent })),
       tyhistatud: k.tyhistatud, muudetud: k.muudetud, loodud: k.loodud,
       tsekk: !!k.tsekk_url, tsekk_url: oma && k.tsekk_url ? k.tsekk_url : null,     // tšekipilt: ainult lisaja ja admin
+      // Tšeki tooted: märgitud (jagatavad) näevad kõik; kõiki ridu koos märkimata ridadega näeb ainult lisaja ja admin
+      tooted: k.tsekiread.filter(t => t.valitud).map(t => ({ nimetus: t.nimetus, summa: t.summa })),
+      tsekiread: oma && k.tsekiread.length ? k.tsekiread.map(t => ({ nimetus: t.nimetus, summa: t.summa, valitud: t.valitud })) : null,
       saab_muuta: avatud && !k.tyhistatud && !!oma,
       saab_kategooriat: !k.tyhistatud && !!oma
     };
@@ -1067,6 +1084,26 @@ async function sarnased(c, yid, summa, kuupaev, rasi, valjaArvatud) {
     ORDER BY k.id DESC LIMIT 3`, [yid, summa, kuupaev, rasi || null, valjaArvatud || 0]);
   return r.rows;
 }
+// Tšeki tooteread vormist: [{nimetus, summa (sentides), valitud}]. undefined = ära muuda, [] = eemalda.
+// Kui mõni rida on märgitud, peab kulu summa võrduma märgitud ridade summaga.
+function tsekiRead(b, summa) {
+  if (b.tsekiread === undefined) return { read: undefined };
+  if (b.tsekiread === null || !Array.isArray(b.tsekiread)) return { read: [] };
+  const read = b.tsekiread.slice(0, 150).map(x => ({ nimetus: tekst(x && x.nimetus, 120), summa: Number.isInteger(x && x.summa) ? x.summa : KJ.sentideks(String(x && x.summa)), valitud: !!(x && x.valitud) }))
+    .filter(x => x.nimetus && Number.isInteger(x.summa) && Math.abs(x.summa) < 10000000);
+  const valitud = read.filter(x => x.valitud);
+  if (valitud.length) {
+    const kokku = valitud.reduce((a, x) => a + x.summa, 0);
+    if (kokku !== summa) return { viga: `Summa (${eurT(summa)}) ei klapi märgitud toodetega (${eurT(kokku)}) — kontrolli tooteid uuesti` };
+  }
+  return { read };
+}
+async function salvestaTsekiRead(c, kuluId, read) {
+  if (read === undefined) return;
+  await c.query('DELETE FROM kj_tsekiread WHERE kulu_id=$1', [kuluId]);
+  let jrk = 0;
+  for (const x of read) await c.query('INSERT INTO kj_tsekiread (kulu_id, jrk, nimetus, summa, valitud) VALUES ($1,$2,$3,$4,$5)', [kuluId, ++jrk, x.nimetus, x.summa, x.valitud]);
+}
 function loeAndmed(req) {
   if (req.body && typeof req.body.andmed === 'string') { try { return JSON.parse(req.body.andmed); } catch (e) { return {}; } }
   return req.body || {};
@@ -1099,12 +1136,15 @@ router.post('/kulud', upload.single('tsekk'), async (req, res) => {
       if (s.length) return { ok: false, duplikaat: true, sarnased: s };
     }
     const a = v.andmed;
+    const tr = tsekiRead(b, a.summa);
+    if (tr.viga) return { ok: false, veateade: tr.viga };
     const ins = await c.query(`INSERT INTO kj_kulud (kid, yritus_id, nimetus, summa, kuupaev, maksja_inimene_id, maksja_rahakott_id, lisaja_inimene_id, lisaja_admin, viis, kaupmees, tsekk_rasi, kategooria)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (kid) DO NOTHING RETURNING id`,
       [b.kid, kj.yid, a.nimetus, a.summa, a.kuupaev, a.maksja_inimene_id, a.maksja_rahakott_id, kj.inimene ? kj.inimene.id : null, kj.admin, a.viis, a.kaupmees, rasi, a.kategooria]);
     if (!ins.rowCount) return { ok: true, korduv: true, id: (await c.query('SELECT id FROM kj_kulud WHERE kid=$1', [b.kid])).rows[0].id };
     const id = ins.rows[0].id;
     for (const o of v.osad) await c.query('INSERT INTO kj_osad (kulu_id, rahakott_id, inimene_id, summa, protsent) VALUES ($1,$2,$3,$4,$5)', [id, o.rahakott_id, o.inimene_id, o.summa, o.protsent]);
+    await salvestaTsekiRead(c, id, tr.read);
     await logi(c, kj.yid, kj.nimi, 'kulu_lisatud', 'Lisas: ' + kuluKirjeldus(a, v.nimed, v.osad), { andmed: a, osad: v.osad }, id);
     return { ok: true, id };
   });
@@ -1159,6 +1199,10 @@ router.put('/kulud/:id(\\d+)', async (req, res) => {
     const v = await kuluVorm(c, kj, b, m.k);
     if (v.viga) return { ok: false, veateade: v.viga };
     const a = v.andmed;
+    const tr = tsekiRead(b, a.summa);
+    if (tr.viga) return { ok: false, veateade: tr.viga };
+    // Summa muutus käsitsi, aga tooteid ei saadetud: vanad märgitud read ei klapi enam -> märge maha (read jäävad lisajale alles)
+    if (tr.read === undefined && a.summa !== m.k.summa) await c.query('UPDATE kj_tsekiread SET valitud=false WHERE kulu_id=$1', [m.k.id]);
     if (!jah(b.kinnita_duplikaat) && (a.summa !== m.k.summa || a.kuupaev !== m.k.kp)) {
       const s = await sarnased(c, kj.yid, a.summa, a.kuupaev, null, m.k.id);
       if (s.length) return { ok: false, duplikaat: true, sarnased: s };
@@ -1167,6 +1211,7 @@ router.put('/kulud/:id(\\d+)', async (req, res) => {
       [a.nimetus, a.summa, a.kuupaev, a.maksja_inimene_id, a.maksja_rahakott_id, a.viis, a.kaupmees, a.kategooria, m.k.id]);
     await c.query('DELETE FROM kj_osad WHERE kulu_id=$1', [m.k.id]);
     for (const o of v.osad) await c.query('INSERT INTO kj_osad (kulu_id, rahakott_id, inimene_id, summa, protsent) VALUES ($1,$2,$3,$4,$5)', [m.k.id, o.rahakott_id, o.inimene_id, o.summa, o.protsent]);
+    await salvestaTsekiRead(c, m.k.id, tr.read);
     await logi(c, kj.yid, kj.nimi, 'kulu_muudetud', 'Muutis: ' + kuluKirjeldus(a, v.nimed, v.osad) + ` (enne ${eurT(m.k.summa)})`,
       { enne: { nimetus: m.k.nimetus, summa: m.k.summa, maksja_inimene_id: m.k.maksja_inimene_id, viis: m.k.viis, osad: m.k.osad }, parast: { andmed: a, osad: v.osad } }, m.k.id);
     return { ok: true };
@@ -1208,11 +1253,15 @@ router.post('/kulud/:id(\\d+)/tyhista', async (req, res) => {
 });
 
 // ── TŠEKI LUGEMINE (olemasolev AI-lugeja) ─────────────────────────────────
-const JUHIS = `Loe sellelt tšekilt või arvelt kolm asja ja vasta AINULT JSON-objektiga, ilma muu tekstita:
-{"kaupmees": "<poe või ettevõtte nimi, lühidalt, nt Rimi, Selver, Bolt>", "kuupaev": "<AAAA-KK-PP>", "kokku": <lõppsumma koos käibemaksuga, number>}
+const JUHIS = `Loe sellelt tšekilt või arvelt andmed ja vasta AINULT JSON-objektiga, ilma muu tekstita:
+{"kaupmees": "<poe või ettevõtte nimi, lühidalt, nt Rimi, Selver, Bolt>", "kuupaev": "<AAAA-KK-PP>", "kokku": <lõppsumma koos käibemaksuga, number>,
+ "read": [{"nimetus": "<toote nimi nagu tšekil, lühidalt>", "summa": <selle rea lõpphind eurodes, number>}]}
 - "kokku" on summa, mis tegelikult maksti ("Kokku", "Tasuda", "Maksta", "Summa"). Allahindlus, sularaha ega tagasiraha ei ole lõppsumma.
-- ÄRA ARVUTA. Kirjuta number tšekilt maha, märk-märgilt.
-- Kui midagi ei leia: tekst tühjaks, kokku 0.`;
+- "read": iga ostetud toode eraldi reana, tšekil olevas järjekorras. "summa" on rea lõpphind (kogus × hind), mitte ühiku hind.
+  Kui toote all on allahindlus või soodustus (nt "Allahindlus -0,50", "Säästukaart"), lahuta see SELLE toote summast ja ära tee sellest eraldi rida.
+  Pandi (taara) võid jätta eraldi reaks nimega "Pant". Kokkuvõtte read (Kokku, KM, Makstud, Kaart, Tagasi) ei ole tooted.
+- ÄRA ARVUTA lõppsummat. Kirjuta numbrid tšekilt maha, märk-märgilt.
+- Kui midagi ei leia: tekst tühjaks, kokku 0, read [].`;
 router.post('/loe', aiFailid(upload), async (req, res) => {
   const kj = req.kj;
   if (!req.file) return res.json({ ok: false, veateade: 'Pilti ei leitud — sisesta summa käsitsi.' });
@@ -1223,14 +1272,19 @@ router.post('/loe', aiFailid(upload), async (req, res) => {
   if (n.rows[0].n >= AI_PIIR_PAEVAS) return res.json(Object.assign(yld, { ok: false, veateade: 'Tänane tšekilugemise piir on täis — sisesta summa käsitsi.' }));
   await pool.query('INSERT INTO kj_ai_logi (yritus_id) VALUES ($1)', [kj.yid]);
   let v;
-  try { v = await loeDokument(req, JUHIS, { maxTokens: 400 }); }
+  try { v = await loeDokument(req, JUHIS, { maxTokens: 3000 }); }
   catch (e) { v = { ok: false, veateade: 'Tšeki lugemine ebaõnnestus — sisesta summa käsitsi.' }; }
   if (!v.ok) return res.json(Object.assign(yld, { ok: false, veateade: v.veateade || 'Tšeki lugemine ebaõnnestus — sisesta summa käsitsi.' }));
   const x = v.valjad || {};
   const summa = KJ.sentideks(Math.round(arv(x.kokku) * 100) / 100);
   let kp = puhasKuupaev(x.kuupaev);
   if (kp && Math.abs(new Date(kp) - Date.now()) > 400 * 864e5) kp = '';
-  res.json(Object.assign(yld, { ok: true, kaupmees: tekst(x.kaupmees, 80), kuupaev: kp, summa: summa > 0 ? summa : null }));
+  const read = (Array.isArray(x.read) ? x.read : []).slice(0, 150)
+    .map(t => ({ nimetus: tekst(t && t.nimetus, 120), summa: KJ.sentideks(Math.round(arv(t && t.summa) * 100) / 100) }))
+    .filter(t => t.nimetus && Number.isInteger(t.summa) && t.summa !== 0);
+  const readKokku = read.reduce((a, t) => a + t.summa, 0);
+  res.json(Object.assign(yld, { ok: true, kaupmees: tekst(x.kaupmees, 80), kuupaev: kp, summa: summa > 0 ? summa : null,
+    read, read_klapib: !!(read.length && summa > 0 && readKokku === summa) }));
 });
 
 // ── LÕPETAMINE ────────────────────────────────────────────────────────────

@@ -233,6 +233,17 @@
   .rahakotti { background:var(--pt); color:var(--p); border-radius:12px; padding:9px 12px; font-size:14px; font-weight:600; margin-top:6px; display:flex; gap:8px; align-items:center; }
   .tsekk { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .tsekk img { width:56px; height:56px; object-fit:cover; border-radius:10px; border:1px solid var(--piir); }
+  input.lukus { background:rgba(127,127,127,.08); }
+  .tooted { border:1px solid var(--piir); border-radius:14px; padding:10px 12px; margin:8px 0 4px; }
+  .tooted .pea-r { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  .tooted .lyl { display:flex; gap:6px; }
+  .toode { display:flex; align-items:center; gap:10px; padding:7px 2px; border-top:1px dashed var(--piir); cursor:pointer; }
+  .toode input { width:20px; height:20px; flex-shrink:0; accent-color:var(--pea, #2F6B4F); }
+  .toode .tn { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .toode .ts { font-variant-numeric:tabular-nums; font-weight:700; white-space:nowrap; }
+  .toode.maha .tn, .toode.maha .ts { opacity:.5; }
+  .tooted .kokku-r { display:flex; justify-content:space-between; gap:8px; border-top:2px solid var(--piir); padding-top:8px; margin-top:4px; font-weight:800; }
+  .tooted-avalik .detail-r span:first-child { color:var(--tekst); }
   .salvesta { position:sticky; bottom:calc(-18px - env(safe-area-inset-bottom)); background:var(--bg); padding:10px 0 calc(8px + env(safe-area-inset-bottom)); margin-top:10px; box-shadow:0 -8px 12px -8px rgba(30,37,33,.12); z-index:2; }
   .salvesta .nupp { min-height:52px; font-size:17px; }
   .detail-r { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--hele); font-size:15px; }
@@ -1119,7 +1130,8 @@ function kuluVorm(kulu, eel) {
   var F;
   if (kulu) {
     F = { kategooria: kulu.kategooria_auto ? null : kulu.kategooria, id: kulu.id, nimetus: kulu.nimetus, summa: KJ.eur(kulu.summa).replace(/\u00a0/g, ''), kuupaev: kulu.kuupaev, maksja: kulu.maksja_inimene_id, viis: kulu.viis, kaupmees: kulu.kaupmees,
-      rk: kulu.osad.map(function (o) { return o.rahakott_id; }), inim: kulu.osad.filter(function (o) { return o.inimene_id; }).map(function (o) { return o.inimene_id; }), pr: {}, su: {}, kid: null, vana: kulu };
+      rk: kulu.osad.map(function (o) { return o.rahakott_id; }), inim: kulu.osad.filter(function (o) { return o.inimene_id; }).map(function (o) { return o.inimene_id; }), pr: {}, su: {}, kid: null, vana: kulu,
+      read: kulu.tsekiread ? kulu.tsekiread.map(function (t) { return { nimetus: t.nimetus, summa: t.summa, valitud: t.valitud }; }) : null };
     kulu.osad.forEach(function (o) { if (o.protsent != null) F.pr[o.rahakott_id] = KJ.eur(o.protsent).replace(',00', ''); F.su[o.rahakott_id] = KJ.eur(o.summa).replace(/\u00a0/g, ''); });
   } else {
     var must = null; try { must = eel ? null : JSON.parse(sessionStorage.getItem(mustandiVoti()) || 'null'); } catch (e) {}
@@ -1136,7 +1148,7 @@ function kuluVorm(kulu, eel) {
     // Põhirida: Summa → Nimetus → Tšekk
     '<div class="vali suur"><label for="kv-summa">Summa (€)</label><input id="kv-summa" inputmode="decimal" enterkeyhint="next" placeholder="0,00" value="' + esc(F.summa) + '"></div>' +
     '<div class="vali"><label for="kv-nimetus">Nimetus</label><input id="kv-nimetus" maxlength="120" enterkeyhint="done" placeholder="nt liha, joogid, kuusk" value="' + esc(F.nimetus) + '"></div>' +
-    '<div class="vali"><div class="tsekk"><label class="nupp vaike" style="margin:0"><input type="file" id="kv-tsekk" accept="image/*,application/pdf" hidden>📷 Pildista tšekk</label><span id="kv-tsekk-olek" class="hall">valikuline</span></div><div id="kv-tsekk-teade"></div></div>' +
+    '<div class="vali"><div class="tsekk"><label class="nupp vaike" style="margin:0"><input type="file" id="kv-tsekk" accept="image/*,application/pdf" hidden>📷 Pildista tšekk</label><span id="kv-tsekk-olek" class="hall">valikuline</span></div><div id="kv-tsekk-teade"></div><div id="kv-tooted"></div></div>' +
     // Maksis
     '<button type="button" class="rea-nupp" id="kv-maksis-nupp"><span class="rn-silt">Maksis</span><span class="rn-tekst" id="kv-maksis-tekst"></span><span class="rn-nool">Muuda ›</span></button>' +
     '<div id="kv-maksis-plokk" hidden><div class="vali" style="margin-top:8px"><select id="kv-maksja" aria-label="Kes maksis">' +
@@ -1176,7 +1188,7 @@ function kuluVorm(kulu, eel) {
   $('#kv-tsekk', l).onchange = function () { loeTsekk(this.files[0]); };
   $$('[data-kat]', l).forEach(function (b) { b.onclick = function () { F.kategooria = F.kategooria === b.dataset.kat ? null : b.dataset.kat; uuenda(); }; });
   $('#kv').onsubmit = function (e) { e.preventDefault(); salvestaKulu(false); };
-  joonistaOsalised(); uuenda();
+  joonistaOsalised(); joonistaTooted(); uuenda();
   if (!kulu && !F.summa) setTimeout(function () { var s = $('#kv-summa'); if (s && window.innerWidth > 700) s.focus(); }, 50);
 }
 // Kas jaotus käib inimeste kaupa (iga rahakott = üks inimene) või rahakottide kaupa
@@ -1301,6 +1313,29 @@ function uuenda() {
   uuendaKokkuvote(j, mrk);
   $('#kv-salvesta').disabled = !(j.tulemus.ok && F.nimetus.trim() && mrk);
 }
+// ── Tšeki tooted: lisaja märgib linnukesega, mis läheb jagamisse ──────────
+// Märgitud tooted näevad kõik osalejad; tšekipilti ja märkimata tooteid näeb ainult lisaja (ja admin).
+// Kui midagi on märgitud, on kulu summa = märgitud toodete summa (summa lahter lukus).
+function joonistaTooted() {
+  var F = S.F, kast = $('#kv-tooted'); if (!kast) return;
+  var summaLahter = $('#kv-summa');
+  if (!F.read || !F.read.length) { kast.innerHTML = ''; summaLahter.readOnly = false; summaLahter.classList.remove('lukus'); return; }
+  var valitud = F.read.filter(function (t) { return t.valitud; });
+  var kokku = valitud.reduce(function (a, t) { return a + t.summa; }, 0), koik = F.read.reduce(function (a, t) { return a + t.summa; }, 0);
+  kast.innerHTML = '<div class="tooted"><div class="pea-r"><b>🛒 Märgi tooted, mida jagatakse</b><span class="lyl"><button type="button" class="nupp vaike" id="kv-t-koik">Märgi kõik</button><button type="button" class="nupp vaike" id="kv-t-tyhi">Tühjenda</button></span></div>' +
+    '<div class="markus" style="margin:4px 0 6px">Märgitud tooted näevad kõik. Tšekipilti ja märkimata tooteid näed ainult sina.</div>' +
+    F.read.map(function (t, i) { return '<label class="toode' + (t.valitud ? '' : ' maha') + '"><input type="checkbox" data-toode="' + i + '"' + (t.valitud ? ' checked' : '') + '><span class="tn">' + esc(t.nimetus) + '</span><span class="ts">' + eur(t.summa) + '</span></label>'; }).join('') +
+    '<div class="kokku-r"><span>Jagamisse (' + valitud.length + '/' + F.read.length + ')</span><span>' + eur(kokku) + '</span></div>' +
+    '<div class="markus" style="margin-top:4px">Tšekil kokku ' + eur(koik) + (F.read_tsekk_kokku && F.read_tsekk_kokku !== koik ? ' · ⚠ tšeki lõppsumma ' + eur(F.read_tsekk_kokku) + ' — mõni rida võib olla valesti loetud, kontrolli' : '') + '</div>' +
+    '<button type="button" class="nupp vaike" id="kv-t-eemalda" style="margin-top:8px">Ära kasuta tooteid — sisestan summa ise</button></div>';
+  if (valitud.length) {
+    summaLahter.value = KJ.eur(kokku).replace(/\u00a0/g, ''); summaLahter.readOnly = true; summaLahter.classList.add('lukus');
+  } else { summaLahter.readOnly = false; summaLahter.classList.remove('lukus'); }
+  $$('[data-toode]', kast).forEach(function (c) { c.onchange = function () { F.read[Number(c.dataset.toode)].valitud = c.checked; joonistaTooted(); uuenda(); }; });
+  $('#kv-t-koik', kast).onclick = function () { F.read.forEach(function (t) { t.valitud = true; }); joonistaTooted(); uuenda(); };
+  $('#kv-t-tyhi', kast).onclick = function () { F.read.forEach(function (t) { t.valitud = false; }); summaLahter.value = ''; joonistaTooted(); uuenda(); };
+  $('#kv-t-eemalda', kast).onclick = function () { F.read = null; F.read_eemaldatud = true; joonistaTooted(); uuenda(); };
+}
 function loeTsekk(fail) {
   if (!fail) return;
   var olek = $('#kv-tsekk-olek'), teade = $('#kv-tsekk-teade');
@@ -1322,12 +1357,17 @@ function loeTsekk(fail) {
     if (r.sama_tsekk) h += '<div class="hoiatus">⚠ Sama tšekk on juba lisatud: „' + esc(r.sama_tsekk.nimetus) + '“ ' + eur(r.sama_tsekk.summa) + ' (' + lyhikp(r.sama_tsekk.kuupaev) + ').</div>';
     if (!r.ok) { h += '<div class="hoiatus">' + esc(r.veateade || 'Tšeki lugemine ebaõnnestus') + ' Tšekipilt lisatakse ikkagi.</div>'; teade.innerHTML = h; return; }
     var F = S.F, pakkus = [];
-    if (r.summa) { pakkus.push('summa ' + eur(r.summa)); if (!F.summa) $('#kv-summa').value = KJ.eur(r.summa).replace(/\u00a0/g, ''); }
+    if (r.read && r.read.length > 1) {
+      // Tooteread loeti: summa tuleb märgitud toodetest (alguses pole midagi märgitud — lisaja valib ise)
+      F.read = r.read.map(function (t) { return { nimetus: t.nimetus, summa: t.summa, valitud: false }; });
+      F.read_tsekk_kokku = r.summa || null; F.read_eemaldatud = false;
+      pakkus.push(r.read.length + ' toodet');
+    } else if (r.summa) { pakkus.push('summa ' + eur(r.summa)); if (!F.summa) $('#kv-summa').value = KJ.eur(r.summa).replace(/\u00a0/g, ''); }
     if (r.kaupmees) { pakkus.push(r.kaupmees); F.kaupmees = r.kaupmees; if (!F.nimetus) $('#kv-nimetus').value = r.kaupmees; }
     if (r.kuupaev) { pakkus.push(lyhikp(r.kuupaev)); $('#kv-kp').value = r.kuupaev; }
-    h += pakkus.length ? '<div class="ok">Tšekilt: ' + esc(pakkus.join(' · ')) + '. Kontrolli üle!</div>' : '<div class="hoiatus">Tšekilt ei õnnestunud midagi lugeda — täida käsitsi.</div>';
+    h += pakkus.length ? '<div class="ok">Tšekilt: ' + esc(pakkus.join(' · ')) + '. Kontrolli üle!' + (F.read && F.read.length ? ' Märgi allpool linnukesega tooted, mida jagatakse.' : '') + '</div>' : '<div class="hoiatus">Tšekilt ei õnnestunud midagi lugeda — täida käsitsi.</div>';
     teade.innerHTML = h;
-    uuenda();
+    joonistaTooted(); uuenda();
   });
 }
 function salvestaKulu(kinnitaDuplikaat) {
@@ -1336,6 +1376,8 @@ function salvestaKulu(kinnitaDuplikaat) {
   if (!j.tulemus.ok) return;
   nupp.disabled = true; nupp.textContent = 'Salvestan…';
   var andmed = { kid: F.kid, nimetus: F.nimetus, summa: j.summa, kuupaev: F.kuupaev, maksja_inimene_id: F.maksja, viis: F.viis, osalised: j.osalised, kaupmees: F.kaupmees || '', kategooria: F.kategooria || null, kinnita_duplikaat: !!kinnitaDuplikaat, tsekk_rasi: F.tsekk_rasi || '', uuesti_koik: !!F.uuesti };
+  if (F.read && F.read.length) andmed.tsekiread = F.read;
+  else if (F.read_eemaldatud) andmed.tsekiread = [];
   var p, kontroller = window.AbortController ? new AbortController() : null;
   var aeg = setTimeout(function () { if (kontroller) kontroller.abort(); }, 30000);
   // Kulu salvestatakse ilma pildita (kiire) — tšekipilt laeb pärast taustal üles.
@@ -1383,6 +1425,11 @@ function kuluDetail(id) {
     h += '<div class="detail-r"><span style="color:var(--tekst)">' + ava(rr, true) + ' ' + esc(rr.nimi) + (os.some(function (o) { return o.inimene_id; }) ? '<br><span class="hall">' + os.map(function (o) { return esc(inim(o.inimene_id).nimi) + ' ' + KJ.eur(o.summa); }).join(' + ') + '</span>' : '') + (os[0].protsent != null ? ' <span class="hall">' + KJ.eur(os[0].protsent).replace(',00', '') + '%</span>' : '') + '</span><b>' + eur(kokku) + '</b></div>';
   });
   h += '</div>';
+  if (k.tooted && k.tooted.length) h += '<div class="kaart tooted-avalik"><b>🛒 Tooted (' + k.tooted.length + ')</b>' + k.tooted.map(function (t) { return '<div class="detail-r"><span>' + esc(t.nimetus) + '</span><span>' + eur(t.summa) + '</span></div>'; }).join('') + '</div>';
+  if (k.tsekiread) {
+    var peidus = k.tsekiread.filter(function (t) { return !t.valitud; });
+    if (peidus.length) h += '<details class="kaart jagamata-tooted"><summary><b>🔒 Jagamata tooted (' + peidus.length + ')</b> <span class="hall">— näed ainult sina</span></summary>' + peidus.map(function (t) { return '<div class="detail-r"><span>' + esc(t.nimetus) + '</span><span>' + eur(t.summa) + '</span></div>'; }).join('') + '</details>';
+  }
   if (k.tsekk_url) h += '<div class="kaart"><b>Tšekk</b> <span class="hall">— näevad ainult lisaja ja admin</span><div style="margin-top:8px">' + (/\.pdf($|\?)/i.test(k.tsekk_url) ? '<a class="nupp" target="_blank" rel="noopener" href="' + esc(k.tsekk_url) + '">Ava PDF</a>' : '<a target="_blank" rel="noopener" href="' + esc(k.tsekk_url) + '"><img src="' + esc(k.tsekk_url) + '" style="max-width:100%;border-radius:12px"></a>') + '</div></div>';
   else if (k.tsekk) h += '<div class="hall" style="margin:8px 2px">🧾 Tšekk on lisatud (pilti näevad lisaja ja admin).</div>';
   if (!k.tsekk_url && !k.tyhistatud && (S.data.admin || (S.data.mina && k.lisaja_inimene_id === S.data.mina.id))) h += '<label class="nupp lai" style="margin-top:10px"><input type="file" id="kd-tsekk" accept="image/*,application/pdf" hidden>📷 Lisa tšekipilt</label>';
