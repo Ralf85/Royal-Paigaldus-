@@ -754,6 +754,27 @@ function kokkuvoteHtml() {
   if (auto) h += '<div class="hall" style="margin-top:6px">' + auto + ' kulu kategooria on määratud automaatselt nimetuse järgi — vajadusel ava kulu ja paranda.</div>';
   return h + '</div></details>';
 }
+// Lõpetatud ürituse lõpparvestus (sama, mis eelvaates): kulud kokku, iga rahakoti saldo ja kõik ülekanded koos olekuga
+function lopparvestusHtml() {
+  var d = S.data, p = d.plaan;
+  var h = '<div class="kaart" style="margin-top:10px"><b>Lõpparvestus</b><div class="detail-r" style="margin-top:6px"><span>Kulud kokku</span><b>' + eur(d.kogukulu) + '</b></div>';
+  d.rahakotid.forEach(function (r) {
+    if (!r.saldo || (!r.saldo.makstud && !r.saldo.osa)) return;
+    var s0 = r.saldo.saldo;
+    h += '<div class="detail-r"><span>' + esc(r.nimi) + ' <span class="hall">makstud ' + eur(r.saldo.makstud) + ' · osa ' + eur(r.saldo.osa) + '</span></span><b class="' + (s0 > 0 ? 'pluss' : s0 < 0 ? 'miinus' : '') + '">' + (s0 > 0 ? 'saab ' : s0 < 0 ? 'maksab ' : '') + eur(Math.abs(s0)) + '</b></div>';
+  });
+  h += '</div><div class="kaart"><b>Kes kellele maksab</b>';
+  if (!p.read.length) h += '<div class="hall" style="margin-top:6px">Kõik on tasakaalus — ülekandeid pole vaja.</div>';
+  var tasutud = 0;
+  p.read.forEach(function (r) {
+    var ok = !r.jaak, ootel = r.ootel && r.ootel.length;
+    if (ok) tasutud++;
+    h += '<div class="detail-r"><span style="color:var(--tekst)">' + esc(rk(r.kellelt).nimi) + ' → ' + esc(rk(r.kellele).nimi) + '<br><span class="hall">' +
+      (ok ? '<b class="pluss">tasutud ✓</b>' : ootel ? 'kandis üle, ootab saaja kinnitust' : r.kinnitatud ? 'osaliselt tasutud ' + eur(r.kinnitatud) + ' · jääk ' + eur(r.jaak) : 'tasumata') + '</span></span><b>' + eur(r.summa) + '</b></div>';
+  });
+  if (p.read.length) h += '<div class="hall" style="margin-top:8px">Tasutud ' + tasutud + '/' + p.read.length + ' ülekannet. Iga osaleja näeb oma makseid ka vahelehel „Saldod“.</div>';
+  return h + '</div>';
+}
 function osalejadHtml() {
   var d = S.data, h = '<div class="kaart">';
   d.rahakotid.forEach(function (r) {
@@ -790,7 +811,7 @@ function haldusHtml() {
   // Lõpetamine
   h += '<div class="kaart" style="margin-bottom:10px">';
   if (y.olek === 'avatud') h += '<button class="nupp kuld lai" id="lopeta">Lõpeta üritus…</button><div class="hall" style="margin-top:6px">Näed enne lõpparvestuse eelvaadet. Kinnitus lukustab kulud ja saadab igaühele teate.</div>';
-  else h += '<div class="ok">Üritus on lõpetatud (makseplaan v' + d.plaan.versioon + ').</div><button class="nupp lai" id="taasava">Ava uuesti parandamiseks…</button>';
+  else h += '<div class="ok">Üritus on lõpetatud (makseplaan v' + d.plaan.versioon + ').</div>' + lopparvestusHtml() + '<button class="nupp lai" id="taasava">Ava uuesti parandamiseks…</button>';
   h += '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="nupp vaike" id="csv">⬇ CSV eksport</button><button class="nupp vaike" id="teated-nupp">Teated ja kopeeritavad tekstid</button></div></div>';
 
   // Leibkonnad arvelduseks
