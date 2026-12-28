@@ -94,6 +94,12 @@
     body.hele .vaade-lyliti button[data-v="eraelu"].on { color: #0F766E; }
     body.vaade-eraelu .too-osa, body.vaade-eraelu #ettevotteKaardid > [data-vaade="too"] { display: none !important; }
     body.vaade-too #ettevotteKaardid > [data-vaade="eraelu"] { display: none !important; }
+    /* Eraelu vaade: telefonis 2, laiemal ekraanil 3–4 ühesuurust kaarti kõrvuti; kogu kaart on link; kirjeldus loetav */
+    body.vaade-eraelu #ettevotteKaardid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+    body.vaade-eraelu #ettevotteKaardid > * { grid-column: auto !important; height: 100%; }
+    @media (min-width: 700px) { body.vaade-eraelu #ettevotteKaardid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (min-width: 1000px) { body.vaade-eraelu #ettevotteKaardid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    body.vaade-eraelu:not(.hele) #ettevotteKaardid .emp-tunnid-sub { color: rgba(255,255,255,0.68); font-size: 11px; }
     .emp-card { border-radius: 12px; padding: 14px 10px 13px; cursor: pointer; text-align: center; border: 1.5px solid transparent; transition: transform 0.15s; text-decoration: none; display: block; }
     .emp-card:hover { transform: translateY(-3px); }
     .emp-card.lidl { background: #002060; border-color: #003d99; }
@@ -866,7 +872,7 @@
         + '<div class="emp-logo pkell" style="background:#0E2A1F;border:1px solid #E7C36A"><span style="font-size:18px;color:#E7C36A">♠</span></div>'
         + '<div class="emp-label pkell" style="color:#E7C36A">POKKERIKELL</div>'
         + '<div class="emp-tunnid">' + (kellKellasid ? kellKellasid : '+') + '</div>'
-        + '<div class="emp-tunnid-sub">' + (kellKellasid ? 'turniirikell' : 'loo kell') + '</div></a>';
+        + '<div class="emp-tunnid-sub">' + (kellKellasid ? (kellKellasid === 1 ? 'kell' : 'kella') : 'loo kell') + '</div></a>';
     }
 
     // VIKTORIIN — plaat ainult töötajatele, kellele admin on viktoriini lubanud (vk_lubatud).

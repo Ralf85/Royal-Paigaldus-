@@ -258,12 +258,30 @@ app.get('/admin-manifest.json', (req, res) => {
 // iPhone loeb manifesti lehe laadimisel kohe sisse; JavaScriptiga hiljem vahetamine ei mõju — siis avas
 // avakuva ikoon tavalise admini avalehe, mitte Arveid.
 let adminHtmlMall = null;
+// Versioonimärk: admin.css ja admin-pohi.js saavad aadressi lõppu ?v=<sisu räsi>. Iga deploy järel (kui fail muutus)
+// laeb brauser uue faili kohe — ei jää vana skript/stiil Safari vahemällu.
+let adminVersioon = null;
+function adminHtml() {
+  if (!adminHtmlMall) {
+    const fs = require('fs');
+    adminVersioon = require('crypto').createHash('md5')
+      .update(fs.readFileSync(path.join(__dirname, 'public', 'admin.css')))
+      .update(fs.readFileSync(path.join(__dirname, 'public', 'admin-pohi.js'))).digest('hex').slice(0, 10);
+    adminHtmlMall = fs.readFileSync(path.join(__dirname, 'public', 'admin.html'), 'utf8')
+      .replace('href="/admin.css"', `href="/admin.css?v=${adminVersioon}"`)
+      .replace('src="/admin-pohi.js"', `src="/admin-pohi.js?v=${adminVersioon}"`);
+  }
+  return adminHtmlMall;
+}
 app.get('/admin', (req, res) => {
   const leht = String(req.query.leht || '').toLowerCase();
   const k = ADMIN_KIIRLINGID[leht];
-  if (!k) return res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+  if (!k) {
+    try { return res.set('Cache-Control', 'no-cache').type('html').send(adminHtml()); }
+    catch (e) { return res.sendFile(path.join(__dirname, 'public', 'admin.html')); }
+  }
   try {
-    if (!adminHtmlMall) adminHtmlMall = require('fs').readFileSync(path.join(__dirname, 'public', 'admin.html'), 'utf8');
+    adminHtml();
     const lisa = ['kulu', 'arve'].includes(String(req.query.lisa || '')) ? '&amp;lisa=' + req.query.lisa : '';
     const html = adminHtmlMall
       .replace('href="/admin-manifest.json"', `href="/admin-manifest.json?leht=${leht}${lisa}"`)
