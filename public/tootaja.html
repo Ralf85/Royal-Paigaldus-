@@ -687,7 +687,9 @@
       if (LV) seaInglisekeelneVaade();
 
       // Kuu pilt lehe ülaosas (vt kuupilt.js) — kui see mingil põhjusel ebaõnnestub, töötab leht edasi
-      try { kuupilt({ nimi: s.nimi, en: LV }); } catch(e) {}
+      // Pereliige (või ettevõtteta konto, nt Liisi) saab kodused naljad, mitte töö omad
+      var pereNaljad = ONPERE || (!LV && Array.isArray(ev0) && ev0.length === 0);
+      try { kuupilt({ nimi: s.nimi, en: LV, pere: pereNaljad }); } catch(e) {}
 
       ehitaKuuFilter(t);
 

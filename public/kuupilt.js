@@ -1,6 +1,7 @@
 // KUU PILT — töötaja avalehe ülaosas olev liikuv pilt, igal kuul oma (dets 2026).
 // Praegu on valmis detsember; teistel kuudel ei näidata midagi. Uus kuu: lisa STSEENID[kuu].
 // Kutsutakse tootaja.html-ist: kuupilt({ nimi: 'Vaiko Järvi', en: false }) ja padel.html-ist: kuupilt({ nimi, padel: true }).
+// Pereliikmele (ainult eraelu, ilma ettevõteteta) kuupilt({ nimi, pere: true }) — kodused naljad, mitte töö ja objektid.
 // Vaatamiseks mõnel muul päeval: /tootaja?kuupilt=2026-12-24
 (function () {
   var VOTI = 'kuupiltPeatatud';
@@ -90,6 +91,27 @@
     'Paarilist valida ei saa. Süüdistada saab.',
     'Soojendus? Ma käisin saunas.'
   ];
+  // Pereliikmetele (RoyalCo Family): kodu, pühad ja pere — ilma töö, objektide ja Ralfita.
+  var NALJAD_PERE = [
+    'Kingid on peidetud. Päkapikk teab, kuhu. Päkapikk ei räägi.',
+    'Poenimekirjas oli kolm asja. Koju tuli neliteist.',
+    'Verivorst ootab. Dieet ootab jaanuarini.',
+    'Lapsed küsisid, kas jõuluvana on päris. Päkapikk solvus.',
+    'Kes viimase piparkoogi võttis, see peseb nõud.',
+    'Telekapult on jälle kadunud. Peamine kahtlusalune: diivan.',
+    'Pühade plaan: söö, maga, korda.',
+    'Kingipaber sai otsa. Ajaleht on ka täitsa ilus.',
+    'Lumememm küsis, kas ta võib tuppa tulla. Vastus oli ei.',
+    'Kuusk on püsti. Kass on teisel arvamusel.',
+    'Piparkoogitainas kadus ära enne, kui ahi soojaks läks.',
+    'Pühade ajal kaloreid ei loeta. Neid loetakse jaanuaris.',
+    'Kes nõusid peseb? Hääletame. Päkapikk ei hääleta.',
+    'Sokid kingiks? Täpselt see, mida tahtsid. Päriselt.',
+    'Uue aasta lubadus: sel aastal ei luba midagi.',
+    'Perevestluses on 147 lugemata sõnumit. Kõik on emotikonid.',
+    'Jõulutuled said lahti harutatud. Järgmise aasta omad juba sõlmes.',
+    'Külmkapis on kolm sorti salatit ja mitte midagi süüa.'
+  ];
   var NALJAD_EN = [
     'Log your hours or the elf will tell Santa.',
     'I did not slip. I was testing the ice.',
@@ -138,7 +160,7 @@
     return en ? 'Thank you for this year!' : 'Aitäh selle aasta eest!';
   }
 
-  var STSEENID = { 12: { pilt: detsember, tekst: detsemberTekst, naljad: NALJAD, naljad_padel: NALJAD_PADEL, naljad_en: NALJAD_EN, apsakas: 'Oih! Kraanajuht vabandab.', apsakas_en: 'Oops! The crane driver is sorry.', kiri: 'Päkapikk, ütle veel midagi', kiri_en: 'Elf, say something else', sajab: true } };
+  var STSEENID = { 12: { pilt: detsember, tekst: detsemberTekst, naljad: NALJAD, naljad_padel: NALJAD_PADEL, naljad_en: NALJAD_EN, naljad_pere: NALJAD_PERE, apsakas: 'Oih! Kraanajuht vabandab.', apsakas_en: 'Oops! The crane driver is sorry.', kiri: 'Päkapikk, ütle veel midagi', kiri_en: 'Elf, say something else', sajab: true } };
 
   var CSS = '.kuup { position: relative; overflow: hidden; border-radius: 16px; max-width: 560px; margin: 0 auto 16px; color: #fff; background: linear-gradient(180deg, #0B1633 0%, #1B3A6B 62%, #3E6399 100%); }'
     + '.kp-tekst { position: relative; z-index: 2; padding: 15px 56px 0 18px; pointer-events: none; }'
@@ -188,8 +210,9 @@
     var t = tanane(), s = STSEENID[t.getMonth() + 1];
     if (!koht || !s) return;
     var p = t.getDate(), en = !!o.en, pilt = s.pilt(p, en, !!o.padel), paev = NADAL[t.getDay()];
-    var naljad = en ? s.naljad_en : o.padel ? s.naljad_padel : paev.concat(s.naljad);
-    var nr = en || o.padel ? p % naljad.length : Math.floor((p - 1) / 7) % paev.length;   // töötajal tänase nädalapäeva nali
+    var pere = !en && !o.padel && !!o.pere && !!s.naljad_pere;
+    var naljad = en ? s.naljad_en : o.padel ? s.naljad_padel : pere ? s.naljad_pere : paev.concat(s.naljad);
+    var nr = en || o.padel || pere ? p % naljad.length : Math.floor((p - 1) / 7) % paev.length;   // töötajal tänase nädalapäeva nali
     var naitaNalja = o.nali !== false;
     if (!document.getElementById('kp-css')) {
       var st = document.createElement('style'); st.id = 'kp-css'; st.textContent = CSS; document.head.appendChild(st);
