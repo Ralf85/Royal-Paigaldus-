@@ -760,11 +760,11 @@
       // HTML koostatakse onXseeria/onArved/onPadel/onLatvia lippude põhjal. Kui need jooksevad
       // paralleelselt, jõuab joonistamine vahel enne vastust valmis ja moodul jääb plaadita.
       if (ONPERE) {
-        await Promise.all([kontrolliPadel(), kontrolliViktoriin(), kontrolliPere(), kontrolliKulujagaja(), kontrolliReis()]);
+        await Promise.all([kontrolliPadel(), kontrolliViktoriin(), kontrolliPere(), kontrolliKulujagaja(), kontrolliReis(), kontrolliKell()]);
         await laadiEttevotted();
         return;
       }
-      await Promise.all([kontrolliProjektid(), kontrolliXseeria(), kontrolliArved(), kontrolliOmaArved(), kontrolliPadel(), kontrolliLatvia(), kontrolliTelje10Tsekk(), kontrolliKaubik(), kontrolliViktoriin(), kontrolliPere(), kontrolliKulujagaja(), kontrolliReis()]);
+      await Promise.all([kontrolliProjektid(), kontrolliXseeria(), kontrolliArved(), kontrolliOmaArved(), kontrolliPadel(), kontrolliLatvia(), kontrolliTelje10Tsekk(), kontrolliKaubik(), kontrolliViktoriin(), kontrolliPere(), kontrolliKulujagaja(), kontrolliReis(), kontrolliKell()]);
       await Promise.all([laadiEttevotted(), laadiTulevasedTood(), laadiLaekumised(), laadiToopaevik(), laadiLisakulud(), kontrolliMerekohvik(), laadiMinuTeated(), laadiLidlTulevasedProjektid(), laadiLidlPildiLigipaas()]);
     }
 
@@ -853,6 +853,20 @@
         + '<div class="emp-tunnid-sub">' + (reisReise ? (reisReise === 1 ? 'reis' : 'reisi') : 'loo reis') + '</div></a>';
     }
 
+    // POKKERIKELL (peredele) — plaat kontodele, kellele admin on lubanud (kell_lubatud). Oma turniirikellad, /kell.
+    var onKell = false, kellKellasid = 0;
+    async function kontrolliKell() {
+      try { var v = await api('/api/kell/kontroll'); onKell = !!(v && v.lubatud); kellKellasid = (v && v.kellasid) || 0; } catch(e) { onKell = false; }
+    }
+    function kellKaartHtml(esimeneVeerg) {
+      if (!onKell) return '';
+      return '<a class="emp-card pkell" href="/kell?kui=tootaja" style="' + (esimeneVeerg ? 'grid-column:1;' : '') + 'border-color:#8C6D1F">'
+        + '<div class="emp-logo pkell" style="background:#0E2A1F;border:1px solid #E7C36A"><span style="font-size:18px;color:#E7C36A">♠</span></div>'
+        + '<div class="emp-label pkell" style="color:#E7C36A">POKKERIKELL</div>'
+        + '<div class="emp-tunnid">' + (kellKellasid ? kellKellasid : '+') + '</div>'
+        + '<div class="emp-tunnid-sub">' + (kellKellasid ? 'turniirikell' : 'loo kell') + '</div></a>';
+    }
+
     // VIKTORIIN — plaat ainult töötajatele, kellele admin on viktoriini lubanud (vk_lubatud).
     async function kontrolliViktoriin() {
       try { var v = await api('/api/viktoriin/kontroll'); onViktoriin = !!(v && v.lubatud); } catch(e) { onViktoriin = false; }
@@ -936,7 +950,8 @@
           + viktoriinKaartHtml('style="grid-column:1"')
           + pereKaartHtml('style="grid-column:1"')
           + kulujagajaKaartHtml(true)
-          + reisKaartHtml(true);
+          + reisKaartHtml(true)
+          + kellKaartHtml(true);
         jaotaVaated(div);
         return;
       }
@@ -1000,15 +1015,16 @@
       + viktoriinKaartHtml('')
       + pereKaartHtml('')
       + kulujagajaKaartHtml(false)
-      + reisKaartHtml(false);
+      + reisKaartHtml(false)
+      + kellKaartHtml(false);
       jaotaVaated(div);
     }
 
     // ── TÖÖ | ERAELU ──
-    // Eraelu kaardid: Padel, Viktoriin, Pere köök, Kulujagaja, Reisiplaan. Kõik muu (ka Telje 10) on töö. Lüliti ainult siis, kui kasutajal on mõlemat;
+    // Eraelu kaardid: Padel, Viktoriin, Pere köök, Kulujagaja, Reisiplaan, Pokkerikell. Kõik muu (ka Telje 10) on töö. Lüliti ainult siis, kui kasutajal on mõlemat;
     // ainult eraelu kasutaja (nt Liisi) ei näe tööpäevikut, laekumisi ega kuufiltrit. Õigusi kontrollib server iga mooduli juures eraldi.
     var ONPERE = false;
-    var ERAELU_KAARDID = ['padel', 'viktoriin', 'pere', 'kulujagaja', 'reis'];
+    var ERAELU_KAARDID = ['padel', 'viktoriin', 'pere', 'kulujagaja', 'reis', 'pkell'];
     function jaotaVaated(div) {
       var too = 0, era = 0;
       Array.prototype.forEach.call(div.children, function (el) {

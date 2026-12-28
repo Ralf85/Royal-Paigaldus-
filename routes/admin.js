@@ -74,7 +74,7 @@ router.get('/tootajad', noudaAdmin, async (req, res) => {
 // Üks konto inimese kohta (workers rida, üks PIN). Tööõigused = ettevõtted (worker_ettevotted, haldus Töötajate all).
 // Eraelu õigused = moodulite lubade tabelid, mida moodulid ise kontrollivad (samad tabelid mis enne — midagi ei kolitud):
 //   padel → padel_lubatud, viktoriin → vk_lubatud, pere (Pere köök) → pere_lubatud, kulujagaja → kj_lubatud
-//   reis (Reisiplaan) → reis_lubatud. Kulujagaja ja Reisiplaan: lubatud konto loob oma üritused/reisid; admin teiste
+//   reis (Reisiplaan) → reis_lubatud, kell (Pokkerikell peredele, /kell) → kell_lubatud. Kulujagaja ja Reisiplaan: lubatud konto loob oma üritused/reisid; admin teiste
 //   perede omi ei näe — vt routes/kulujagaja.js ja routes/reis.js.
 // Pereliikme konto (konto_tyyp='pere') ei ole töötajate nimekirjas, kokkuvõttes ega raportites ning server ei lase teda
 // tööandmete API-dele (server.js tooKaitse). Admin näeb siin ainult lube, mitte perede andmeid.
@@ -83,7 +83,8 @@ const ERAELU_OIGUSED = {
   viktoriin: { tabel: 'vk_lubatud',    loo: 'CREATE TABLE IF NOT EXISTS vk_lubatud (worker_id INTEGER PRIMARY KEY, loodud TIMESTAMPTZ DEFAULT NOW())' },
   pere:      { tabel: 'pere_lubatud',  loo: 'CREATE TABLE IF NOT EXISTS pere_lubatud (worker_id INTEGER PRIMARY KEY, lisatud TIMESTAMPTZ DEFAULT NOW())' },
   kulujagaja:{ tabel: 'kj_lubatud',    loo: 'CREATE TABLE IF NOT EXISTS kj_lubatud (worker_id INTEGER PRIMARY KEY, lisatud TIMESTAMPTZ DEFAULT NOW())' },
-  reis:      { tabel: 'reis_lubatud',  loo: 'CREATE TABLE IF NOT EXISTS reis_lubatud (worker_id INTEGER PRIMARY KEY, lisatud TIMESTAMPTZ DEFAULT NOW())' }
+  reis:      { tabel: 'reis_lubatud',  loo: 'CREATE TABLE IF NOT EXISTS reis_lubatud (worker_id INTEGER PRIMARY KEY, lisatud TIMESTAMPTZ DEFAULT NOW())' },
+  kell:      { tabel: 'kell_lubatud',  loo: 'CREATE TABLE IF NOT EXISTS kell_lubatud (worker_id INTEGER PRIMARY KEY, lisatud TIMESTAMPTZ DEFAULT NOW())' }
 };
 async function eraeluTabelid() {
   for (const m of Object.values(ERAELU_OIGUSED)) if (m.loo) await pool.query(m.loo);
@@ -100,6 +101,7 @@ router.get('/inimesed', noudaAdmin, async (req, res) => {
               EXISTS(SELECT 1 FROM pere_lubatud x WHERE x.worker_id = w.id) AS pere,
               EXISTS(SELECT 1 FROM kj_lubatud x WHERE x.worker_id = w.id) AS kulujagaja,
               EXISTS(SELECT 1 FROM reis_lubatud x WHERE x.worker_id = w.id) AS reis,
+              EXISTS(SELECT 1 FROM kell_lubatud x WHERE x.worker_id = w.id) AS kell,
               (SELECT COUNT(*)::int FROM tookirjed t WHERE t.worker_id = w.id) AS tookirjeid
        FROM workers w
        WHERE w.aktiivne = true AND COALESCE(w.arhiveeritud,false) = false AND w.id <> 17

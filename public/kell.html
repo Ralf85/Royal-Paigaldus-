@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0E2A1F">
+<title>Pokkerikell</title>
+<link rel="icon" href="/icons/pokker-192.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --bg: #0B1A14; --kaart: #12271E; --joon: rgba(255,255,255,0.08); --tekst: #E9F2EC; --hall: #8FA79A; --kuld: #E7C36A; --roh: #2F8F5B; --pun: #E0565B; }
+  html, body { background: var(--bg); color: var(--tekst); font-family: -apple-system, "Segoe UI", Roboto, sans-serif; min-height: 100%; }
+  body { padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+  a { color: var(--kuld); text-decoration: none; }
+  .ylal { display: flex; justify-content: space-between; align-items: center; gap: 10px; max-width: 900px; margin: 0 auto 16px; }
+  .ylal a { font-weight: 700; font-size: 14px; }
+  h1 { font-size: 22px; letter-spacing: 0.5px; }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  .kaart { background: var(--kaart); border: 1px solid var(--joon); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  .hall { color: var(--hall); font-size: 13px; }
+  .nupp { font: inherit; font-weight: 700; font-size: 15px; border: 1px solid var(--joon); background: rgba(255,255,255,0.05); color: var(--tekst); border-radius: 12px; padding: 11px 16px; cursor: pointer; }
+  .nupp:active { transform: scale(0.98); }
+  .nupp.pea { background: var(--kuld); color: #2A1E00; border-color: var(--kuld); }
+  .nupp.roh { background: var(--roh); border-color: var(--roh); color: #fff; }
+  .nupp.ohtlik { color: var(--pun); }
+  .nupud { display: flex; flex-wrap: wrap; gap: 8px; }
+  input, select { font: inherit; font-size: 16px; background: rgba(0,0,0,0.3); border: 1px solid var(--joon); color: var(--tekst); border-radius: 10px; padding: 9px 10px; width: 100%; }
+  label { font-size: 12px; font-weight: 700; color: var(--hall); display: block; margin-bottom: 4px; }
+  .rida2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .list a.k { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-top: 1px solid var(--joon); color: var(--tekst); }
+  .list a.k:first-child { border-top: 0; }
+  .list b { font-size: 17px; }
+  .silt { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: rgba(231,195,106,0.15); color: var(--kuld); }
+  .silt.jookseb { background: rgba(47,143,91,0.2); color: #6EE7A1; }
+  /* Kell */
+  .kell { text-align: center; padding: 22px 12px; }
+  .kell .level { font-size: 14px; font-weight: 800; letter-spacing: 3px; color: var(--hall); text-transform: uppercase; }
+  .kell .aeg { font-size: clamp(64px, 20vw, 180px); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; margin: 8px 0; letter-spacing: -2px; }
+  .kell .aeg.paus { color: #7DD3FC; }
+  .kell .aeg.lopp { color: var(--pun); }
+  .kell .blindid { font-size: clamp(30px, 8vw, 72px); font-weight: 800; color: var(--kuld); font-variant-numeric: tabular-nums; }
+  .kell .ante { font-size: clamp(16px, 3.5vw, 28px); color: var(--hall); margin-top: 4px; }
+  .kell .jarg { display: flex; justify-content: center; gap: 28px; margin-top: 18px; flex-wrap: wrap; font-size: clamp(14px, 3vw, 22px); color: var(--hall); }
+  .kell .jarg b { color: var(--tekst); }
+  .juht { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .juht .suur { grid-column: 1 / -1; font-size: 20px; padding: 16px; }
+  .str { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .str th { text-align: left; color: var(--hall); font-size: 11px; text-transform: uppercase; padding: 6px 4px; }
+  .str td { padding: 4px; }
+  .str input { padding: 7px 6px; font-size: 15px; }
+  .str tr.paus td:first-child { color: #7DD3FC; font-weight: 700; }
+  .str tr.praegu { background: rgba(231,195,106,0.08); }
+  .x { background: none; border: 0; color: var(--hall); font-size: 18px; cursor: pointer; padding: 4px 8px; }
+  #teade { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: #F4F4F4; color: #111; padding: 10px 16px; border-radius: 12px; font-weight: 700; font-size: 14px; z-index: 9; }
+  /* TV */
+  body.tv { padding: 0; overflow: hidden; }
+  body.tv .kell { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }
+  body.tv .kell .aeg { font-size: 26vw; }
+  body.tv .kell .blindid { font-size: 9vw; }
+  body.tv .kell .level { font-size: 2.2vw; }
+  body.tv .kell .ante { font-size: 2.6vw; }
+  body.tv .kell .jarg { font-size: 2.6vw; gap: 4vw; }
+  body.tv .nimi { font-size: 1.6vw; }
+  body.tv .nimi { position: fixed; top: 18px; left: 24px; color: var(--hall); font-weight: 700; letter-spacing: 1px; }
+  .heli { position: fixed; bottom: 18px; right: 18px; }
+</style>
+</head>
+<body>
+<div id="app"><div class="wrap hall">Laadin…</div></div>
+<div id="teade" role="status" hidden></div>
+<script>
+(function () {
+'use strict';
+// Režiim aadressi järgi: /kell (nimekiri), /kell/<id> (juhtpult), /kell/tv/<võti> (TV, ainult vaatamine)
+var tee = location.pathname.replace(/\/+$/, ''), m;
+var S = {};
+if ((m = tee.match(/^\/kell\/tv\/([a-f0-9]{32})$/))) { S.reziim = 'tv'; S.voti = m[1]; }
+else if ((m = tee.match(/^\/kell\/(\d+)$/))) { S.reziim = 'juht'; S.id = Number(m[1]); }
+else S.reziim = 'nimekiri';
+var app = document.getElementById('app');
+function $(s) { return document.querySelector(s); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function teade(t) { var e = $('#teade'); e.textContent = t; e.hidden = false; clearTimeout(teade.t); teade.t = setTimeout(function () { e.hidden = true; }, 2500); }
+function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+// Korraldaja võti: töötaja/pereliikme lehelt (?kui=tootaja) tema konto, muidu admini sisselogimine
+var KUI_TOOTAJA = (function () {
+  var q = /[?&]kui=tootaja\b/.test(location.search);
+  try { if (q) sessionStorage.setItem('kellKui', 'tootaja'); return q || sessionStorage.getItem('kellKui') === 'tootaja' || (!ls('adminToken') && !!ls('workerToken')); } catch (e) { return q; }
+})();
+function api(t, meetod, keha) {
+  var h = { 'Content-Type': 'application/json' };
+  if (S.reziim !== 'tv') h['x-session-token'] = ls(KUI_TOOTAJA ? 'workerToken' : 'adminToken') || '';
+  return fetch('/api/kell' + t, { method: meetod || 'GET', headers: h, body: keha ? JSON.stringify(keha) : undefined }).then(function (r) {
+    if (r.status === 401 && S.reziim !== 'tv') { location = KUI_TOOTAJA ? '/' : '/admin-login?tagasi=' + encodeURIComponent(location.pathname); return new Promise(function () {}); }
+    return r.json().catch(function () { return { ok: false, veateade: 'Serveri viga' }; });
+  }, function () { return { ok: false, veateade: 'Ühendus puudub' }; });
+}
+var tagasiLink = KUI_TOOTAJA ? '<a href="/tootaja">← Avaleht</a>' : '<a href="/admin">← Admin</a>';
+function arv(n) { return Number(n || 0).toLocaleString('et-EE'); }
+function mmss(ms) { var s = Math.ceil(Math.max(0, ms) / 1000), h = Math.floor(s / 3600), mi = Math.floor((s % 3600) / 60), se = s % 60; return (h ? h + ':' + String(mi).padStart(2, '0') : mi) + ':' + String(se).padStart(2, '0'); }
+
+// ── Heli (levelivahetus) ──
+var heliCtx = null;
+function lubaHeli() { try { heliCtx = heliCtx || new (window.AudioContext || window.webkitAudioContext)(); heliCtx.resume(); } catch (e) {} }
+function piiks(kord) {
+  if (!heliCtx) return;
+  for (var i = 0; i < (kord || 1); i++) {
+    var o = heliCtx.createOscillator(), g = heliCtx.createGain(), t0 = heliCtx.currentTime + i * 0.35;
+    o.frequency.value = 880; o.connect(g); g.connect(heliCtx.destination);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.4, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
+    o.start(t0); o.stop(t0 + 0.32);
+  }
+}
+
+// ── Kella kuvamine (ühine juhtpuldile ja TV-le). Aeg arvutatakse kohapeal serveri "lopp" järgi. ──
+var K = { info: null, struktuur: [], nihe: 0, eelIdx: null };
+function seaInfo(struktuur, info) {
+  K.struktuur = struktuur; K.info = info; K.nihe = info.nuud - Date.now();
+}
+// Kui level saab kohapeal läbi enne järgmist päringut, liigume ise edasi (sama loogika mis serveris)
+function hetk() {
+  var i = K.info; if (!i) return null;
+  var st = K.struktuur, k = Object.assign({}, i.kell), nuud = Date.now() + K.nihe;
+  if (k.jookseb) {
+    var kaitse = 0;
+    while (nuud >= k.lopp && kaitse++ < 200) {
+      if (k.idx >= st.length - 1) { k.jookseb = false; k.jaak = 0; break; }
+      k.idx++; k.lopp += Math.round((st[k.idx].min || 15) * 60000);
+    }
+  }
+  var jaak = k.jookseb ? Math.max(0, k.lopp - nuud) : Math.max(0, k.jaak || 0);
+  var el = st[k.idx] || null, jarg = null, pausini = null, level = 0;
+  for (var a = k.idx + 1; a < st.length; a++) if (!st[a].paus) { jarg = st[a]; break; }
+  if (el && !el.paus) { var s = jaak; for (var b = k.idx + 1; b < st.length; b++) { if (st[b].paus) { pausini = s; break; } s += Math.round((st[b].min || 15) * 60000); } }
+  for (var c = 0; c <= k.idx && c < st.length; c++) if (!st[c].paus) level++;
+  return { k: k, jaak: jaak, el: el, jarg: jarg, pausini: pausini, level: level, levelid: st.filter(function (x) { return !x.paus; }).length };
+}
+function kellHtml() {
+  return '<div class="kell"><div class="level" id="k-level"></div><div class="aeg" id="k-aeg">–:––</div>'
+    + '<div class="blindid" id="k-blindid"></div><div class="ante" id="k-ante"></div>'
+    + '<div class="jarg"><span>Järgmine: <b id="k-jarg">–</b></span><span id="k-pausini-w">Pausini: <b id="k-pausini">–</b></span></div></div>';
+}
+function joonista() {
+  var h = hetk(); if (!h || !$('#k-aeg')) return;
+  if (K.eelIdx !== null && h.k.idx !== K.eelIdx) piiks(h.el && h.el.paus ? 2 : 3);
+  if (h.k.jookseb && h.jaak > 0 && h.jaak <= 60000 && K.eelJaak > 60000) piiks(1);   // 1 minut jäänud
+  K.eelIdx = h.k.idx; K.eelJaak = h.jaak;
+  var el = h.el;
+  $('#k-level').textContent = !el ? '' : el.paus ? 'Paus' : 'Level ' + h.level + ' / ' + h.levelid + (h.k.jookseb ? '' : ' · peatatud');
+  var a = $('#k-aeg'); a.textContent = mmss(h.jaak);
+  a.className = 'aeg' + (el && el.paus ? ' paus' : '') + (h.jaak <= 60000 && el && !el.paus ? ' lopp' : '');
+  $('#k-blindid').textContent = !el ? '' : el.paus ? '☕' : arv(el.sb) + ' / ' + arv(el.bb);
+  $('#k-ante').textContent = el && !el.paus && el.ante ? 'Ante ' + arv(el.ante) : '';
+  $('#k-jarg').textContent = h.jarg ? arv(h.jarg.sb) + ' / ' + arv(h.jarg.bb) + (h.jarg.ante ? ' (ante ' + arv(h.jarg.ante) + ')' : '') : '—';
+  $('#k-pausini-w').style.display = h.pausini === null ? 'none' : '';
+  if (h.pausini !== null) $('#k-pausini').textContent = mmss(h.pausini);
+  var nupp = $('#j-start'); if (nupp) { nupp.textContent = h.k.jookseb ? '⏸ Peata' : '▶ Start'; nupp.className = 'nupp suur ' + (h.k.jookseb ? '' : 'roh'); }
+  $$('.str tr[data-i]').forEach(function (tr) { tr.classList.toggle('praegu', Number(tr.dataset.i) === h.k.idx); });
+}
+function $$(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+setInterval(joonista, 250);
+
+// ── NIMEKIRI ──
+async function nimekiri() {
+  var [d, ml] = await Promise.all([api('/'), api('/mallid')]);
+  if (!d.ok) { app.innerHTML = '<div class="wrap kaart">' + esc(d.veateade) + '</div>'; return; }
+  app.innerHTML = '<div class="ylal">' + tagasiLink + '<span></span></div><div class="wrap"><h1 style="margin-bottom:14px">♠️ Pokkerikell</h1>'
+    + '<div class="kaart list">' + (d.kellad.map(function (k) {
+        var jookseb = k.info.kell.jookseb;
+        return '<a class="k" href="/kell/' + k.id + '"><span><b>' + esc(k.nimi) + '</b><br><span class="hall">' + k.info.levelid + ' levelit</span></span><span class="silt' + (jookseb ? ' jookseb' : '') + '">' + (jookseb ? 'käib · L' + k.info.level : 'ootel') + '</span></a>';
+      }).join('') || '<div class="hall">Kellasid veel pole. Loo esimene allpool.</div>') + '</div>'
+    + '<div class="kaart"><h2 style="font-size:17px;margin-bottom:12px">+ Uus kell</h2><div class="rida2"><div><label>Nimi</label><input id="u-nimi" maxlength="80" placeholder="nt Reede pokker"></div>'
+    + '<div><label>Blindide struktuur</label><select id="u-mall">' + ml.mallid.map(function (m) { return '<option value="' + m.voti + '"' + (m.voti === 'tavaline' ? ' selected' : '') + '>' + esc(m.nimi) + '</option>'; }).join('') + '</select></div></div>'
+    + '<button class="nupp pea" id="u-loo">Loo kell</button><p class="hall" style="margin-top:10px">Levelid ja blindid saad pärast loomist muuta. Kellal on oma TV-link, mida saab avada teleris või teises telefonis.</p></div></div>';
+  $('#u-loo').onclick = async function () {
+    var r = await api('/', 'POST', { nimi: $('#u-nimi').value, mall: $('#u-mall').value });
+    if (r.ok) location = '/kell/' + r.kell.id; else teade(r.veateade);
+  };
+}
+
+// ── JUHTPULT ──
+async function juht() {
+  var d = await api('/' + S.id);
+  if (!d.ok) { app.innerHTML = '<div class="ylal"><a href="/kell">← Kellad</a></div><div class="wrap kaart">' + esc(d.veateade) + '</div>'; return; }
+  var k = d.kell; S.kell = k;
+  seaInfo(k.struktuur, k.info);
+  var tvUrl = location.origin + '/kell/tv/' + k.tv_voti;
+  app.innerHTML = '<div class="ylal"><a href="/kell">← Kellad</a><b>' + esc(k.nimi) + '</b></div><div class="wrap">'
+    + '<div class="kaart">' + kellHtml() + '<div class="juht">'
+    + '<button class="nupp suur roh" id="j-start">▶ Start</button>'
+    + '<button class="nupp" data-t="eelmine">⏮ Eelmine</button><button class="nupp" data-t="algusesse">↺ Leveli algus</button><button class="nupp" data-t="jargmine">Järgmine ⏭</button>'
+    + '<button class="nupp" data-t="lisa" data-s="-60">−1 min</button><button class="nupp" data-t="lisa" data-s="60">+1 min</button><button class="nupp ohtlik" data-t="nulli">Nulli kell</button>'
+    + '</div></div>'
+    + '<div class="kaart"><h2 style="font-size:16px;margin-bottom:6px">📺 TV-link</h2><p class="hall" style="margin-bottom:10px">Ava teleris, arvutis või teises telefonis — näitab ainult seda kella, muuta ei saa.</p>'
+    + '<div class="nupud"><button class="nupp pea" id="tv-kop">Kopeeri link</button><a class="nupp" target="_blank" href="' + esc(tvUrl) + '">Ava</a><button class="nupp ohtlik" id="tv-uus">Uus link</button></div></div>'
+    + '<div class="kaart"><h2 style="font-size:16px;margin-bottom:10px">Levelid ja blindid</h2><div class="rida2"><div><label>Kella nimi</label><input id="s-nimi" maxlength="80" value="' + esc(k.nimi) + '"></div><div></div></div>'
+    + '<div style="overflow-x:auto"><table class="str"><thead><tr><th></th><th>Small</th><th>Big</th><th>Ante</th><th>Min</th><th></th></tr></thead><tbody id="s-read"></tbody></table></div>'
+    + '<div class="nupud" style="margin-top:10px"><button class="nupp" id="s-level">+ Level</button><button class="nupp" id="s-paus">+ Paus</button><button class="nupp pea" id="s-salv">Salvesta</button></div>'
+    + '<p class="hall" style="margin-top:8px">Käiva kella level jääb samaks; muutused kehtivad kohe.</p></div>'
+    + '<div class="kaart"><button class="nupp ohtlik" id="k-kust">Kustuta kell</button></div></div>';
+  S.read = JSON.parse(JSON.stringify(k.struktuur));
+  joonistaRead(); joonista();
+  $('#j-start').onclick = function () { lubaHeli(); var h = hetk(); tegevus(h && h.k.jookseb ? 'peata' : 'start'); };
+  $$('[data-t]').forEach(function (b) { b.onclick = function () {
+    lubaHeli();
+    if (b.dataset.t === 'nulli' && !confirm('Nullin kella? Kell läheb tagasi esimese leveli algusesse.')) return;
+    tegevus(b.dataset.t, Number(b.dataset.s || 0));
+  }; });
+  $('#tv-kop').onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(tvUrl) : Promise.reject()).then(function () { teade('TV-link kopeeritud'); }, function () { prompt('Kopeeri link:', tvUrl); }); };
+  $('#tv-uus').onclick = async function () { if (!confirm('Teen uue TV-lingi? Vana link lakkab kohe töötamast.')) return; var r = await api('/' + S.id + '/uus-link', 'POST', {}); teade(r.ok ? 'Uus link tehtud' : r.veateade); if (r.ok) juht(); };
+  $('#s-level').onclick = function () { var vii = S.read.filter(function (x) { return !x.paus; }).pop() || { sb: 25, bb: 50, min: 15 }; S.read.push({ sb: vii.sb * 2, bb: vii.bb * 2, ante: vii.ante ? vii.ante * 2 : 0, min: vii.min }); joonistaRead(); };
+  $('#s-paus').onclick = function () { S.read.push({ paus: true, min: 10 }); joonistaRead(); };
+  $('#s-salv').onclick = async function () {
+    var r = await api('/' + S.id, 'PUT', { nimi: $('#s-nimi').value, struktuur: S.read });
+    teade(r.ok ? 'Salvestatud' : r.veateade); if (r.ok) laeKell();
+  };
+  $('#k-kust').onclick = async function () { if (!confirm('Kustutan kella „' + k.nimi + '“? Tagasi ei saa.')) return; var r = await api('/' + S.id, 'DELETE'); if (r.ok) location = '/kell'; else teade(r.veateade); };
+  clearInterval(S.poll); S.poll = setInterval(laeKell, 5000);
+}
+function joonistaRead() {
+  var lv = 0;
+  $('#s-read').innerHTML = S.read.map(function (x, i) {
+    if (x.paus) return '<tr class="paus" data-i="' + i + '"><td>Paus</td><td colspan="3"></td><td><input data-i="' + i + '" data-v="min" inputmode="decimal" value="' + x.min + '"></td><td><button class="x" data-del="' + i + '">✕</button></td></tr>';
+    lv++;
+    return '<tr data-i="' + i + '"><td class="hall">' + lv + '</td>' + ['sb', 'bb', 'ante', 'min'].map(function (v) { return '<td><input data-i="' + i + '" data-v="' + v + '" inputmode="decimal" value="' + (x[v] || 0) + '"></td>'; }).join('') + '<td><button class="x" data-del="' + i + '">✕</button></td></tr>';
+  }).join('');
+  $$('#s-read input').forEach(function (inp) { inp.oninput = function () { S.read[inp.dataset.i][inp.dataset.v] = Number(String(inp.value).replace(',', '.')) || 0; }; });
+  $$('#s-read [data-del]').forEach(function (b) { b.onclick = function () { S.read.splice(Number(b.dataset.del), 1); joonistaRead(); }; });
+}
+async function tegevus(t, sek) {
+  var r = await api('/' + S.id + '/kell', 'POST', { tegevus: t, sekundid: sek });
+  if (!r.ok) { teade(r.veateade); return; }
+  K.eelIdx = null; seaInfo(K.struktuur, r.info); joonista();
+}
+async function laeKell() {
+  var d = await api('/' + S.id); if (!d.ok) return;
+  var muutus = JSON.stringify(d.kell.struktuur) !== JSON.stringify(K.struktuur);
+  seaInfo(d.kell.struktuur, d.kell.info);
+  if (muutus && document.activeElement && document.activeElement.tagName !== 'INPUT') { S.read = JSON.parse(JSON.stringify(d.kell.struktuur)); joonistaRead(); }
+}
+
+// ── TV ──
+async function tv() {
+  document.body.classList.add('tv');
+  async function lae() {
+    var d = await fetch('/api/kell/tv/' + S.voti, { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return null; });
+    if (!d) return;
+    if (!d.ok) { app.innerHTML = '<div class="wrap kaart" style="margin-top:20vh">' + esc(d.veateade) + '</div>'; clearInterval(S.poll); return; }
+    if (!$('#k-aeg')) app.innerHTML = '<div class="nimi">' + esc(d.nimi) + '</div>' + kellHtml() + '<button class="nupp heli" id="heli">🔇 Luba heli</button>';
+    var hb = $('#heli'); if (hb) hb.onclick = function () { lubaHeli(); piiks(1); hb.remove(); };
+    document.title = d.nimi + ' — Pokkerikell';
+    seaInfo(d.struktuur, d.info);
+  }
+  await lae(); S.poll = setInterval(lae, 3000);
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {}
+}
+
+if (S.reziim === 'tv') tv(); else if (S.reziim === 'juht') juht(); else nimekiri();
+})();
+</script>
+</body>
+</html>

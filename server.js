@@ -167,6 +167,11 @@ app.use('/api/remont', require('./routes/remont'));
 // TELJE POKKER — sõpruskonna pokkeriturniirid: turniirikell, TV-vaade, hooaja punktid ja statistika.
 // Oma tabelid (pokker_*), oma klubi-PIN (vaatamine) ja admin-PIN (juhtimine), vt routes/pokker.js.
 app.use('/api/pokker', require('./routes/pokker'));
+// POKKERIKELL PEREDELE — lihtne turniirikell ja blindid (ei puuduta TELJE POKKERit). Korraldaja /kell (kell_lubatud),
+// TV/vaataja /kell/tv/<salajane võti>. Oma tabel pk_kellad, vt routes/kell.js.
+const kell = require('./routes/kell');
+app.use('/api/kell', kell);
+app.get(['/kell', '/kell/:id(\\d+)', '/kell/tv/:voti([a-f0-9]{32})'], kell.leht);
 // KAUBIK — sõidupäevik (algnäit/lõpunäit, AI loeb spidomeetri pildilt). Tulu = päevatasu + km × km-hind.
 // Ligipääs ainult kaubik_lubatud töötajatele (algul ainult Ralf), vt routes/kaubik.js.
 app.use('/api/kaubik', require('./routes/kaubik'));
