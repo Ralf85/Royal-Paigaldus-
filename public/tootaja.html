@@ -816,17 +816,18 @@
         + '<div class="emp-tunnid-sub">koosta ja mängi</div></a>';
     }
 
-    // MIS MEIL PUUDU ON? — pere poenimekiri. Plaat ainult pere liikmetele (kutselingiga liitunud konto).
+    // KULINAARIA — pere poenimekiri. Plaat pere liikmetele ja kontodele, kellele admin on Kulinaaria lubanud.
     async function kontrolliPere() {
-      try { var v = await api('/api/pere/kontroll'); perePuudu = (v && v.liige) ? (v.osta || 0) : null; } catch(e) { perePuudu = null; }
+      // Pere liige -> „osta veel N“; Kulinaaria lubatud, aga kööki pole veel -> „loo köök“
+      try { var v = await api('/api/pere/kontroll'); perePuudu = (v && v.liige) ? (v.osta || 0) : ((v && v.lubatud) ? 'uus' : null); } catch(e) { perePuudu = null; }
     }
     function pereKaartHtml(extraAttr) {
       if (perePuudu === null) return '';
       return '<a class="emp-card pere" href="/pere" ' + (extraAttr || '') + '>'
         + '<div class="emp-logo pere"><span style="font-size:18px">🧺</span></div>'
         + '<div class="emp-label pere">KULINAARIA</div>'
-        + '<div class="emp-tunnid">' + (perePuudu > 0 ? perePuudu : '✓') + '</div>'
-        + '<div class="emp-tunnid-sub">' + (perePuudu > 0 ? 'osta veel' : 'poenimekiri') + '</div></a>';
+        + '<div class="emp-tunnid">' + (perePuudu === 'uus' ? '＋' : (perePuudu > 0 ? perePuudu : '✓')) + '</div>'
+        + '<div class="emp-tunnid-sub">' + (perePuudu === 'uus' ? 'loo oma köök' : (perePuudu > 0 ? 'osta veel' : 'poenimekiri')) + '</div></a>';
     }
 
     async function kontrolliPadel() {

@@ -1,7 +1,11 @@
 // routes/pere.js — „MIS MEIL PUUDU ON?“: pere poenimekiri, koduvaru ja õhtusöögi soovitused.
 //
 //  * Oma tabelid (pere_*). Ei puuduta Arveid, töölauda ega teisi mooduleid.
-//  * Kasutaja = olemasolev Royal konto: töötaja PIN-konto (kasutaja 'w<id>') või admin (kasutaja 'admin').
+//  * Kasutaja = olemasolev Royal konto: töötaja PIN-konto (kasutaja 'w<id>') või admin (kasutaja 'admin'),
+//    VÕI lingiga liitunud pereliige ilma kontota (kasutaja 'k<juhuslik>'): avab kutselingi, kirjutab nime,
+//    köögi omanik vajutab „Luba“ -> telefon saab oma köögi seansi (päis x-pere-seanss). Royali tööosa ta ei näe.
+//  * Oma köögi saab luua admin ja töötaja, kellele admin on Kulinaaria lubanud (pere_lubatud). Admin EI näe
+//    teiste köökide sisu — ainult nimekirja (köögi nimi, omanik, liikmete arv).
 //  * Leibkond: admin loob, omanik kopeerib kutselingi /pere/kutse/<võti>. Teine täiskasvanu avab lingi,
 //    logib oma kontoga sisse ja liitub. Link üksi ligipääsu ei anna — IGA lugemine ja muudatus kontrollib
 //    serveris, kas kasutaja on selle leibkonna liige (noudaLiige). Omanik saab kutse tühistada ja liikme eemaldada.
@@ -183,6 +187,27 @@ async function looTabelid() {
       subscription TEXT NOT NULL,
       loodud TIMESTAMPTZ DEFAULT NOW()
     );
+    CREATE TABLE IF NOT EXISTS pere_lubatud (                   -- töötajad, kes võivad luua oma köögi (nagu vk_lubatud)
+      worker_id INTEGER PRIMARY KEY,
+      lisatud TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS pere_taotlused (                 -- lingiga liitumise soov, ootab köögi omaniku „Luba“
+      id SERIAL PRIMARY KEY,
+      leibkond_id INTEGER NOT NULL REFERENCES pere_leibkonnad(id) ON DELETE CASCADE,
+      nimi VARCHAR(60) NOT NULL,
+      voti_rasi VARCHAR(64) NOT NULL UNIQUE,                    -- liituja telefon küsib selle võtmega, kas lubati
+      olek VARCHAR(10) NOT NULL DEFAULT 'ootel',                -- 'ootel' | 'lubatud' | 'keelatud'
+      liige_id INTEGER,
+      seanss TEXT,                                              -- antakse liitujale ÜKS kord kätte, siis kustutatakse
+      loodud TIMESTAMPTZ DEFAULT NOW(),
+      otsustatud TIMESTAMPTZ
+    );
+    CREATE TABLE IF NOT EXISTS pere_seansid (                   -- lingiga liitunud pereliikme telefon
+      token_rasi VARCHAR(64) PRIMARY KEY,
+      liige_id INTEGER NOT NULL REFERENCES pere_liikmed(id) ON DELETE CASCADE,
+      loodud TIMESTAMPTZ DEFAULT NOW(),
+      viimati TIMESTAMPTZ DEFAULT NOW()
+    );
     CREATE TABLE IF NOT EXISTS pere_plaan (                     -- nädalamenüü: road, mida plaanime teha
       id SERIAL PRIMARY KEY,
       leibkond_id INTEGER NOT NULL REFERENCES pere_leibkonnad(id) ON DELETE CASCADE,
@@ -215,10 +240,29 @@ function loendVoi(v, n) {
   return P.loend(v).map(x => tekst(x, 60)).filter(Boolean).slice(0, n || 30);
 }
 
-function kasutaja(req) {
+const SEANSS_PAEVI = 365;
+const rasi = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+async function kasutaja(req) {
   if (req.session && req.session.isAdmin) return { kasutaja: 'admin', nimi: 'Admin' };
-  if (req.session && req.session.workerId) return { kasutaja: 'w' + req.session.workerId, nimi: req.session.workerNimi || 'Pereliige' };
+  if (req.session && req.session.workerId) return { kasutaja: 'w' + req.session.workerId, nimi: req.session.workerNimi || 'Pereliige', workerId: req.session.workerId };
+  // Lingiga liitunud pereliige (ilma Royal kontota)
+  const t = req.headers['x-pere-seanss'] || req.query._pere;
+  if (t && /^[a-f0-9]{64}$/.test(String(t))) {
+    const r = await pool.query(`SELECT s.token_rasi, l.kasutaja, l.nimi FROM pere_seansid s JOIN pere_liikmed l ON l.id=s.liige_id
+      WHERE s.token_rasi=$1 AND s.viimati > NOW() - INTERVAL '${SEANSS_PAEVI} days'`, [rasi(t)]);
+    if (r.rows.length) {
+      pool.query(`UPDATE pere_seansid SET viimati=NOW() WHERE token_rasi=$1 AND viimati < NOW() - INTERVAL '1 day'`, [r.rows[0].token_rasi]).catch(() => {});
+      return { kasutaja: r.rows[0].kasutaja, nimi: r.rows[0].nimi, kerge: true, seanss: r.rows[0].token_rasi };
+    }
+  }
   return null;
+}
+async function voibLuua(kas) {
+  if (!kas || kas.kerge) return false;
+  if (kas.kasutaja === 'admin') return true;
+  if (!kas.workerId) return false;
+  const r = await pool.query('SELECT 1 FROM pere_lubatud l JOIN workers w ON w.id=l.worker_id WHERE l.worker_id=$1 AND w.aktiivne=true', [kas.workerId]);
+  return r.rows.length > 0;
 }
 async function liikmesus(kas) {
   if (!kas) return null;
@@ -227,14 +271,14 @@ async function liikmesus(kas) {
      FROM pere_liikmed l JOIN pere_leibkonnad k ON k.id=l.leibkond_id WHERE l.kasutaja=$1`, [kas.kasutaja]);
   return r.rows[0] || null;
 }
-function noudaKonto(req, res, next) {
-  req.kasutaja = kasutaja(req);
+async function noudaKonto(req, res, next) {
+  req.kasutaja = await kasutaja(req);
   if (!req.kasutaja) return res.status(401).json({ ok: false, veateade: 'Palun logi sisse' });
   next();
 }
 // Kontroll IGA lugemise ja muudatuse juures: kas see konto on pere liige. Kutselink üksi ei piisa.
 async function noudaLiige(req, res, next) {
-  req.kasutaja = kasutaja(req);
+  req.kasutaja = await kasutaja(req);
   if (!req.kasutaja) return res.status(401).json({ ok: false, veateade: 'Palun logi sisse' });
   req.liige = await liikmesus(req.kasutaja);
   if (!req.liige) return res.status(403).json({ ok: false, veateade: 'Sa ei ole selle pere liige', pole_liige: true });
@@ -280,10 +324,10 @@ router.get('/voog', noudaLiige, (req, res) => {
 // ── KONTO, LEIBKOND, KUTSED ─────────────────────────────────────────────
 // Avalehe kaardi jaoks: kas näidata „Mis meil puudu on?“ plaati
 router.get('/kontroll', async (req, res) => {
-  const kas = kasutaja(req);
+  const kas = await kasutaja(req);
   if (!kas) return res.json({ ok: true, lubatud: false });
   const l = await liikmesus(kas);
-  if (!l) return res.json({ ok: true, lubatud: kas.kasutaja === 'admin', liige: false });
+  if (!l) return res.json({ ok: true, lubatud: await voibLuua(kas), liige: false });
   const r = await pool.query('SELECT COUNT(*)::int AS n FROM pere_kaubad WHERE leibkond_id=$1 AND NOT kustutatud AND NOT ostetud', [l.leibkond_id]);
   res.json({ ok: true, lubatud: true, liige: true, osta: r.rows[0].n });
 });
@@ -300,18 +344,18 @@ async function liikmedJaKutse(lk, omanik) {
 
 router.get('/mina', noudaKonto, async (req, res) => {
   const l = await liikmesus(req.kasutaja);
-  if (!l) return res.json({ ok: true, konto: req.kasutaja, liige: null, saab_luua: req.kasutaja.kasutaja === 'admin' });
+  if (!l) return res.json({ ok: true, konto: { kasutaja: req.kasutaja.kasutaja, nimi: req.kasutaja.nimi, kerge: !!req.kasutaja.kerge }, liige: null, saab_luua: await voibLuua(req.kasutaja) });
   const lk = await liikmedJaKutse(l.leibkond_id, l.roll === 'omanik');
-  res.json({ ok: true, konto: req.kasutaja, liige: { id: l.liige_id, nimi: l.nimi, roll: l.roll },
-    leibkond: { id: l.leibkond_id, nimi: l.leibkonna_nimi }, liikmed: lk.liikmed.map(x => ({ id: x.id, nimi: x.nimi, roll: x.roll, mina: x.kasutaja === req.kasutaja.kasutaja })), kutse: lk.kutse });
+  res.json({ ok: true, konto: { kasutaja: req.kasutaja.kasutaja, nimi: req.kasutaja.nimi, kerge: !!req.kasutaja.kerge }, liige: { id: l.liige_id, nimi: l.nimi, roll: l.roll },
+    leibkond: { id: l.leibkond_id, nimi: l.leibkonna_nimi }, liikmed: lk.liikmed.map(x => ({ id: x.id, nimi: x.nimi, roll: x.roll, mina: x.kasutaja === req.kasutaja.kasutaja, lingiga: x.kasutaja.charAt(0) === 'k' })), kutse: lk.kutse });
 });
 
 // Pere loomine — praegu ainult admin (Ralf). Pere saab algusest peale väikese kontrollitud pereroogade valiku.
 router.post('/leibkond', noudaKonto, async (req, res) => {
-  if (req.kasutaja.kasutaja !== 'admin') return res.status(403).json({ ok: false, veateade: 'Pere saab luua admin' });
+  if (!(await voibLuua(req.kasutaja))) return res.status(403).json({ ok: false, veateade: 'Oma köögi loomiseks peab admin sulle Kulinaaria lubama' });
   if (await liikmesus(req.kasutaja)) return res.json({ ok: false, veateade: 'Sa oled juba pere liige' });
   const nimi = tekst(req.body.nimi, 80) || 'Meie pere';
-  const minuNimi = tekst(req.body.minu_nimi, 60) || 'Ralf';
+  const minuNimi = tekst(req.body.minu_nimi, 60) || tekst(req.kasutaja.nimi, 60) || 'Mina';
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
@@ -353,6 +397,111 @@ router.post('/kutse/:voti/liitu', noudaKonto, async (req, res) => {
   saada(lk, 'liikmed', {});
   res.json({ ok: true });
 });
+// ── Liitumine lingiga ILMA Royal kontota: nimi -> köögi omanik vajutab „Luba“ ──
+// Link üksi ligipääsu ei anna: telefon saab seansi alles pärast omaniku kinnitust.
+router.get('/kutse/:voti/info', async (req, res) => {
+  const k = await pool.query(`SELECT p.nimi FROM pere_kutsed k JOIN pere_leibkonnad p ON p.id=k.leibkond_id WHERE k.voti=$1 AND k.aktiivne`, [String(req.params.voti)]);
+  if (!k.rows.length) return res.json({ ok: false, aegunud: true, veateade: 'See kutse ei kehti enam. Küsi uus link.' });
+  res.json({ ok: true, pere: k.rows[0].nimi });
+});
+router.post('/kutse/:voti/taotle', async (req, res) => {
+  const k = await pool.query('SELECT leibkond_id FROM pere_kutsed WHERE voti=$1 AND aktiivne', [String(req.params.voti)]);
+  if (!k.rows.length) return res.json({ ok: false, aegunud: true, veateade: 'See kutse ei kehti enam. Küsi uus link.' });
+  const lk = k.rows[0].leibkond_id;
+  const nimi = tekst(req.body.nimi, 60);
+  if (!nimi) return res.json({ ok: false, veateade: 'Kirjuta oma nimi' });
+  const n = await pool.query(`SELECT COUNT(*)::int AS n FROM pere_taotlused WHERE leibkond_id=$1 AND loodud > NOW() - INTERVAL '24 hours'`, [lk]);
+  if (n.rows[0].n >= 15) return res.json({ ok: false, veateade: 'Liiga palju liitumissoove — proovi homme uuesti' });
+  const voti = crypto.randomBytes(24).toString('hex');
+  await pool.query('INSERT INTO pere_taotlused (leibkond_id, nimi, voti_rasi) VALUES ($1,$2,$3)', [lk, nimi, rasi(voti)]);
+  saada(lk, 'taotlus', { nimi });
+  teavitaOmanikku(lk, '🙋 ' + nimi + ' soovib liituda', 'Ava Kulinaaria → 👪 ja vajuta „Luba“ või „Keela“').catch(() => {});
+  res.json({ ok: true, voti });
+});
+// Liituja telefon küsib, kas lubati. Seanss antakse kätte ainult üks kord.
+router.get('/taotlus/:voti', async (req, res) => {
+  if (!/^[a-f0-9]{48}$/.test(String(req.params.voti))) return res.json({ ok: false, olek: 'puudub' });
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const t = await c.query(`SELECT t.*, p.nimi AS pere FROM pere_taotlused t JOIN pere_leibkonnad p ON p.id=t.leibkond_id WHERE t.voti_rasi=$1 FOR UPDATE`, [rasi(req.params.voti)]);
+    if (!t.rows.length) { await c.query('ROLLBACK'); return res.json({ ok: false, olek: 'puudub' }); }
+    const x = t.rows[0];
+    if (x.olek === 'ootel' && new Date(x.loodud).getTime() < Date.now() - 24 * 3600000) { await c.query('ROLLBACK'); return res.json({ ok: true, olek: 'aegunud' }); }
+    if (x.olek !== 'lubatud') { await c.query('ROLLBACK'); return res.json({ ok: true, olek: x.olek, pere: x.pere }); }
+    if (!x.seanss) { await c.query('ROLLBACK'); return res.json({ ok: true, olek: 'kasutatud' }); }
+    await c.query('UPDATE pere_taotlused SET seanss=NULL WHERE id=$1', [x.id]);
+    await c.query('COMMIT');
+    res.json({ ok: true, olek: 'lubatud', seanss: x.seanss, pere: x.pere });
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+});
+router.get('/taotlused', noudaLiige, noudaOmanik, async (req, res) => {
+  const [t, kerged] = await Promise.all([
+    pool.query(`SELECT id, nimi, loodud FROM pere_taotlused WHERE leibkond_id=$1 AND olek='ootel' AND loodud > NOW() - INTERVAL '24 hours' ORDER BY id`, [req.lk]),
+    pool.query(`SELECT id, nimi FROM pere_liikmed WHERE leibkond_id=$1 AND kasutaja LIKE 'k%' ORDER BY nimi`, [req.lk])
+  ]);
+  res.json({ ok: true, taotlused: t.rows, lingiga_liikmed: kerged.rows });
+});
+// „Luba“: uus liige või (telefoni vahetuse korral) seotakse olemasoleva lingiga liikmega — tema profiil ja lemmikud jäävad
+router.post('/taotlused/:id/luba', noudaLiige, noudaOmanik, async (req, res) => {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const t = await c.query(`SELECT * FROM pere_taotlused WHERE id=$1 AND leibkond_id=$2 AND olek='ootel' FOR UPDATE`, [parseInt(req.params.id, 10) || 0, req.lk]);
+    if (!t.rows.length) { await c.query('ROLLBACK'); return res.json({ ok: false, veateade: 'Seda soovi enam pole' }); }
+    let liigeId = parseInt(req.body.liige_id, 10) || 0;
+    if (liigeId) {
+      const l = await c.query(`SELECT id FROM pere_liikmed WHERE id=$1 AND leibkond_id=$2 AND kasutaja LIKE 'k%'`, [liigeId, req.lk]);
+      if (!l.rows.length) { await c.query('ROLLBACK'); return res.json({ ok: false, veateade: 'Liiget ei leitud' }); }
+    } else {
+      const l = await c.query(`INSERT INTO pere_liikmed (leibkond_id, kasutaja, nimi) VALUES ($1,$2,$3) RETURNING id`,
+        [req.lk, 'k' + crypto.randomBytes(8).toString('hex'), t.rows[0].nimi]);
+      liigeId = l.rows[0].id;
+    }
+    const seanss = crypto.randomBytes(32).toString('hex');
+    await c.query('INSERT INTO pere_seansid (token_rasi, liige_id) VALUES ($1,$2)', [rasi(seanss), liigeId]);
+    await c.query(`UPDATE pere_taotlused SET olek='lubatud', liige_id=$1, seanss=$2, otsustatud=NOW() WHERE id=$3`, [liigeId, seanss, t.rows[0].id]);
+    await c.query('COMMIT');
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+  saada(req.lk, 'liikmed', {});
+  res.json({ ok: true });
+});
+router.post('/taotlused/:id/keela', noudaLiige, noudaOmanik, async (req, res) => {
+  await pool.query(`UPDATE pere_taotlused SET olek='keelatud', otsustatud=NOW() WHERE id=$1 AND leibkond_id=$2 AND olek='ootel'`, [parseInt(req.params.id, 10) || 0, req.lk]);
+  saada(req.lk, 'liikmed', {});
+  res.json({ ok: true });
+});
+// Lingiga liige logib selles telefonis välja (seanss kustutatakse)
+router.delete('/seanss', noudaLiige, async (req, res) => {
+  if (req.kasutaja.seanss) await pool.query('DELETE FROM pere_seansid WHERE token_rasi=$1', [req.kasutaja.seanss]);
+  res.json({ ok: true });
+});
+
+// ── Admin: kes võivad luua oma köögi + köökide nimekiri (AINULT nimi, omanik ja liikmete arv — sisu admin ei näe) ──
+function noudaAdmin(req, res, next) {
+  if (!req.session || !req.session.isAdmin) return res.status(401).json({ ok: false, veateade: 'Admin õigused puuduvad' });
+  next();
+}
+router.get('/admin/lubatud', noudaAdmin, async (req, res) => {
+  const r = await pool.query(`SELECT w.id, w.nimi, EXISTS(SELECT 1 FROM pere_lubatud l WHERE l.worker_id=w.id) AS lubatud
+    FROM workers w WHERE w.aktiivne=true ORDER BY w.nimi`);
+  res.json({ ok: true, tootajad: r.rows });
+});
+router.post('/admin/lubatud/:workerId', noudaAdmin, async (req, res) => {
+  const wid = parseInt(req.params.workerId, 10) || 0;
+  if (!wid) return res.json({ ok: false, veateade: 'Vigane töötaja' });
+  if ((req.body || {}).lubatud) await pool.query('INSERT INTO pere_lubatud (worker_id) VALUES ($1) ON CONFLICT DO NOTHING', [wid]);
+  else await pool.query('DELETE FROM pere_lubatud WHERE worker_id=$1', [wid]);
+  res.json({ ok: true });
+});
+router.get('/admin/koogid', noudaAdmin, async (req, res) => {
+  const r = await pool.query(`SELECT p.id, p.nimi, to_char(p.loodud,'YYYY-MM-DD') AS loodud,
+      (SELECT COALESCE(w.nimi, o.nimi) FROM pere_liikmed o LEFT JOIN workers w ON o.kasutaja = 'w' || w.id WHERE o.leibkond_id=p.id AND o.roll='omanik' LIMIT 1) AS omanik,
+      (SELECT COUNT(*)::int FROM pere_liikmed l WHERE l.leibkond_id=p.id) AS liikmeid
+    FROM pere_leibkonnad p ORDER BY p.id`);
+  res.json({ ok: true, koogid: r.rows });
+});
+
 router.delete('/liikmed/:id', noudaLiige, noudaOmanik, async (req, res) => {
   const r = await pool.query(`DELETE FROM pere_liikmed WHERE id=$1 AND leibkond_id=$2 AND roll<>'omanik' RETURNING kasutaja`, [parseInt(req.params.id, 10) || 0, req.lk]);
   if (!r.rows.length) return res.json({ ok: false, veateade: 'Liiget ei leitud (pere loojat eemaldada ei saa)' });
@@ -412,6 +561,15 @@ async function saadaKogum(k) {
       if (e.statusCode === 404 || e.statusCode === 410) await pool.query('DELETE FROM pere_teavitused WHERE id=$1', [row.id]);
       else console.error('Pere teavitus ebaõnnestus:', e.statusCode || '', e.message);
     }
+  }
+}
+async function teavitaOmanikku(lk, pealkiri, sisu) {
+  const r = await pool.query(`SELECT t.id, t.subscription FROM pere_teavitused t JOIN pere_liikmed l ON l.kasutaja=t.kasutaja AND l.leibkond_id=t.leibkond_id
+    WHERE t.leibkond_id=$1 AND l.roll='omanik'`, [lk]);
+  for (const row of r.rows) {
+    let sub; try { sub = JSON.parse(row.subscription); } catch (e) { continue; }
+    try { await saadaPush(sub, { title: pealkiri, body: sisu, url: '/pere', tag: 'pere-taotlus' }); }
+    catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await pool.query('DELETE FROM pere_teavitused WHERE id=$1', [row.id]); }
   }
 }
 router.get('/teavitused/voti', noudaLiige, (req, res) => {

@@ -316,10 +316,11 @@
   // Kasutame olemasolevat Royal sisselogimist: admin (Ralf) või töötaja PIN-konto. Uut kontot ei looda.
   var KUTSE = (location.pathname.match(/^\/pere\/kutse\/([a-f0-9]{32})$/) || [])[1] || null;
   var TOKEN = '';
+  var PERE_SEANSS = '';     // lingiga liitunud pereliige (ilma Royal kontota)
   var mina = null;            // /mina vastus
   async function api(tee, seaded, aeg) {
     seaded = seaded || {};
-    seaded.headers = Object.assign({ 'x-session-token': TOKEN }, seaded.headers || {});
+    seaded.headers = Object.assign(TOKEN ? { 'x-session-token': TOKEN } : (PERE_SEANSS ? { 'x-pere-seanss': PERE_SEANSS } : {}), seaded.headers || {});
     if (seaded.json !== undefined) { seaded.headers['Content-Type'] = 'application/json'; seaded.body = JSON.stringify(seaded.json); delete seaded.json; }
     var ctrl = new AbortController(); var t = setTimeout(function () { ctrl.abort(); }, aeg || 15000);
     seaded.signal = ctrl.signal;
@@ -329,6 +330,8 @@
       var j = await r.json().catch(function () { return { ok: false, veateade: 'Vigane vastus' }; });
       j._s = r.status;
       if (r.status === 403 && j.pole_liige && mina && mina.liige) { naitaPoleLiige(); }
+      // Lingiga liige eemaldati köögist (seanss ei kehti) -> kustutame ja näitame, et ligipääsu pole
+      if (r.status === 401 && !TOKEN && PERE_SEANSS && mina && mina.liige) { localStorage.removeItem('pereSeanss'); PERE_SEANSS = ''; naitaPoleLiige(); }
       return j;
     } catch (e) { clearTimeout(t); return { ok: false, _vork: true, veateade: 'Võrguühendus puudub' }; }
   }
@@ -439,7 +442,7 @@
   function avaVoog() {
     if (voog) voog.close();
     if (!window.EventSource) return;
-    voog = new EventSource('/api/pere/voog?_token=' + encodeURIComponent(TOKEN));
+    voog = new EventSource('/api/pere/voog?' + (TOKEN ? '_token=' + encodeURIComponent(TOKEN) : '_pere=' + encodeURIComponent(PERE_SEANSS)));
     voog.addEventListener('tere', function () { vorkuOn = true; joonistaSunk(); saada(); laadiNimekiri(true); });
     voog.addEventListener('read', function (e) {
       var d = {}; try { d = JSON.parse(e.data); } catch (x) {}
@@ -454,12 +457,21 @@
     voog.addEventListener('tavalised', function () { laadiNimekiri(true); });
     voog.addEventListener('varu', function () { if (olek.varu !== null) laadiVaru(); });
     voog.addEventListener('maitsed', function () { if (olek.maitsed) laadiMaitsed(); });
-    voog.addEventListener('liikmed', function () { laadiMina(); });
+    voog.addEventListener('liikmed', function () { laadiMina(); kontrolliTaotlused(); });
+    voog.addEventListener('taotlus', function (e) {
+      var d = {}; try { d = JSON.parse(e.data); } catch (x) {}
+      if (mina && mina.liige && mina.liige.roll === 'omanik') { toast('🙋 ' + (d.nimi || 'Keegi') + ' soovib liituda', 'Vaata', perekond); kontrolliTaotlused(); }
+    });
     voog.onerror = function () { if (!navigator.onLine) { vorkuOn = false; joonistaSunk(); } };
   }
 
   // ── ALGUS: sisselogimine, kutse, pere ──
-  function naitaAlgus(html) { $('algus').innerHTML = html; $('algus').classList.remove('peidus'); $('app').classList.add('peidus'); $('lisariba').classList.add('peidus'); }
+  function naitaAlgus(html) {
+    $('algus').innerHTML = html; $('algus').classList.remove('peidus'); $('app').classList.add('peidus'); $('lisariba').classList.add('peidus');
+    // Kontota (lingiga liituja) ei näe Royali linki ega köögi nuppu enne, kui ta on köögis
+    var kontota = !TOKEN && !(localStorage.getItem('adminToken') || localStorage.getItem('workerToken'));
+    $('tagasiLink').classList.toggle('peidus', kontota); $('pereNupp').classList.toggle('peidus', !(mina && mina.liige));
+  }
   function naitaPoleLiige() {
     if (voog) { voog.close(); voog = null; }
     mina = { konto: mina && mina.konto, liige: null };
@@ -467,7 +479,7 @@
   }
   function sisselogimisVorm(tekst) {
     naitaAlgus('<div class="suur-ikoon">🛒</div><h2>Logi sisse oma Royal kontoga</h2>'
-      + '<p class="abi" style="margin:6px 0 12px">' + esc(tekst || 'Pere nimekirja näevad ainult pere liikmed.') + '</p>'
+      + '<p class="abi" style="margin:6px 0 12px">' + esc(tekst || 'Kulinaariat näevad ainult köögi liikmed. Kui sul Royali kontot pole, küsi oma köögi omanikult kutselink.') + '</p>'
       + '<form id="pinVorm"><input class="vali" id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN-kood" style="text-align:center;font-size:22px;letter-spacing:4px">'
       + '<button class="nupp lai" type="submit">Logi sisse</button><div id="pinViga" class="abi" style="color:var(--punane);margin-top:8px"></div></form>');
     $('pinVorm').addEventListener('submit', async function (e) {
@@ -490,6 +502,15 @@
       if (r.ok) return r;
     }
     TOKEN = '';
+    // Lingiga liitunud pereliige
+    var ps = localStorage.getItem('pereSeanss');
+    if (ps) {
+      PERE_SEANSS = ps;
+      var r2 = await api('/mina');
+      if (r2._vork) return { vork: true };
+      if (r2.ok) return r2;
+      PERE_SEANSS = ''; localStorage.removeItem('pereSeanss');   // seanss ei kehti enam (eemaldati köögist)
+    }
     return null;
   }
   async function kaivita() {
@@ -498,29 +519,36 @@
       // Võrguta avamine: viimati teadaolev konto ja nimekiri vahemälust
       var viimane = localStorage.getItem('pere_viimane');
       TOKEN = TOKEN || localStorage.getItem('adminToken') || localStorage.getItem('workerToken') || '';
+      if (!TOKEN) PERE_SEANSS = localStorage.getItem('pereSeanss') || '';
       var c = viimane ? laeVahemalu(viimane) : null;
       if (c && c.mina) { mina = c.mina; vorkuOn = false; avaApp(); return; }
       naitaAlgus('<div class="suur-ikoon">📡</div><h2>Võrguühendus puudub</h2><p class="abi">Ava leht uuesti, kui levi on tagasi.</p>');
       return;
     }
-    if (!r || !r.ok) { sisselogimisVorm(KUTSE ? 'Sind kutsuti pere ühisesse poenimekirja. Logi sisse oma kontoga, siis saad liituda.' : ''); return; }
+    if (!r || !r.ok) {
+      if (KUTSE) return liituLingiga();                 // kontot pole -> liitumine nime ja omaniku kinnitusega
+      var ootel = ootelTaotlus(); if (ootel) return ootaKinnitust(ootel);
+      sisselogimisVorm(''); return;
+    }
     mina = r;
     $('tagasiLink').href = r.konto.kasutaja === 'admin' ? '/admin' : '/tootaja';
+    $('tagasiLink').classList.toggle('peidus', !!r.konto.kerge);   // lingiga liikmel Royali tööosa pole
     localStorage.setItem('pere_viimane', r.konto.kasutaja);
     if (KUTSE) return naitaKutse();
     if (!r.liige) {
       if (r.saab_luua) {
-        naitaAlgus('<div class="suur-ikoon">👪</div><h2>Loo pere ühine nimekiri</h2><p class="abi" style="margin:6px 0 10px">Pärast loomist saad kopeerida kutselingi teisele täiskasvanule.</p>'
-          + '<label class="silt">Pere nimi</label><input class="vali" id="uusPere" value="Meie pere">'
-          + '<label class="silt">Sinu nimi</label><input class="vali" id="uusMina" value="Ralf">'
-          + '<button class="nupp lai" id="looPere">Loo pere</button>');
+        var eesnimi = r.konto.kasutaja === 'admin' ? 'Ralf' : String(r.konto.nimi || '').split(' ')[0];
+        naitaAlgus('<div class="suur-ikoon">🧺</div><h2>Loo oma köök</h2><p class="abi" style="margin:6px 0 10px">Saad kohe 79 rooga koos retseptidega, poenimekirja ja koduvaru. Pärast loomist saad kutselingiga oma pereliikmed kutsuda — neil pole kontot vaja, sina kinnitad nad.</p>'
+          + '<label class="silt">Köögi nimi</label><input class="vali" id="uusPere" value="' + esc(eesnimi ? eesnimi + ' köök' : 'Meie köök') + '">'
+          + '<label class="silt">Sinu nimi</label><input class="vali" id="uusMina" value="' + esc(eesnimi) + '">'
+          + '<button class="nupp lai" id="looPere">Loo köök</button>');
         $('looPere').onclick = async function () {
           var x = await api('/leibkond', { method: 'POST', json: { nimi: $('uusPere').value, minu_nimi: $('uusMina').value } });
           if (!x.ok) return toast(x.veateade || 'Ei õnnestunud');
           kaivita();
         };
       } else {
-        naitaAlgus('<div class="suur-ikoon">👪</div><h2>Sa pole veel üheski peres</h2><p class="abi" style="margin-top:6px">Küsi pereliikmelt kutselink ja ava see oma telefonis.</p>');
+        naitaAlgus('<div class="suur-ikoon">👪</div><h2>Sa pole veel üheski köögis</h2><p class="abi" style="margin-top:6px">Küsi köögi omanikult kutselink ja ava see oma telefonis.</p>');
       }
       return;
     }
@@ -547,6 +575,60 @@
       edasi();
     };
   }
+  // ── Liitumine lingiga ilma kontota: nimi -> omanik vajutab „Luba“ -> telefon saab oma seansi ──
+  function ootelTaotlus() { try { return JSON.parse(localStorage.getItem('pereTaotlus') || 'null'); } catch (e) { return null; } }
+  async function liituLingiga() {
+    var info;
+    try { info = await (await fetch('/api/pere/kutse/' + KUTSE + '/info')).json(); } catch (e) { info = { ok: false, veateade: 'Võrguühendus puudub' }; }
+    if (!info.ok) { naitaAlgus('<div class="suur-ikoon">⛔</div><h2>Kutse ei kehti</h2><p class="abi" style="margin-top:6px">' + esc(info.veateade || '') + '</p>'); return; }
+    naitaAlgus('<div class="suur-ikoon">🧺</div><h2>Liitu: ' + esc(info.pere) + '</h2>'
+      + '<p class="abi" style="margin:6px 0 10px">Kirjuta oma nimi. Köögi omanik kinnitab sinu liitumise — siis näed ühist poenimekirja, koduvaru ja menüüd. Kontot ega PIN-i pole vaja.</p>'
+      + '<label class="silt">Sinu nimi</label><input class="vali" id="kNimi" autocomplete="given-name" placeholder="nt Mart">'
+      + '<button class="nupp lai" id="kSoov">Soovin liituda</button>'
+      + '<button class="link" id="kPin" style="margin-top:10px">Mul on Royali konto — logi sisse PIN-iga</button>');
+    $('kSoov').onclick = async function () {
+      var nimi = $('kNimi').value.trim(); if (!nimi) return toast('Kirjuta oma nimi');
+      this.disabled = true;
+      var x; try { x = await (await fetch('/api/pere/kutse/' + KUTSE + '/taotle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nimi: nimi }) })).json(); } catch (e) { x = { ok: false, veateade: 'Võrguühendus puudub' }; }
+      this.disabled = false;
+      if (!x.ok) return toast(x.veateade || 'Ei õnnestunud');
+      var t = { voti: x.voti, pere: info.pere, nimi: nimi };
+      localStorage.setItem('pereTaotlus', JSON.stringify(t));
+      history.replaceState(null, '', '/pere'); KUTSE = null;
+      ootaKinnitust(t);
+    };
+    $('kPin').onclick = function () { sisselogimisVorm('Logi sisse oma kontoga, siis saad liituda.'); };
+  }
+  var ootaTaimer = null;
+  function ootaKinnitust(t) {
+    naitaAlgus('<div class="suur-ikoon">⏳</div><h2>Ootan kinnitust</h2><p class="abi" style="margin:6px 0 10px">Köögi „' + esc(t.pere) + '“ omanik peab sinu liitumise kinnitama. Hoia see leht lahti või ava hiljem uuesti — rakendus mäletab sinu soovi.</p>'
+      + '<button class="link" id="kTyhista">Tühista soov</button>');
+    $('kTyhista').onclick = function () { clearTimeout(ootaTaimer); localStorage.removeItem('pereTaotlus'); naitaAlgus('<div class="suur-ikoon">👋</div><h2>Soov tühistatud</h2><p class="abi">Ava kutselink uuesti, kui soovid liituda.</p>'); };
+    async function kysi() {
+      var r; try { r = await (await fetch('/api/pere/taotlus/' + t.voti)).json(); } catch (e) { r = null; }
+      if (r && r.olek === 'lubatud' && r.seanss) {
+        localStorage.setItem('pereSeanss', r.seanss); localStorage.removeItem('pereTaotlus');
+        PERE_SEANSS = r.seanss; TOKEN = '';
+        toast('Tere tulemast köögiga „' + (r.pere || t.pere) + '“!'); return kaivita();
+      }
+      if (r && (r.olek === 'keelatud' || r.olek === 'aegunud' || r.olek === 'puudub' || r.olek === 'kasutatud')) {
+        localStorage.removeItem('pereTaotlus');
+        return naitaAlgus('<div class="suur-ikoon">⛔</div><h2>' + (r.olek === 'keelatud' ? 'Liitumist ei kinnitatud' : 'Liitumissoov aegus') + '</h2><p class="abi">Küsi köögi omanikult uus kutselink.</p>');
+      }
+      ootaTaimer = setTimeout(kysi, 4000);
+    }
+    kysi();
+  }
+  // Omanik: ootel liitumissoovid (märk 👪 nupul)
+  var taotlusi = 0;
+  async function kontrolliTaotlused() {
+    if (!mina || !mina.liige || mina.liige.roll !== 'omanik') return;
+    var r = await api('/taotlused'); if (!r.ok) return;
+    taotlusi = r.taotlused.length;
+    $('pereNupp').textContent = taotlusi ? '🙋' : '👪';
+    $('pereNupp').title = taotlusi ? taotlusi + ' liitumissoovi' : 'Pere ja kutse';
+  }
+
   async function laadiMina() {
     var r = await api('/mina');
     if (r.ok && r.liige) { mina = r; $('pereNimi').textContent = r.leibkond.nimi; salvestaVahemalu(); }
@@ -555,6 +637,7 @@
   function avaApp() {
     $('algus').classList.add('peidus');
     $('app').classList.remove('peidus');
+    $('pereNupp').classList.remove('peidus');
     $('pereNimi').textContent = mina.leibkond ? mina.leibkond.nimi : '';
     joonistaNimekiri();
     joonistaSunk();
@@ -566,6 +649,7 @@
     saada();
     avaVoog();
     kontrolliTeavitus();
+    kontrolliTaotlused();
   }
 
   // ── Vaated ──
@@ -780,18 +864,42 @@
     if (!mina || !mina.liige) return;
     var omanik = mina.liige.roll === 'omanik';
     var link = mina.kutse ? location.origin + '/pere/kutse/' + mina.kutse.voti : '';
+    var tl = omanik ? await api('/taotlused') : null;
+    var soovid = tl && tl.ok ? tl.taotlused : [], kerged = tl && tl.ok ? tl.lingiga_liikmed : [];
     leht('<h3>👪 ' + esc(mina.leibkond.nimi) + '</h3>'
+      + (soovid.length ? '<label class="silt" style="color:var(--oranz)">🙋 Soovivad liituda</label>' + soovid.map(function (t) {
+          return '<div class="kaart" style="padding:10px 12px;margin-bottom:6px"><b>' + esc(t.nimi) + '</b>'
+            + (kerged.length ? '<select class="vali" data-seo="' + t.id + '" style="margin-top:6px"><option value="">Uus liige</option>' + kerged.map(function (k) { return '<option value="' + k.id + '">Sama inimene, uus telefon: ' + esc(k.nimi) + '</option>'; }).join('') + '</select>' : '')
+            + '<div class="nupud" style="margin-top:8px"><button class="nupp" data-luba="' + t.id + '">Luba</button><button class="nupp punane" data-keela="' + t.id + '">Keela</button></div></div>';
+        }).join('') : '')
       + '<label class="silt">Pereliikmed</label>'
       + mina.liikmed.map(function (l) {
-        return '<div class="mark"><span style="flex:1">' + esc(l.nimi) + (l.mina ? ' <span class="abi">(sina)</span>' : '') + (l.roll === 'omanik' ? ' <span class="marge hall">looja</span>' : '') + '</span>'
+        return '<div class="mark"><span style="flex:1">' + esc(l.nimi) + (l.mina ? ' <span class="abi">(sina)</span>' : '') + (l.roll === 'omanik' ? ' <span class="marge hall">omanik</span>' : '') + (l.lingiga ? ' <span class="abi">📱 lingiga</span>' : '') + '</span>'
           + (omanik && l.roll !== 'omanik' ? '<button class="nupp punane" data-eemalda="' + l.id + '" style="padding:7px 10px">Eemalda</button>' : '') + '</div>';
       }).join('')
       + (omanik ? '<label class="silt">Kutselink</label>'
-        + (link ? '<div class="abi" id="kLink" style="word-break:break-all;margin-bottom:6px">' + esc(link) + '</div><div class="abi">Liituja logib sisse oma Royal kontoga. Link üksi ligipääsu ei anna.</div>'
+        + (link ? '<div class="abi" id="kLink" style="word-break:break-all;margin-bottom:6px">' + esc(link) + '</div><div class="abi">Liituja kirjutab oma nime ja sina kinnitad ta siin („Luba“). Kontot pole vaja. Link üksi ligipääsu ei anna.</div>'
           + '<div class="nupud"><button class="nupp" id="kKopeeri">Kopeeri link</button><button class="nupp punane" id="kTyhista">Tühista kutse</button></div>'
           : '<div class="abi">Aktiivset kutset pole.</div><button class="nupp lai" id="kUus">Loo kutselink</button>') : '')
       + '<label class="silt">Sinu nimi peres</label><div style="display:flex;gap:8px"><input class="vali" id="minuNimi" value="' + esc(mina.liige.nimi) + '"><button class="nupp hall" id="nimiSalv">OK</button></div>'
-      + '<label class="silt">Telefoni avakuvale</label><div class="abi">iPhone: Safari → Jaga ⬆ → „Lisa avakuvale“. Android: menüü ⋮ → „Lisa avakuvale“. Ikoon avab otse selle nimekirja.</div>');
+      + '<label class="silt">Telefoni avakuvale</label><div class="abi">iPhone: Safari → Jaga ⬆ → „Lisa avakuvale“. Android: menüü ⋮ → „Lisa avakuvale“. Ikoon avab otse selle nimekirja.</div>'
+      + (mina.konto.kerge ? '<button class="nupp lai punane" id="valja" style="margin-top:14px">Logi selles telefonis välja</button>' : '')
+      + (mina.konto.kasutaja === 'admin' ? '<div id="adminOsa" style="margin-top:18px"></div>' : ''));
+    $('leht').querySelectorAll('[data-luba]').forEach(function (b) {
+      b.onclick = async function () {
+        var s = $('leht').querySelector('[data-seo="' + b.dataset.luba + '"]');
+        var x = await api('/taotlused/' + b.dataset.luba + '/luba', { method: 'POST', json: { liige_id: s && s.value ? s.value : null } });
+        toast(x.ok ? 'Lubatud — ta näeb nüüd teie kööki' : (x.veateade || 'Ei õnnestunud')); await kontrolliTaotlused(); perekond();
+      };
+    });
+    $('leht').querySelectorAll('[data-keela]').forEach(function (b) {
+      b.onclick = async function () { await api('/taotlused/' + b.dataset.keela + '/keela', { method: 'POST' }); toast('Keelatud'); await kontrolliTaotlused(); perekond(); };
+    });
+    if ($('valja')) $('valja').onclick = async function () {
+      if (!confirm('Logida välja? Uuesti sisse saamiseks on vaja kutselinki ja omaniku kinnitust.')) return;
+      await api('/seanss', { method: 'DELETE' }); localStorage.removeItem('pereSeanss'); location.href = '/pere';
+    };
+    if ($('adminOsa')) adminOsa();
     if ($('kKopeeri')) $('kKopeeri').onclick = async function () { toast(await kopeeri(link) ? 'Kutselink kopeeritud' : 'Kopeeri link käsitsi'); };
     if ($('kTyhista')) $('kTyhista').onclick = async function () { await api('/kutse', { method: 'DELETE' }); toast('Kutse tühistatud — vana link enam ei tööta'); perekond(); };
     if ($('kUus')) $('kUus').onclick = async function () { var x = await api('/kutse', { method: 'POST' }); if (!x.ok) return toast(x.veateade || 'Ei õnnestunud'); await perekond(); };
@@ -805,6 +913,19 @@
     });
   }
   $('pereNupp').onclick = function () { if (mina && mina.liige) perekond(); };
+  // Admin: kes võivad luua oma köögi + köökide nimekiri (ainult nimi, omanik, liikmete arv — sisu admin ei näe)
+  async function adminOsa() {
+    var [l, k] = await Promise.all([api('/admin/lubatud'), api('/admin/koogid')]);
+    if (!l.ok || !$('adminOsa')) return;
+    $('adminOsa').innerHTML = '<label class="silt">⚙ Admin: kes võivad luua oma köögi?</label>'
+      + '<div class="abi" style="margin-bottom:6px">Lubatud töötaja (nt Liisi) näeb avalehel KULINAARIA kaarti, loob oma köögi ja kutsub oma pere ise. Teistele Royal moodulitele see ligipääsu ei anna.</div>'
+      + l.tootajad.map(function (t) { return '<label class="mark"><input type="checkbox" data-lw="' + t.id + '"' + (t.lubatud ? ' checked' : '') + '><span>' + esc(t.nimi) + '</span></label>'; }).join('')
+      + (k.ok ? '<label class="silt" style="margin-top:14px">Köögid (' + k.koogid.length + ')</label><div class="abi" style="margin-bottom:4px">Teiste köökide sisu sa ei näe.</div>'
+        + k.koogid.map(function (x) { return '<div class="mark"><span style="flex:1"><b>' + esc(x.nimi) + '</b><br><span class="abi">' + esc(x.omanik || '—') + ' · ' + x.liikmeid + ' liiget · loodud ' + esc(PERE.kpEesti(x.loodud)) + '</span></span></div>'; }).join('') : '');
+    $('adminOsa').querySelectorAll('[data-lw]').forEach(function (c) {
+      c.onchange = async function () { var r = await api('/admin/lubatud/' + c.dataset.lw, { method: 'POST', json: { lubatud: c.checked } }); if (!r.ok) { c.checked = !c.checked; toast(r.veateade || 'Ei õnnestunud'); } else toast(c.checked ? 'Kulinaaria lubatud' : 'Kulinaaria keelatud'); };
+    });
+  }
 
   // ── Teavitused: „Teavita mind, kui keegi lisab“ (saaja lülitab oma telefonis ise) ──
   var teavitusSees = false;
