@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Mis meil puudu on?</title>
+<title>Kulinaaria</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
 <link rel="apple-touch-icon" href="/icons/pere-180.png">
@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0d0f13">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Puudu">
+<meta name="apple-mobile-web-app-title" content="Kulinaaria">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -165,7 +165,7 @@
 <body>
 <div class="ylal">
   <a class="tagasi" id="tagasiLink" href="/tootaja">‹ Royal</a>
-  <h1>Mis meil puudu on?<small id="pereNimi"></small></h1>
+  <h1>KULINAARIA<small id="pereNimi"></small></h1>
   <button class="ikoon-nupp" id="pereNupp" title="Pere ja kutse" aria-label="Pere ja kutse">👪</button>
 </div>
 
@@ -840,7 +840,7 @@
       teavitusSees = false; joonistaTeavitus(); return toast('Teavitused väljas selles telefonis');
     }
     if (onIos() && !onAvakuvalt()) {
-      return leht('<h3>🔔 Teavitused iPhone\'is</h3><div class="abi" style="font-size:14px;line-height:1.6">iPhone lubab teavitusi ainult avakuvale lisatud rakendusele:<br>1. Safari → Jaga ⬆ → <b>„Lisa avakuvale“</b><br>2. Ava „Puudu“ avakuvalt<br>3. Vajuta siin uuesti <b>„Teavita mind“</b> ja luba teavitused.</div>');
+      return leht('<h3>🔔 Teavitused iPhone\'is</h3><div class="abi" style="font-size:14px;line-height:1.6">iPhone lubab teavitusi ainult avakuvale lisatud rakendusele:<br>1. Safari → Jaga ⬆ → <b>„Lisa avakuvale“</b><br>2. Ava „Kulinaaria“ avakuvalt<br>3. Vajuta siin uuesti <b>„Teavita mind“</b> ja luba teavitused.</div>');
     }
     if (!teavitusTugi()) return toast('See brauser ei toeta teavitusi');
     var luba = await Notification.requestPermission();

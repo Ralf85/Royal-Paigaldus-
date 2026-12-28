@@ -1,6 +1,6 @@
 {
-  "name": "Mis meil puudu on?",
-  "short_name": "Puudu",
+  "name": "Kulinaaria",
+  "short_name": "Kulinaaria",
   "description": "Pere ühine poenimekiri, koduvaru ja „Mis täna süüa?“",
   "id": "/pere",
   "start_url": "/pere",
