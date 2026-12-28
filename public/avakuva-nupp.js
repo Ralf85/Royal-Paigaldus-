@@ -58,7 +58,18 @@
   lisaMeta('mobile-web-app-capable', 'yes');
   lisaMeta('apple-mobile-web-app-title', nimi);
 
-  if (avakuval) return;   // juba avakuvalt avatud — nuppu pole vaja
+  // Avakuva äpi sees: kas see on SELLE mooduli oma ikoon (äpp käivitus otse siia lehele) või liiguti siia mõne teise
+  // avakuva äpi (nt üldise Royal äpi) seest? Oma ikoonis nuppu pole vaja; teise äpi sees pakume eraldi ikooni.
+  var omaApp = false;
+  if (avakuval) {
+    try {
+      var k = sessionStorage.getItem('avakuvaApp');
+      if (!k) { k = !document.referrer ? moodul : 'muu'; sessionStorage.setItem('avakuvaApp', k); }   // otse käivitunud = oma ikoon
+      omaApp = k === moodul;
+    } catch (e) { omaApp = true; }
+  }
+  window.avakuvaOmaApp = function () { return avakuval && omaApp; };
+  if (avakuval && omaApp) return;   // selle mooduli enda avakuva ikoonilt avatud — nuppu pole vaja
 
   var paigaldus = null;
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); paigaldus = e; });
@@ -79,21 +90,31 @@
     + '@media (min-width:700px){#avakuva-leht{align-items:center}#avakuva-leht .k{border-radius:20px}}';
 
   function juhis() {
-    var sammud;
-    if (ios && iosMuu) sammud = ['Vajuta <b>Jaga</b> ⬆ (aadressiriba juures)', 'Vali <b>Lisa avakuvale</b>', 'Kui seda valikut pole, ava see leht <b>Safaris</b> ja tee sama'];
+    var sammud, link = location.origin + algus() + (algus().indexOf('?') >= 0 ? '&' : '?') + 'avakuvale=1';
+    if (avakuval) sammud = ['Vajuta allpool <b>Kopeeri link</b>', 'Ava <b>' + (android ? 'Chrome' : 'Safari') + '</b> ja kleebi link aadressiribale', 'Seal avaneb juhis: ' + (android ? '<b>⋮ → Lisa avakuvale</b>' : '<b>Jaga ⬆ → Lisa avakuvale</b>')];
+    else if (ios && iosMuu) sammud = ['Vajuta <b>Jaga</b> ⬆ (aadressiriba juures)', 'Vali <b>Lisa avakuvale</b>', 'Kui seda valikut pole, ava see leht <b>Safaris</b> ja tee sama'];
     else if (ios) sammud = ['Vajuta Safari all <b>Jaga</b> ⬆ (ruut noolega)', 'Keri alla ja vali <b>Lisa avakuvale</b>', 'Vajuta paremal üleval <b>Lisa</b>'];
     else if (android) sammud = ['Vajuta brauseri paremal üleval <b>⋮</b> menüüd', 'Vali <b>Lisa avakuvale</b> või <b>Installi rakendus</b>', 'Kinnita <b>Lisa</b> / <b>Installi</b>'];
     else sammud = ['Chrome / Edge: aadressiriba paremas otsas vajuta <b>paigaldamise ikooni</b> (⊕)', 'Mac Safari: menüü <b>Fail → Lisa Dockile</b>', 'Telefonis ava see leht ja vajuta siin uuesti'];
     var d = document.createElement('div'); d.id = 'avakuva-leht';
     d.innerHTML = '<div class="k" role="dialog" aria-label="Lisa avakuvale"><h3><img src="/icons/' + IKOON[moodul] + '-192.png" alt="">Lisa „' + nimi + '“ avakuvale</h3>'
-      + '<div>Saad mooduli avada otse oma ikoonilt, nagu tavalise äpi.</div><ol>' + sammud.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>'
+      + '<div>' + (avakuval ? 'Praegu oled teise avakuva äpi sees — seal avakuvale lisamise menüüd pole. Eraldi ikooni saab lisada brauserist:' : 'Saad mooduli avada otse oma ikoonilt, nagu tavalise äpi.') + '</div><ol>' + sammud.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>'
       + (konto && ios ? '<div class="m">Avakuva ikoonilt avades küsitakse esimesel korral sinu PIN-i — see on tavaline.</div>' : '')
-      + '<button type="button">Selge</button></div>';
-    d.onclick = function (e) { if (e.target === d || e.target.tagName === 'BUTTON') d.remove(); };
+      + (avakuval ? '<button type="button" class="kop" style="background:#2563EB">Kopeeri link</button>' : '')
+      + '<button type="button" class="sulge">Selge</button></div>';
+    d.onclick = function (e) {
+      if (e.target.classList && e.target.classList.contains('kop')) {
+        var b = e.target, ok = function () { b.textContent = '✓ Link kopeeritud — ava ' + (android ? 'Chrome' : 'Safari'); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(ok, function () { prompt('Kopeeri link:', link); });
+        else prompt('Kopeeri link:', link);
+        return;
+      }
+      if (e.target === d || (e.target.classList && e.target.classList.contains('sulge'))) d.remove();
+    };
     document.body.appendChild(d);
   }
   function lisa() {
-    if (paigaldus) {
+    if (paigaldus && !avakuval) {
       paigaldus.prompt();
       paigaldus.userChoice.then(function (v) { if (v && v.outcome === 'accepted') { var r = document.getElementById('avakuva-riba'); if (r) r.remove(); } }).catch(function () {});
       paigaldus = null;
@@ -108,11 +129,11 @@
     try { peidus = Number(localStorage.getItem('avakuva_peidus_' + moodul) || 0); } catch (e) {}
     var sunni = !peidetiNyyd && /[?&]avakuvale=1\b/.test(location.search);
     if (sunni) { lisa(); }
-    var vaike = peidetiNyyd || (!sunni && Date.now() - peidus < 30 * 864e5);   // peidetud riba = väike nupp (ligipääs jääb alles)
+    var vaike = peidetiNyyd || avakuval || (!sunni && Date.now() - peidus < 30 * 864e5);   // avakuva äpi sees alati väike   // peidetud riba = väike nupp (ligipääs jääb alles)
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     if (vaike) {
       var v = document.createElement('div'); v.id = 'avakuva-riba'; v.className = 'vaike';
-      v.innerHTML = '<button type="button" class="lisa">📲 Lisa avakuvale</button>';
+      v.innerHTML = '<button type="button" class="lisa">📲 ' + (avakuval ? 'Oma ikoon avakuvale' : 'Lisa avakuvale') + '</button>';
       v.querySelector('.lisa').onclick = lisa;
       var k0 = document.getElementById('avakuva-koht');
       if (k0) k0.appendChild(v); else document.body.insertBefore(v, document.body.firstChild);

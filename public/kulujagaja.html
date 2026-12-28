@@ -280,6 +280,8 @@
   .nimekiri .e { display:flex; align-items:center; gap:12px; padding:14px; background:var(--kaart); border:1px solid var(--piir); border-radius:16px; margin-bottom:10px; text-decoration:none; color:inherit; }
   .nimekiri .e .pilt { width:62px; height:62px; border-radius:14px; background:linear-gradient(135deg,var(--p),var(--p2)); background-size:cover; background-position:center; flex:0 0 62px; }
 </style>
+<!-- avakuva-nupp.js enne lehe skripti: avakuvaNupp() vajab window.avakuvaOmaApp -->
+<script src="/avakuva-nupp.js" data-moodul="kulujagaja" data-konto="1" data-kui="kjKui"></script>
 </head>
 <body data-teema="mets">
 <div id="app"><div class="laadib"><div class="keerleja"></div>Laadin…</div></div>
@@ -311,8 +313,9 @@ function seanss() { return salv('kj:' + S.voti); }
 // Püsiv „Lisa avakuvale“ nupp (avakuva-nupp.js) — ka siis, kui ülemine riba on peidetud. Avakuvalt avatuna nuppu pole.
 function avakuvaNupp() {
   var avakuval = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-  return avakuval ? '<div class="hall" style="margin-top:10px">✓ Avatud avakuva ikoonilt</div>'
-    : '<button type="button" class="nupp" style="margin-top:12px" onclick="window.avakuvaleLisa && window.avakuvaleLisa()">📲 Lisa avakuvale</button>';
+  var oma = window.avakuvaOmaApp ? window.avakuvaOmaApp() : avakuval;
+  if (avakuval && oma) return '<div class="hall" style="margin-top:10px">✓ Kulujagaja on avatud oma avakuva ikoonilt</div>';
+  return '<button type="button" class="nupp" style="margin-top:12px" onclick="window.avakuvaleLisa && window.avakuvaleLisa()">📲 ' + (avakuval ? 'Kulujagaja oma ikoon avakuvale' : 'Lisa avakuvale') + '</button>';
 }
 // Korraldaja võti: töötaja/pereliikme lehelt tulles (?kui=tootaja) tema enda konto, muidu admini sisselogimine.
 // Valik jääb selle kaardi ajaks meelde (üritusest nimekirja ja tagasi liikudes).
@@ -1621,7 +1624,6 @@ else if (S.reziim === 'admin') laadi();
 else sissepaas();
 })();
 </script>
-<script src="/avakuva-nupp.js" data-moodul="kulujagaja" data-konto="1" data-kui="kjKui"></script>
 <script src="/admin-riba.js" defer></script>
 </body>
 </html>
