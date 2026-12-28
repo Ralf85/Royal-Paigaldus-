@@ -20,6 +20,30 @@
   var konto = skript.getAttribute('data-konto') === '1';
   var kuiVoti = skript.getAttribute('data-kui');
 
+  // ── AVAKUVA VÕTI: ikooni aadressis ?avakuva=<võti> → logib selle konto kohe sisse (iPhone'i avakuva äpil on Safarist
+  // eraldi mälu, ilma selleta küsitaks PIN-i). Sünkroonne, et lehe enda skript näeks sisselogimist kohe.
+  // NB: see skript peab olema lehe <head>-is, enne lehe enda skripte.
+  (function () {
+    var v = new URLSearchParams(location.search).get('avakuva');
+    if (!v || !/^[a-f0-9]{40}$/.test(v)) return;
+    var ls2 = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    var vaRske = ls2('avakuvaVoti') === v && ls2('workerToken') && Date.now() - Number(ls2('avakuvaAeg') || 0) < 30 * 864e5;
+    if (vaRske) return;
+    try {
+      var x = new XMLHttpRequest();
+      x.open('POST', '/api/auth/avakuva-sisene', false);
+      x.setRequestHeader('Content-Type', 'application/json');
+      x.send(JSON.stringify({ voti: v }));
+      var j = JSON.parse(x.responseText || '{}');
+      if (j.ok && j.token) {
+        localStorage.setItem('workerToken', j.token);
+        localStorage.setItem('avakuvaVoti', v);
+        localStorage.setItem('avakuvaAeg', String(Date.now()));
+        if (kuiVoti) { try { sessionStorage.setItem(kuiVoti, 'tootaja'); } catch (e) {} }
+      }
+    } catch (e) {}
+  })();
+
   var avakuval = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   var ua = navigator.userAgent || '';
   var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -42,12 +66,16 @@
   }
   // Oma manifest: kui lehel pole manifesti või on üldine Royal oma (/manifest.json). Pere köögil ja reisijalingil on juba oma.
   var olemas = document.querySelector('link[rel="manifest"]');
-  if (!olemas || /^\/manifest\.json/.test(olemas.getAttribute('href') || '')) {
-    var l = olemas || document.createElement('link');
+  var omaManifest = !olemas || /^\/manifest\.json|^\/avakuva\//.test(olemas.getAttribute('href') || '');
+  function seaManifest() {
+    // Lehe oma manifest (nt Pere köök) jääb, kuni pole avakuva võtit; võtmega peab ikooni aadress võtme sisaldama.
+    if (!omaManifest && !/[?&]avakuva=[a-f0-9]{40}/.test(location.search)) return;
+    var l = document.querySelector('link[rel="manifest"]') || document.createElement('link');
     l.rel = 'manifest';
     l.href = '/avakuva/' + moodul + '.webmanifest?start=' + encodeURIComponent(algus());
-    if (!olemas) document.head.appendChild(l);
+    if (!l.parentNode) document.head.appendChild(l);
   }
+  seaManifest();
   // iPhone loeb ikooni ja nime neist siltidest
   var ai = document.querySelector('link[rel="apple-touch-icon"]');
   if (!ai || /\/apple-touch-icon\.png$|\/icon-/.test(ai.getAttribute('href') || '')) {
@@ -70,6 +98,29 @@
   }
   window.avakuvaOmaApp = function () { return avakuval && omaApp; };
   if (avakuval && omaApp) return;   // selle mooduli enda avakuva ikoonilt avatud — nuppu pole vaja
+
+  // Töötaja/pereliikme kontoga leht (mitte admin): avakuvale lisamisel luuakse isiklik võti (ainult iPhone'is vaja —
+  // Androidis jagab avakuva äpp brauseri mälu ja sisselogimine on niikuinii olemas).
+  function tootajaReziim() {
+    if (!ls0('workerToken')) return false;
+    if (/[?&]kui=tootaja\b/.test(algus())) return true;
+    return (moodul === 'pere' || moodul === 'padel') && !ls0('adminToken');
+  }
+  function ls0(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  var votiLaeb = null;
+  function tagaVoti() {
+    if (/[?&]avakuva=[a-f0-9]{40}/.test(location.search) || !tootajaReziim()) return Promise.resolve(false);
+    if (votiLaeb) return votiLaeb;
+    votiLaeb = fetch('/api/auth/avakuva-voti', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-session-token': ls0('workerToken') }, body: JSON.stringify({ moodul: moodul }) })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.ok || !/^[a-f0-9]{40}$/.test(j.voti || '')) return false;
+        var q = new URLSearchParams(location.search); q.set('avakuva', j.voti);
+        try { history.replaceState(history.state, '', location.pathname + '?' + q.toString() + location.hash); } catch (e) {}
+        seaManifest();
+        return true;
+      }).catch(function () { return false; });
+    return votiLaeb;
+  }
 
   var paigaldus = null;
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); paigaldus = e; });
@@ -99,7 +150,9 @@
     var d = document.createElement('div'); d.id = 'avakuva-leht';
     d.innerHTML = '<div class="k" role="dialog" aria-label="Lisa avakuvale"><h3><img src="/icons/' + IKOON[moodul] + '-192.png" alt="">Lisa „' + nimi + '“ avakuvale</h3>'
       + '<div>' + (avakuval ? 'Praegu oled teise avakuva äpi sees — seal avakuvale lisamise menüüd pole. Eraldi ikooni saab lisada brauserist:' : 'Saad mooduli avada otse oma ikoonilt, nagu tavalise äpi.') + '</div><ol>' + sammud.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>'
-      + (konto && ios ? '<div class="m">Avakuva ikoonilt avades küsitakse esimesel korral sinu PIN-i — see on tavaline.</div>' : '')
+      + (konto && (ios || avakuval) ? (/[?&]avakuva=[a-f0-9]{40}/.test(location.search)
+          ? '<div class="m">🔑 Ikoon avab mooduli otse sinu kontoga — PIN-i pole vaja. ' + (avakuval ? 'Link' : 'Lehe aadress') + ' on nüüd isiklik — ära saada seda teistele.</div>'
+          : '<div class="m">Avakuva ikoonilt avades küsitakse esimesel korral sinu PIN-i.</div>') : '')
       + (avakuval ? '<button type="button" class="kop" style="background:#2563EB">Kopeeri link</button>' : '')
       + '<button type="button" class="sulge">Selge</button></div>';
     d.onclick = function (e) {
@@ -120,6 +173,7 @@
       paigaldus = null;
       return;
     }
+    if (ios || avakuval) { tagaVoti().then(function () { juhis(); }); return; }
     juhis();
   }
   window.avakuvaleLisa = lisa;   // lehed võivad seda ka oma nupust kutsuda

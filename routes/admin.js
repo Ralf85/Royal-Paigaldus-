@@ -283,6 +283,7 @@ router.put('/tootajad/:id', noudaAdmin, async (req, res) => {
     // (või lekkinud PIN-i kasutaja) vana sisselogimisega edasi kuni 180 päeva.
     if (enne.rows.length && (aktiivne === false || String(enne.rows[0].pin) !== String(pin))) {
       await pool.query('DELETE FROM worker_sessions WHERE worker_id=$1', [req.params.id]);
+      await pool.query('DELETE FROM avakuva_votmed WHERE worker_id=$1', [req.params.id]).catch(() => {});   // avakuva ikoonid logivad ka välja
     }
     res.json({ ok: true });
   } catch (err) {
@@ -324,6 +325,7 @@ router.put('/tootajad/:id/arhiveeri', noudaAdmin, async (req, res) => {
       // Arhiveerimisel keelame kohe ka sisselogimise (endine töötaja ei saa enam tootaja.html-i)
       await pool.query('UPDATE workers SET arhiveeritud=true, aktiivne=false WHERE id=$1', [req.params.id]);
       await pool.query('DELETE FROM worker_sessions WHERE worker_id=$1', [req.params.id]);
+      await pool.query('DELETE FROM avakuva_votmed WHERE worker_id=$1', [req.params.id]).catch(() => {});   // avakuva ikoonid logivad ka välja
     } else {
       // Taastamisel muutub töötaja kohe aktiivseks (ilmub tavalisse nimekirja ja saab sisse logida).
       // Varem jäi ta mitteaktiivseks ja "kadus": arhiivist läinud, aga aktiivsete all teda polnud.

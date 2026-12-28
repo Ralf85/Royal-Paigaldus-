@@ -90,6 +90,42 @@ router.post('/logout', async (req, res) => {
   }
 });
 
+// ── AVAKUVA VÕTI (telefoni avakuva ikoon ilma PIN-ita) ──
+// Sisse loginud töötaja/pereliige saab mooduli avakuvale lisamisel isikliku võtme, mis läheb ikooni aadressi.
+// iPhone'i avakuva äpil on Safarist eraldi mälu — esimesel avamisel vahetatakse võti sessiooniks (POST /avakuva-sisene).
+// Admini kontole võtit ei anta. Rollivahetuse (12 h) sessioonist ka mitte — see ei tohi muutuda püsivaks sisselogimiseks.
+const crypto = require('crypto');
+const rasi = v => crypto.createHash('sha256').update(String(v)).digest('hex');
+router.post('/avakuva-voti', async (req, res) => {
+  try {
+    if (!req.session.workerId) return res.status(401).json({ ok: false, veateade: 'Logi sisse' });
+    const s = await pool.query(`SELECT loodud > NOW() - INTERVAL '178 days' AS pikk FROM worker_sessions WHERE token=$1`, [req.sessionToken]);
+    if (!s.rows.length || !s.rows[0].pikk) return res.json({ ok: false, veateade: 'Lühiajaline sisselogimine (nt rollivahetus) — avakuva võtit ei looda' });
+    const moodul = String((req.body || {}).moodul || '').replace(/[^a-z]/g, '').slice(0, 20);
+    const voti = crypto.randomBytes(20).toString('hex');
+    await pool.query('INSERT INTO avakuva_votmed (worker_id, rasi, moodul) VALUES ($1,$2,$3)', [req.session.workerId, rasi(voti), moodul]);
+    // kuni 30 võtit konto kohta (vanemad kustuvad)
+    await pool.query(`DELETE FROM avakuva_votmed WHERE worker_id=$1 AND id NOT IN (SELECT id FROM avakuva_votmed WHERE worker_id=$1 ORDER BY id DESC LIMIT 30)`, [req.session.workerId]);
+    res.json({ ok: true, voti });
+  } catch (err) { console.error(err); res.status(500).json({ ok: false, veateade: 'Serveri viga' }); }
+});
+router.post('/avakuva-sisene', async (req, res) => {
+  try {
+    const voti = String((req.body || {}).voti || '');
+    if (!/^[a-f0-9]{40}$/.test(voti)) return res.json({ ok: false });
+    const lukus = await alustaKatse(req, 'avakuva');
+    if (lukus) return res.json({ ok: false, lukus: true });
+    const r = await pool.query(`SELECT v.id, w.id AS worker_id, w.nimi FROM avakuva_votmed v JOIN workers w ON w.id=v.worker_id
+      WHERE v.rasi=$1 AND w.aktiivne=true AND COALESCE(w.arhiveeritud,false)=false`, [rasi(voti)]);
+    if (!r.rows.length) { await margiVale(req, 'avakuva'); return res.json({ ok: false }); }
+    await margiOige(req, 'avakuva');
+    const w = r.rows[0];
+    const token = await req.saveSession({ workerId: w.worker_id, workerNimi: w.nimi });
+    await pool.query('UPDATE avakuva_votmed SET kasutatud=NOW() WHERE id=$1', [w.id]);
+    res.json({ ok: true, token });
+  } catch (err) { console.error(err); res.status(500).json({ ok: false }); }
+});
+
 router.get('/sessioon', (req, res) => {
   if (req.session.workerId) {
     res.json({ sisselogitud: true, nimi: req.session.workerNimi, workerId: req.session.workerId, isAdmin: false, isGraafikAdmin: false, konto_tyyp: req.session.ainultPere ? 'pere' : 'too' });

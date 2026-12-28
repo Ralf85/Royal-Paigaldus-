@@ -65,6 +65,7 @@
   body.tv .nimi { position: fixed; top: 18px; left: 24px; color: var(--hall); font-weight: 700; letter-spacing: 1px; }
   .heli { position: fixed; bottom: 18px; right: 18px; }
 </style>
+<script src="/avakuva-nupp.js" data-moodul="kell" data-konto="1" data-kui="kellKui"></script>
 </head>
 <body>
 <div id="app"><div class="wrap hall">Laadin…</div></div>
@@ -259,7 +260,6 @@ async function tv() {
 if (S.reziim === 'tv') tv(); else if (S.reziim === 'juht') juht(); else nimekiri();
 })();
 </script>
-<script src="/avakuva-nupp.js" data-moodul="kell" data-konto="1" data-kui="kellKui"></script>
 <script src="/admin-riba.js" defer></script>
 </body>
 </html>

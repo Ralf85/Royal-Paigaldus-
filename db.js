@@ -185,6 +185,17 @@ async function initDB() {
     // Konto tüüp: 'too' = töötaja (vaikimisi, kõik senised kontod), 'pere' = ainult eraelu (pereliige) — pole töötajate
     // nimekirjas, kokkuvõttes ega raportites ning ei pääse tööandmete API-dele (vt server.js tooKaitse).
     await client.query(`ALTER TABLE workers ADD COLUMN IF NOT EXISTS konto_tyyp VARCHAR(10) NOT NULL DEFAULT 'too';`);
+    // AVAKUVA VÕTMED: töötaja/pereliikme isiklik võti telefoni avakuva ikooni aadressis (iPhone'i avakuva äpil on
+    // Safarist eraldi mälu). Esimesel avamisel vahetatakse võti tavaliseks sessiooniks — PIN-i pole vaja.
+    // Hoitakse ainult räsi. PIN-i vahetus, konto sulgemine ja arhiveerimine kustutavad võtmed (routes/admin.js).
+    await client.query(`CREATE TABLE IF NOT EXISTS avakuva_votmed (
+      id SERIAL PRIMARY KEY,
+      worker_id INTEGER NOT NULL REFERENCES workers(id) ON DELETE CASCADE,
+      rasi VARCHAR(64) NOT NULL UNIQUE,
+      moodul VARCHAR(20) NOT NULL DEFAULT '',
+      loodud TIMESTAMPTZ DEFAULT NOW(),
+      kasutatud TIMESTAMPTZ
+    );`);
 
     // ── SISSELOGIMISE SESSIOONID + AUDIT LOG ──────────────────────────
     // Neid tabeleid kasutavad server.js (igal päringul, sessiooni kontrollimiseks) ja
