@@ -791,16 +791,18 @@ router.post('/tsekk/:id/loobu', noudaLiige, async (req, res) => {
 // Kataloogi road perele. Olemasolevat (ka peidetud või ise muudetud) rooga sama nimega ei lisata ega muudeta —
 // varasematele kataloogiroogadele lisatakse ainult kategooriad, kui need puudusid.
 async function lisaKataloog(c, lk) {
-  const olemas = await c.query('SELECT id, LOWER(nimi) AS n, kategooriad FROM pere_road WHERE leibkond_id=$1', [lk]);
+  const olemas = await c.query('SELECT id, LOWER(nimi) AS n, kategooriad, juhis FROM pere_road WHERE leibkond_id=$1', [lk]);
   const kaart = new Map(olemas.rows.map(r => [r.n, r]));
   for (const r of KATALOOG) {
     const o = kaart.get(r.nimi.toLowerCase());
     if (o) {
       if (!o.kategooriad || !o.kategooriad.length) await c.query(`UPDATE pere_road SET kategooriad=$1, allikas='kataloog' WHERE id=$2`, [r.kategooriad, o.id]);
+      // Valmistamisjuhis ainult siis, kui roal seda veel pole (pere enda kirjutatud juhist üle ei kirjutata)
+      if (!o.juhis && r.juhis) await c.query('UPDATE pere_road SET juhis=$1 WHERE id=$2', [r.juhis, o.id]);
       continue;
     }
-    await c.query(`INSERT INTO pere_road (leibkond_id, nimi, aeg_min, portsjonid, koostis, kategooriad, allikas) VALUES ($1,$2,$3,$4,$5,$6,'kataloog')`,
-      [lk, r.nimi, r.aeg_min, r.portsjonid || 4, JSON.stringify(r.koostis), r.kategooriad]);
+    await c.query(`INSERT INTO pere_road (leibkond_id, nimi, aeg_min, portsjonid, koostis, kategooriad, allikas, juhis) VALUES ($1,$2,$3,$4,$5,$6,'kataloog',$7)`,
+      [lk, r.nimi, r.aeg_min, r.portsjonid || 4, JSON.stringify(r.koostis), r.kategooriad, r.juhis]);
   }
   await c.query('UPDATE pere_leibkonnad SET kataloog_versioon=$1 WHERE id=$2', [KATALOOG_VERSIOON, lk]);
 }
@@ -938,6 +940,7 @@ router.patch('/road/:id', noudaLiige, async (req, res) => {
   if ('aktiivne' in b) pane('aktiivne', !!b.aktiivne);
   if ('kategooriad' in b) pane('kategooriad', puhastaKategooriad(b.kategooriad));
   if ('juhis' in b) pane('juhis', b.juhis ? String(b.juhis).slice(0, 4000) : null);
+  if ('link' in b) pane('link', /^https?:\/\//.test(String(b.link || '').trim()) ? String(b.link).trim().slice(0, 500) : null);   // „Meie retsept“, nt nami-nami link
   if (!sets.length) return res.json({ ok: false, veateade: 'Midagi ei muudetud' });
   vals.push(parseInt(req.params.id, 10) || 0, req.lk);
   const r = await pool.query(`UPDATE pere_road SET ${sets.join(', ')} WHERE id=$${vals.length - 1} AND leibkond_id=$${vals.length} RETURNING id`, vals);

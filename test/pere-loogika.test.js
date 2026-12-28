@@ -97,6 +97,9 @@ t('kataloogis on vähemalt 70 rooga, igas kategoorias valik', () => {
   assert.ok(kat.filter(r => P.onKategoorias(r, 'kiire')).length >= 15);
   KATALOOG.forEach(r => { assert.ok(r.koostis.length >= 2, r.nimi); assert.ok(r.aeg_min > 0); });
 });
+t('igal kataloogiroal on vähemalt 3-sammuline valmistamisjuhis', () => {
+  KATALOOG.forEach(r => assert.ok(r.juhis && r.juhis.split('\n').length >= 3, r.nimi));
+});
 t('valmistooted on märgitud (allergiaga ei pakuta enne pakendi kontrolli)', () => {
   const h = KATALOOG.find(r => r.nimi === 'Hernesupp suitsulihaga');
   assert.ok(h.koostis.find(k => k.nimi === 'suitsuribi').liit);

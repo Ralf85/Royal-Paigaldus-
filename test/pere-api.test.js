@@ -353,6 +353,17 @@ function fail(sisu, nimi) {
   await Promise.all([A('GET', '/maitsed'), B('GET', '/maitsed')]);
   assert.strictEqual((await db.query(`SELECT COUNT(*) - COUNT(DISTINCT LOWER(nimi)) AS d FROM pere_road WHERE leibkond_id=$1`, [lk])).rows[0].d, '0');
   ok('olemasolev pere sai 79 roaga kataloogi; peidetud rooga tagasi ei tulnud, topelt road puuduvad');
+  assert.ok(m.road.every(r => r.juhis && r.juhis.split('\n').length >= 3), 'kõigil kataloogiroogadel on valmistamisjuhis');
+  const supp = m.road.find(r => r.nimi === 'Kanasupp');
+  assert.ok((await A('PATCH', '/road/' + supp.id, { juhis: 'Meie viis: keeda vanaema moodi', link: 'https://nami-nami.ee/retseptid/kanasupp' })).ok);
+  await db.query(`UPDATE pere_leibkonnad SET kataloog_versioon=0 WHERE id=$1`, [lk]);
+  m = await A('GET', '/maitsed');
+  vaade = await B('GET', `/road/${supp.id}`);
+  assert.strictEqual(vaade.roog.juhis, 'Meie viis: keeda vanaema moodi', 'pere enda juhist üle ei kirjutata');
+  assert.strictEqual(vaade.roog.link, 'https://nami-nami.ee/retseptid/kanasupp');
+  await A('PATCH', '/road/' + supp.id, { link: 'javascript:alert(1)' });
+  assert.strictEqual((await B('GET', `/road/${supp.id}`)).roog.link, null, 'ohtlik link ei salvestu');
+  ok('retseptid: kõigil 79 roal juhis; pere enda juhis ja „Meie retsept“ (nami-nami) link jäävad alles');
 
   r = await A('POST', '/soovitused', { sojad: [gren, lauren, ralf], kategooria: 'supp' });
   assert.strictEqual(r.reziim, 'kategooria'); assert.ok(r.koik.length >= 12 && r.koik.every(x => x.kategooriad.includes('supp')));

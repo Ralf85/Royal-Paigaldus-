@@ -119,6 +119,11 @@
   .kat-ruudud button.yllata { background: rgba(201,168,76,0.14); border-color: var(--kuld); color: var(--kuld); }
   .markus { background: rgba(251,146,60,0.10); border: 0.5px solid rgba(251,146,60,0.35); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 13.5px; line-height: 1.45; }
   .markus .soov { color: var(--oranz); font-weight: 700; margin-top: 3px; }
+  .sammud { margin: 6px 0 0 0; padding-left: 22px; font-size: 14.5px; line-height: 1.5; color: var(--tekst2); }
+  .sammud li { margin-bottom: 6px; padding-left: 2px; }
+  .otsi-lingid { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .otsi-lingid a { background: var(--bg3); border: 0.5px solid var(--piir); color: var(--sinine); border-radius: 16px; padding: 6px 11px; font-size: 13px; font-weight: 700; text-decoration: none; }
+  .samm-suur { font-size: 22px; line-height: 1.45; font-weight: 600; min-height: 40vh; padding: 10px 2px; }
   .hinne { display: flex; gap: 8px; }
   .hinne button { flex: 1; font-size: 24px; padding: 8px; border-radius: 12px; background: var(--bg3); border: 1.5px solid var(--piir); }
   .hinne button.on { border-color: var(--roheline); background: rgba(74,222,128,0.12); }
@@ -1168,6 +1173,7 @@
     var ro = r.roog;
     var sag = Object.keys(PERE.SAGEDUSED).map(function (k) { return '<option value="' + k + '"' + (k === ro.sagedus ? ' selected' : '') + '>' + esc(PERE.SAGEDUSED[k].nimi) + '</option>'; }).join('');
     var viimati = ro.tehtud_kirjed && ro.tehtud_kirjed[0];
+    var sammud = String(ro.juhis || '').split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
     leht('<h3>' + esc(ro.nimi) + '</h3>'
       + '<div class="abi">' + (ro.aeg_min ? '⏱ ' + ro.aeg_min + ' min · ' : '') + r.sojaid + ' sööjat · viimati ' + esc(paevaTekst(ro.viimati, r.tana)) + (viimati ? ' (' + esc(viimati.kes) + ')' : '') + '</div>'
       + (r.sobivus.olek !== 'sobib' ? '<div class="riba vork" style="margin-top:8px">' + r.sobivus.pohjused.map(esc).join('<br>') + '</div>' : '')
@@ -1181,8 +1187,13 @@
           + '<div style="margin-top:6px"><button class="link" data-lahendatud="' + m.id + '">Selge, peida märkus</button></div></div>';
       }).join('')
       + '<label class="silt">Koostisosad</label><div id="rKoostis"></div>'
-      + (ro.juhis ? '<details style="margin-top:8px"><summary class="abi" style="font-weight:700">📖 Valmistamine</summary><div class="abi" style="white-space:pre-wrap;margin-top:6px;color:var(--tekst2)">' + esc(ro.juhis) + '</div></details>' : '')
-      + (ro.link ? '<div class="abi" style="margin-top:6px">🔗 <a href="' + esc(ro.link) + '" target="_blank" rel="noopener noreferrer" style="color:var(--sinine)">Ava retsept</a></div>' : '')
+      + (sammud.length ? '<label class="silt">📖 Valmistamine</label><ol class="sammud">' + sammud.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>'
+        + '<button class="nupp lai hall" id="rTegema">👩‍🍳 Hakkan tegema — samm-sammult</button>' : '')
+      + (ro.link ? '<a class="nupp lai hall" style="display:block;text-align:center;text-decoration:none;margin-top:10px" href="' + esc(ro.link) + '" target="_blank" rel="noopener noreferrer">🔗 Meie retsept — ' + esc(domeen(ro.link)) + '</a>' : '')
+      + '<label class="silt">Otsi teisi retsepte</label><div class="otsi-lingid">' + RETSEPTILEHED.map(function (l) {
+          return '<a href="https://www.google.com/search?q=' + encodeURIComponent(ro.nimi + ' retsept site:' + l) + '" target="_blank" rel="noopener noreferrer">' + esc(l) + '</a>';
+        }).join('') + '<a href="https://www.google.com/search?q=' + encodeURIComponent(ro.nimi + ' retsept') + '" target="_blank" rel="noopener noreferrer">kõik</a></div>'
+      + '<div class="abi" style="margin-top:4px">Leidsid hea? Pane link roa juurde: ⚙ Menüü seaded → roog → „Meie retsept“.</div>'
       + '<button class="nupp lai sinine" id="rPuuduvad">🛒 Lisa puuduvad</button>'
       + '<button class="nupp lai hall" id="rPlaani">📅 Lisa meie menüüsse</button>'
       + (r.sobivus.olek === 'valistatud' || r.sobivus.olek === 'kinnitamata' ? '' : '<button class="nupp lai" id="rTegime">✓ Tegime seda</button>')
@@ -1222,6 +1233,7 @@
       toast(x.ok ? 'Sagedus muudetud kogu perele' : 'Muutmine vajab võrku');
     };
     $('rPuuduvad').onclick = function () { lisaPuuduvad(r); };
+    if ($('rTegema')) $('rTegema').onclick = function () { tegemiseReziim(ro, r, sammud); };
     $('rPlaani').onclick = async function () {
       var x = await api('/plaan', { method: 'POST', json: { roog_id: ro.id, sojaid: r.sojaid } });
       if (!x.ok) return toast(x._vork ? 'Vajab võrku' : (x.veateade || 'Ei õnnestunud'));
@@ -1240,6 +1252,35 @@
     });
     if ($('rTegime')) $('rTegime').onclick = function () { tegimeSeda(ro, r.tana); };
   }
+  var RETSEPTILEHED = ['nami-nami.ee', 'toidutare.ee', 'rimi.ee'];
+  function domeen(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'link'; } }
+  // Tegemise režiim: üks samm korraga suures kirjas, ekraan jääb põlema (märjad käed ei pea telefoni puudutama)
+  var ekraaniLukk = null;
+  async function hoiaEkraan(on) {
+    try {
+      if (on && navigator.wakeLock && !ekraaniLukk) ekraaniLukk = await navigator.wakeLock.request('screen');
+      if (!on && ekraaniLukk) { ekraaniLukk.release(); ekraaniLukk = null; }
+    } catch (e) {}
+  }
+  function tegemiseReziim(ro, r, sammud) {
+    var i = 0;
+    hoiaEkraan(true);
+    function joonista() {
+      var viimane = i === sammud.length - 1;
+      leht('<h3>👩‍🍳 ' + esc(ro.nimi) + '</h3><div class="abi">Samm ' + (i + 1) + ' / ' + sammud.length + ' · ' + r.sojaid + ' sööjat</div>'
+        + '<div class="samm-suur">' + esc(sammud[i]) + '</div>'
+        + (i === 0 ? '<details><summary class="abi" style="font-weight:700">Koostisosad</summary><div class="abi" style="margin-top:6px;line-height:1.6">' + r.koostis.map(function (k) { return esc(k.nimi + (k.kogus != null ? ' ' + kgt(k.kogus, k.yhik) : '')); }).join('<br>') + '</div></details>' : '')
+        + '<div class="nupud"><button class="nupp hall" id="sEel"' + (i === 0 ? ' disabled' : '') + '>‹ Eelmine</button>'
+        + (viimane ? '<button class="nupp" id="sValmis">✓ Valmis</button>' : '<button class="nupp" id="sJargmine">Järgmine ›</button>') + '</div>');
+      $('sEel').onclick = function () { if (i > 0) { i--; joonista(); } };
+      if ($('sJargmine')) $('sJargmine').onclick = function () { i++; joonista(); };
+      if ($('sValmis')) $('sValmis').onclick = function () { hoiaEkraan(false); tegimeSeda(ro, r.tana); };
+    }
+    joonista();
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) ekraaniLukk = null; });
+  $('kate').addEventListener('click', function (e) { if (e.target === $('kate') || e.target.closest('[data-sulge]')) hoiaEkraan(false); });
+
   function lisaPuuduvad(r) {
     // Kinnitus: millised read lähevad poenimekirja. Kontrollimata asju ei lisata ilma kasutaja otsuseta.
     var read = r.koostis.map(function (k, i) {
@@ -1426,7 +1467,8 @@
       + '<label class="silt">Kategooriad</label><div class="kiibid" id="rKat" style="flex-wrap:wrap">' + PERE.ROA_KATEGOORIAD.filter(function (q) { return q.id !== 'kiire'; }).map(function (q) { return '<button class="kiip' + (kat.indexOf(q.id) !== -1 ? ' on' : '') + '" data-rk="' + q.id + '">' + q.ikoon + ' ' + esc(q.nimi) + '</button>'; }).join('') + '</div>'
       + '<label class="silt">Kordamise sagedus (pere ühine)</label><select class="vali" id="rSag">' + Object.keys(PERE.SAGEDUSED).map(function (s) { return '<option value="' + s + '"' + (r && r.sagedus === s ? ' selected' : '') + '>' + esc(PERE.SAGEDUSED[s].nimi) + '</option>'; }).join('') + '</select>'
       + '<label class="silt">Koostisosad</label><div id="rKoost"></div><button class="link" id="rLisaK">+ koostisosa</button>'
-      + '<label class="silt">Valmistamine (vabatahtlik)</label><textarea class="vali" id="rJuhis" placeholder="Sammud, nipid…">' + esc(algne && algne.juhis || '') + '</textarea>'
+      + '<label class="silt">Valmistamine (iga samm eraldi real)</label><textarea class="vali" id="rJuhis" style="min-height:140px" placeholder="Sammud, nipid…">' + esc(algne && algne.juhis || '') + '</textarea>'
+      + '<label class="silt">🔗 Meie retsept (link, nt nami-nami)</label><input class="vali" id="rLink" type="url" inputmode="url" placeholder="https://nami-nami.ee/…" value="' + esc(algne && algne.link || '') + '">'
       + '<div class="nupud"><button class="nupp" id="rSalv">Salvesta</button>' + (r ? '<button class="nupp punane" id="rPeida">Peida roog</button>' : '') + '</div>');
     function joonista() {
       $('rKoost').innerHTML = k.map(function (x, i) {
@@ -1461,8 +1503,8 @@
     $('rKat').onclick = function (e) { var b = e.target.closest('[data-rk]'); if (!b) return; var i = kat.indexOf(b.dataset.rk); if (i === -1) kat.push(b.dataset.rk); else kat.splice(i, 1); b.classList.toggle('on'); };
     $('rSalv').onclick = async function () {
       var keha = { nimi: $('rNimi').value, aeg_min: $('rAeg').value, portsjonid: $('rPorts').value, sagedus: $('rSag').value, koostis: k.filter(function (x) { return x.nimi && x.nimi.trim(); }),
-        kategooriad: kat, juhis: $('rJuhis').value };
-      if (mall && !r) { keha.allikas = mall.allikas || 'oma'; keha.link = mall.link || null; }
+        kategooriad: kat, juhis: $('rJuhis').value, link: $('rLink').value.trim() || null };
+      if (mall && !r) keha.allikas = mall.allikas || 'oma';
       if (!keha.nimi.trim()) return toast('Pane roale nimi');
       var x = r ? await api('/road/' + r.id, { method: 'PATCH', json: keha }) : await api('/road', { method: 'POST', json: keha });
       if (!x.ok) return toast(x.veateade || 'Ei õnnestunud');

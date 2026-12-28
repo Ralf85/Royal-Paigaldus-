@@ -9,7 +9,7 @@
 // Kategooriad: supp, kana, liha, kala, pasta, ahjuroog, taimne, lastele, maailm  („kiire“ = aeg kuni 30 min, arvutatakse)
 // NB: kataloogi uuendus lisandub ka olemasolevale perele (KATALOOG_VERSIOON), juba olemas või peidetud rooga ei lisata uuesti.
 
-const KATALOOG_VERSIOON = 2;
+const KATALOOG_VERSIOON = 3;   // 3: valmistamisjuhised (pere-retseptid.js)
 const LIIT_SONAD = ['puljong', 'vorst', 'viiner', 'sink', 'suitsuliha', 'suitsuribi', 'peekon', 'pesto', 'ketšup', 'majonees', 'tortilla',
   'pelmeen', 'kalapulk', 'lehttainas', 'pitsapõhi', 'karripasta', 'maitsesegu', 'sojakaste', 'tomatikaste', 'sulatatud juust', 'riivsai',
   'hapukurk', 'krutoon', 'kaste', 'guacamole', 'falafel', 'nuudlid', 'sinep', 'teriyaki', 'barbecue', 'bbq', 'taignas', 'tainas', 'moos'];
@@ -124,8 +124,9 @@ function loeKoostisosa(s) {
   if (LIIT_SONAD.some(w => nimi.toLowerCase().includes(w))) margid.liit = true;
   return Object.assign({ nimi, kogus, yhik, vasted }, margid);
 }
+const JUHISED = require('./pere-retseptid');
 function roog(r) {
-  return { nimi: r[0], aeg_min: r[1], portsjonid: r[2], kategooriad: r[3].split(','), koostis: r[4].split(';').map(loeKoostisosa).filter(k => k.nimi) };
+  return { nimi: r[0], juhis: (JUHISED[r[0]] || []).join('\n') || null, aeg_min: r[1], portsjonid: r[2], kategooriad: r[3].split(','), koostis: r[4].split(';').map(loeKoostisosa).filter(k => k.nimi) };
 }
 const KATALOOG = ROAD.map(roog);
 
