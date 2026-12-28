@@ -308,6 +308,12 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function
 var eur = function (s) { return KJ.eur(s) + ' €'; };
 function salv(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
 function seanss() { return salv('kj:' + S.voti); }
+// Püsiv „Lisa avakuvale“ nupp (avakuva-nupp.js) — ka siis, kui ülemine riba on peidetud. Avakuvalt avatuna nuppu pole.
+function avakuvaNupp() {
+  var avakuval = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  return avakuval ? '<div class="hall" style="margin-top:10px">✓ Avatud avakuva ikoonilt</div>'
+    : '<button type="button" class="nupp" style="margin-top:12px" onclick="window.avakuvaleLisa && window.avakuvaleLisa()">📲 Lisa avakuvale</button>';
+}
 // Korraldaja võti: töötaja/pereliikme lehelt tulles (?kui=tootaja) tema enda konto, muidu admini sisselogimine.
 // Valik jääb selle kaardi ajaks meelde (üritusest nimekirja ja tagasi liikudes).
 var KUI_TOOTAJA = (function () {
@@ -441,7 +447,7 @@ function sissepaas() {
       } else {
         h += '<button class="nupp pea lai" data-valik="" style="min-height:52px;font-size:17px">Ava üritus</button>';
       }
-      h += '<p class="hall" style="margin-top:12px">See link on isiklik — ära jaga seda teistega. Telefonis saad lehe lisada avakuvale.</p>';
+      h += '<p class="hall" style="margin-top:12px">See link on isiklik — ära jaga seda teistega.</p>' + avakuvaNupp();
     } else {
       h += '<h2 style="font-family:Georgia,serif;font-size:24px">' + esc(k.rahakott) + '</h2><p class="hall" style="margin:6px 0 14px;font-size:15px">See on pere ühine kutselink. Vali oma nimi. Ligipääsu saad pärast seda, kui korraldaja või sinu pereliige on kinnitanud, et see oled sina.</p>';
       if (!k.liikmed.length) h += '<div class="hoiatus">Selles rahakotis pole veel kedagi. Palu korraldajal sind lisada.</div>';
@@ -584,7 +590,8 @@ function saldodHtml() {
     h += maksedHtml();
     h += '<h2 style="margin-top:16px">Kõik osalejad</h2>' + osalejadHtml();
   }
-  if (!d.admin && d.mina) h += '<details class="haldus" style="margin-top:12px"><summary>Minu kontonumber ja e-post</summary><div class="sisu">' + minaHtml().replace(/<div class="kaart">/g, '<div>') + '</div></details>';
+  if (!d.admin && d.mina) h += '<details class="haldus" style="margin-top:12px"><summary>Minu kontonumber ja e-post</summary><div class="sisu">' + minaHtml().replace(avakuvaNupp(), '').replace(/<div class="kaart">/g, '<div>') + '</div></details>'
+    + '<div style="margin-top:12px;text-align:center">' + avakuvaNupp() + '</div>';   // osalejale nähtav (mitte peidetud jaotises)
   if (d.ajalugu.length) h += '<details class="haldus" style="margin-top:12px"><summary><span>Ajalugu <span class="hall" style="font-weight:600">(' + d.ajalugu.length + ')</span></span></summary><div class="sisu ajalugu">' + ajaluguHtml(d.ajalugu.slice(0, 10)) +
     (d.ajalugu.length > 10 ? '<button class="nupp vaike lai" id="kogu-ajalugu" style="margin-top:8px">Vaata kõiki (' + d.ajalugu.length + ')</button>' : '') + '</div></details>';
   return h;
@@ -808,7 +815,7 @@ function minaHtml() {
     '<div class="vali"><label>Saaja nimi pangas (soovi korral)</label><input name="iban_saaja" value="' + esc(m.iban_saaja) + '" placeholder="' + esc(m.nimi) + '"></div>' +
     '<div class="vali"><label>E-post teadete jaoks (soovi korral)</label><input type="email" name="email" value="' + esc(m.email) + '" placeholder="nimi@näide.ee"></div>' +
     '<div id="mina-teade"></div><button class="nupp pea" type="submit">Salvesta</button></form></div>' +
-    '<div class="kaart"><div class="hall">Seda lehte saad telefonis avada samalt lingilt. Lisa see avakuvale: Safari → Jaga → „Lisa avakuvale“.</div></div>';
+    '<div class="kaart"><div class="hall">Seda lehte saad telefonis avada samalt lingilt.</div>' + avakuvaNupp() + '</div>';
 }
 
 // ── HALDUS (admin) ─────────────────────────────────────────────────────────
