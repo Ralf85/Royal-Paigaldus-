@@ -948,8 +948,12 @@ async function vrAvaModal() {
   if (otsiEl) otsiEl.value = '';
   vrOtsing = '';
   document.getElementById('vr-nimekiri').innerHTML = '<div style="padding:20px;text-align:center;color:var(--hall);font-size:13px">Laadimine...</div>';
-  const workers = await api('/api/admin/tootajad');
-  vrKoikTootajad = (Array.isArray(workers) ? workers : []).filter(w => w.aktiivne && !w.arhiveeritud);
+  // Töötajad JA pereliikmed (aktiivsed, arhiveerimata) — admin saab vaadata ka pereliikme vaadet
+  const [r, workers] = await Promise.all([api('/api/admin/inimesed'), api('/api/admin/tootajad')]);
+  const nahtud = new Set();
+  vrKoikTootajad = [].concat((Array.isArray(workers) ? workers : []).filter(w => w.aktiivne && !w.arhiveeritud),
+    (r && Array.isArray(r.inimesed) ? r.inimesed : []).map(p => Object.assign({ aktiivne: true }, p)))
+    .filter(w => !nahtud.has(w.id) && nahtud.add(w.id));
   vrRenderList();
 }
 function vrSuljeModal() {
@@ -967,13 +971,25 @@ function vrRenderList() {
   div.innerHTML = list.map(w => {
     const vc = tootajaVarv(w.id || w.nimi);
     return `<div class="tj-arhiiv-rida" style="cursor:pointer" onclick="vrVahetaTootaja(${w.id})">
-      <span style="display:flex;align-items:center;gap:10px"><span class="tabel-avatar" style="background:${vc}">${tootajaAvatar(w)}</span><span style="font-weight:600;color:var(--tekst)">${tmEsc(w.nimi)}</span></span>
+      <span style="display:flex;align-items:center;gap:10px"><span class="tabel-avatar" style="background:${vc}">${tootajaAvatar(w)}</span><span style="font-weight:600;color:var(--tekst)">${tmEsc(w.nimi)}</span>${w.konto_tyyp === 'pere' ? '<span class="io-silt pere" style="margin-left:2px">Pereliige</span>' : ''}</span>
       <span style="color:var(--hall)">→</span>
     </div>`;
   }).join('');
 }
 
+// Admini riba „Vaheta roll“ (vt admin-riba.js) avab /admin?vaheta=1 — siis valik ja uus vaade samas vahekaardis.
+const vrSamas = /[?&]vaheta=1\b/.test(location.search);
+if (vrSamas) {
+  const ava = () => { try { history.replaceState({}, '', location.pathname); } catch (e) {} vrAvaModal(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ava); else setTimeout(ava, 0);
+}
 async function vrVahetaTootaja(id) {
+  if (vrSamas) {
+    const r0 = await api(`/api/admin/vaheta-roll/${id}`, { method: 'POST' });
+    if (!r0 || !r0.ok) { alert((r0 && r0.veateade) || 'Rolli vahetamine ebaõnnestus'); return; }
+    window.location.href = '/tootaja?vaheta_token=' + encodeURIComponent(r0.token);
+    return;
+  }
   // Safari blokeerib window.open-i, kui see kutsutakse alles pärast serveri vastust (pole enam "kasutaja klikk").
   // Seepärast avame tühja akna KOHE klikiga ja suuname selle aadressile, kui token on käes.
   const aken = window.open('', '_blank');
