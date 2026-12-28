@@ -121,9 +121,25 @@
   };
 
   // Koostaja/mängujuhi sisselogimine: admini või töötaja token (sama, mis Royal rakenduses). Tagastab { token, seaded } või null.
+  // Kelle kontoga viktoriini avada. Samas brauseris võivad olla nii admini kui töötaja sisselogimine (nt admin avab
+  // „Vaheta roll“ kaudu Liisi konto). Töötaja vaatest tullakse aadressiga ?kui=tootaja, admini vaatest ?kui=admin —
+  // valik jääb selle vahekaardi meelde (sessionStorage), et ka mängu juhtimise leht kasutaks sama kontot.
+  VK.kelleKonto = function () {
+    var kui = null;
+    try {
+      var p = new URLSearchParams(location.search).get('kui');
+      if (p === 'tootaja' || p === 'admin') sessionStorage.setItem('vkKui', p);
+      kui = sessionStorage.getItem('vkKui');
+      if (!kui && sessionStorage.getItem('vahetatudAdminist') === '1') kui = 'tootaja';   // „Vaheta roll“ vahekaart
+    } catch (e) {}
+    return kui;
+  };
   VK.leiaKoostaja = async function () {
-    var proovid = [];
-    try { proovid = [localStorage.getItem('adminToken'), localStorage.getItem('workerToken')].filter(Boolean); } catch (e) {}
+    var proovid = [], kui = VK.kelleKonto();
+    try {
+      var adm = localStorage.getItem('adminToken'), tt = localStorage.getItem('workerToken');
+      proovid = (kui === 'tootaja' ? [tt] : kui === 'admin' ? [adm] : [adm, tt]).filter(Boolean);
+    } catch (e) {}
     for (var i = 0; i < proovid.length; i++) {
       try {
         var j = await VK.paring('/api/viktoriin/seaded', { pais: { 'x-session-token': proovid[i] } });

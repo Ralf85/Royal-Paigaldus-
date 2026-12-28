@@ -12,6 +12,8 @@
 <link rel="stylesheet" href="/viktoriin.css">
 <style>
   .pea-riba { background: var(--vk-must); color: #fff; padding: 12px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; position: sticky; top: 0; z-index: 10; }
+  .pea-riba .konto { margin-left: auto; font-size: 13px; font-weight: 700; color: #DADADF; background: #2A2A30; border-radius: 99px; padding: 4px 11px; }
+  .pea-riba .konto:empty { display: none; }
   .pea-riba a.tagasi { color: #DADADF; text-decoration: none; font-weight: 700; font-size: 14px; }
   .logo { font-weight: 900; font-size: 18px; letter-spacing: -.02em; }
   .logo b { color: var(--vk-kollane); }
@@ -144,7 +146,7 @@
 </style>
 </head>
 <body>
-<div class="pea-riba"><a class="tagasi" id="tagasiLink" href="/admin">← Royal</a><div class="logo">Royal <b>Viktoriin</b></div></div>
+<div class="pea-riba"><a class="tagasi" id="tagasiLink" href="/admin">← Royal</a><div class="logo">Royal <b>Viktoriin</b></div><span class="konto" id="kontoSilt"></span></div>
 <div class="leht" id="leht"><p class="hall">Laen…</p></div>
 
 <script src="/viktoriin-yld.js"></script>
@@ -167,6 +169,8 @@
     TOKEN = k.token; SEADED = k.seaded;
     var tl = document.getElementById('tagasiLink');
     if (SEADED.admin) { tl.href = '/admin'; tl.textContent = '← Admin'; } else { tl.href = '/tootaja'; tl.textContent = '← Avaleht'; }
+    // Näha, kelle kontoga ollakse (oluline, kui samas brauseris on nii admin kui töötaja)
+    document.getElementById('kontoSilt').textContent = SEADED.admin ? '👤 Admin' : '👤 ' + (SEADED.nimi || 'Töötaja');
     window.addEventListener('hashchange', marsruut);
     marsruut();
   })();
@@ -303,7 +307,7 @@
     if (/\/import$/.test(location.hash) && V.saab_muuta) { history.replaceState(null, '', '#/muuda/' + V.id); avaImport(); }
   }
   async function laeKategooriad() {
-    var r = await api('/kategooriad');
+    var r = await api('/kategooriad?viktoriin=' + V.id);   // selle viktoriini omaniku valdkonnad
     if (r.ok) { KAT = r.kategooriad; VARVID = r.varvid; }
   }
   function kat(id) { for (var i = 0; i < KAT.length; i++) if (KAT[i].id === id) return KAT[i]; return null; }
@@ -383,7 +387,7 @@
     for (var i = 0; i < nimed.length; i++) {
       var leitud = KAT.filter(function (c) { return c.nimi.toLocaleLowerCase('et') === nimed[i].toLocaleLowerCase('et'); })[0];
       if (leitud) { idd[nimed[i]] = leitud.id; continue; }
-      var u = await api('/kategooriad', { keha: { nimi: nimed[i], varv: VARVID[(KAT.length + i) % VARVID.length] } });
+      var u = await api('/kategooriad', { keha: { viktoriin: V.id, nimi: nimed[i], varv: VARVID[(KAT.length + i) % VARVID.length] } });
       if (u.ok) idd[nimed[i]] = u.id;
     }
     await laeKategooriad();
@@ -481,7 +485,11 @@
   }
   // Väike eelvaade nimekirja jaoks: Cloudinary teeb ise 80x80 pisipildi (kiirem kui täissuurus)
   function pisipilt(u) { return /^https:\/\/res\.cloudinary\.com\//.test(u) ? u.replace('/upload/', '/upload/w_80,h_80,c_fill/') : u; }
+  // Trükkimise ajal ei joonistata kogu nimekirja (100 kaarti + pisipildid) iga tähe järel uuesti — ainult siis, kui trükkimine korraks peatub
+  var listTaimer = null;
+  function joonistaListHiljem() { clearTimeout(listTaimer); listTaimer = setTimeout(joonistaList, 300); }
   function joonistaList() {
+    clearTimeout(listTaimer);
     var lugeda = !V.saab_muuta;
     joonistaFilter();
     document.getElementById('klist').innerHTML = V.kysimused.map(function (k, i) {
@@ -632,7 +640,7 @@
     joonistaKatValik(k, lugeda);
     if (lugeda) return;
     var ta = document.getElementById('ktekst');
-    ta.oninput = function () { k.tekst = ta.value; muuda(); joonistaList(); joonistaEelvaade(); };
+    ta.oninput = function () { k.tekst = ta.value; muuda(); joonistaListHiljem(); joonistaEelvaade(); };
     el.querySelectorAll('.tyyp button').forEach(function (b) {
       b.onclick = function () {
         if (k.tyyp === b.dataset.t) return;
@@ -643,7 +651,7 @@
       };
     });
     el.querySelectorAll('input[data-v]').forEach(function (inp) {
-      inp.oninput = function () { k.vastused[Number(inp.dataset.v)] = inp.value; inp.classList.toggle('taidetud-puudu', !inp.value.trim()); muuda(); joonistaList(); joonistaEelvaade(); };
+      inp.oninput = function () { k.vastused[Number(inp.dataset.v)] = inp.value; inp.classList.toggle('taidetud-puudu', !inp.value.trim()); muuda(); joonistaListHiljem(); joonistaEelvaade(); };
     });
     el.querySelectorAll('input[name=oige]').forEach(function (r) { r.onchange = function () { k.oige = Number(r.value); muuda(); joonistaKoik(); }; });
     el.querySelectorAll('[data-eemalda]').forEach(function (b) {
@@ -712,7 +720,7 @@
     async function lisa() {
       var nimi = document.getElementById('katNimi').value.trim();
       if (!nimi) { document.getElementById('katViga').textContent = 'Kirjuta nimi'; return; }
-      var r = await api('/kategooriad', { keha: { nimi: nimi, varv: uusVarv } });
+      var r = await api('/kategooriad', { keha: { viktoriin: V.id, nimi: nimi, varv: uusVarv } });
       if (!r.ok) { document.getElementById('katViga').textContent = r.veateade; return; }
       await laeKategooriad(); uusVarv = null;
       k.kategooria = r.id; muuda(); joonistaKoik();

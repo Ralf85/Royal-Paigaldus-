@@ -103,7 +103,7 @@ async function looTabelid() {
     CREATE INDEX IF NOT EXISTS vk_vastused_mang ON vk_vastused(mang_id);
     ALTER TABLE vk_viktoriinid ADD COLUMN IF NOT EXISTS taust TEXT;   -- suure ekraani taustapilt (jääb viktoriini külge meelde)
     ALTER TABLE vk_mangud ADD COLUMN IF NOT EXISTS taust TEXT;
-    CREATE TABLE IF NOT EXISTS vk_kategooriad (            -- küsimuste valdkonnad (nimi + värv), ühised kõigile koostajatele
+    CREATE TABLE IF NOT EXISTS vk_kategooriad (            -- küsimuste valdkonnad (nimi + värv); igal koostajal oma (omanik_worker_id, vt jaotaValdkonnadOmanikele)
       id SERIAL PRIMARY KEY,
       nimi VARCHAR(40) NOT NULL,
       varv VARCHAR(7) NOT NULL DEFAULT '#2563EB',
@@ -111,6 +111,7 @@ async function looTabelid() {
       kustutatud TIMESTAMPTZ
     );
   `);
+  await jaotaValdkonnadOmanikele();
   // Unustatud (lõpetamata) mängud vabastavad oma PIN-i
   await pool.query(`UPDATE vk_mangud SET olek='lopp', lopetatud=NOW() WHERE olek <> 'lopp' AND loodud < NOW() - INTERVAL '${MANG_KEHTIB_H} hours'`);
   // Näidisviktoriin (lisatakse üks kord)
@@ -118,6 +119,45 @@ async function looTabelid() {
   if (!n.rowCount) {
     await pool.query('INSERT INTO vk_viktoriinid (nimi, naidis, kysimused) VALUES ($1, true, $2)',
       ['Näidisviktoriin: Eesti', JSON.stringify(NAIDIS)]);
+  }
+}
+// Valdkonnad on igal koostajal oma (omanik_worker_id; NULL = admin). Veerg lisatakse üks kord; siis jagatakse olemasolevad
+// valdkonnad selle järgi, kelle viktoriinides neid kasutatakse: ainult töötaja omades -> töötajale; mõlemas -> töötaja saab koopia.
+async function jaotaValdkonnadOmanikele() {
+  const on = await pool.query(`SELECT 1 FROM information_schema.columns WHERE table_name='vk_kategooriad' AND column_name='omanik_worker_id'`);
+  if (on.rowCount) return;
+  await pool.query('ALTER TABLE vk_kategooriad ADD COLUMN IF NOT EXISTS omanik_worker_id INTEGER');
+  const kat = new Map((await pool.query('SELECT id, nimi, varv FROM vk_kategooriad WHERE kustutatud IS NULL')).rows.map(k => [k.id, k]));
+  const vikt = (await pool.query('SELECT id, omanik_worker_id, kysimused FROM vk_viktoriinid WHERE kustutatud IS NULL AND NOT naidis')).rows;
+  const kasutajad = new Map();   // valdkonna id -> Set(omanik; null = admin)
+  for (const v of vikt) for (const k of (v.kysimused || [])) {
+    if (!k || !kat.has(k.kategooria)) continue;
+    if (!kasutajad.has(k.kategooria)) kasutajad.set(k.kategooria, new Set());
+    kasutajad.get(k.kategooria).add(v.omanik_worker_id || null);
+  }
+  const koopia = new Map();      // 'katId:worker' -> uus id
+  for (const [kid, omanikud] of kasutajad) {
+    const tootajad = [...omanikud].filter(Boolean);
+    if (!tootajad.length) continue;
+    if (!omanikud.has(null) && tootajad.length === 1) {
+      await pool.query('UPDATE vk_kategooriad SET omanik_worker_id=$1 WHERE id=$2', [tootajad[0], kid]); continue;
+    }
+    const k = kat.get(kid);      // kasutusel adminil ja/või mitmel töötajal: iga töötaja saab oma koopia
+    const jaab = omanikud.has(null) ? null : tootajad.shift();
+    if (jaab) await pool.query('UPDATE vk_kategooriad SET omanik_worker_id=$1 WHERE id=$2', [jaab, kid]);
+    for (const w of tootajad) {
+      const u = await pool.query('INSERT INTO vk_kategooriad (nimi, varv, omanik_worker_id) VALUES ($1,$2,$3) RETURNING id', [k.nimi, k.varv, w]);
+      koopia.set(kid + ':' + w, u.rows[0].id);
+    }
+  }
+  if (koopia.size) for (const v of vikt) {
+    if (!v.omanik_worker_id) continue;
+    let muutus = false;
+    const uued = (v.kysimused || []).map(k => {
+      const uusId = k && koopia.get(k.kategooria + ':' + v.omanik_worker_id);
+      if (!uusId) return k; muutus = true; return Object.assign({}, k, { kategooria: uusId });
+    });
+    if (muutus) await pool.query('UPDATE vk_viktoriinid SET kysimused=$1 WHERE id=$2', [JSON.stringify(uued), v.id]);
   }
 }
 const NAIDIS = [
@@ -597,29 +637,49 @@ router.get('/mangud/:id/tulemused', koostaja, async (req, res) => {
 // ── VALDKONNAD (küsimuste kategooriad: nimi + värv) ──
 const VARVID = ['#2563EB', '#17915A', '#D63B2F', '#E59A16', '#7C3AED', '#0891B2', '#DB2777', '#65A30D', '#92400E', '#475569'];
 const onVarv = v => /^#[0-9a-fA-F]{6}$/.test(String(v || ''));
+// Kelle valdkondi näidata/luua: viktoriini muutes selle viktoriini omaniku omad (admin töötaja viktoriini muutes näeb töötaja
+// valdkondi), muidu enda omad. Tagastab omaniku (null = admin) või undefined, kui viktoriin pole nähtav.
+async function valdkonnaOmanik(req, vid) {
+  const oma = req.vk.admin ? null : req.vk.workerId;
+  vid = id(vid);
+  if (!vid) return oma;
+  const r = await pool.query('SELECT omanik_worker_id, naidis FROM vk_viktoriinid WHERE id=$1 AND kustutatud IS NULL', [vid]);
+  const v = r.rows[0];
+  if (!v || v.naidis || !omanik(req, v)) return oma;
+  return v.omanik_worker_id || null;
+}
+const saabValdkonda = (req, k) => req.vk.admin || (k.omanik_worker_id && k.omanik_worker_id === req.vk.workerId);
 router.get('/kategooriad', koostaja, async (req, res) => {
-  const r = await pool.query('SELECT id, nimi, varv FROM vk_kategooriad WHERE kustutatud IS NULL ORDER BY lower(nimi)');
+  const om = await valdkonnaOmanik(req, req.query.viktoriin);
+  const r = await pool.query('SELECT id, nimi, varv FROM vk_kategooriad WHERE kustutatud IS NULL AND omanik_worker_id IS NOT DISTINCT FROM $1 ORDER BY lower(nimi)', [om]);
   res.json({ ok: true, kategooriad: r.rows, varvid: VARVID });
 });
 router.post('/kategooriad', koostaja, async (req, res) => {
   const nimi = tekst((req.body || {}).nimi, 40);
   if (!nimi) return viga(res, 400, 'Sisesta valdkonna nimi');
-  const olemas = await pool.query('SELECT id, nimi, varv FROM vk_kategooriad WHERE kustutatud IS NULL AND lower(nimi)=lower($1)', [nimi]);
+  const om = await valdkonnaOmanik(req, req.body.viktoriin);
+  const olemas = await pool.query('SELECT id, nimi, varv FROM vk_kategooriad WHERE kustutatud IS NULL AND lower(nimi)=lower($1) AND omanik_worker_id IS NOT DISTINCT FROM $2', [nimi, om]);
   if (olemas.rowCount) return res.json(Object.assign({ ok: true, olemas: true }, olemas.rows[0]));
   const varv = onVarv(req.body.varv) ? req.body.varv : VARVID[0];
-  const r = await pool.query('INSERT INTO vk_kategooriad (nimi, varv) VALUES ($1,$2) RETURNING id, nimi, varv', [nimi, varv]);
+  const r = await pool.query('INSERT INTO vk_kategooriad (nimi, varv, omanik_worker_id) VALUES ($1,$2,$3) RETURNING id, nimi, varv', [nimi, varv, om]);
   res.json(Object.assign({ ok: true }, r.rows[0]));
 });
 router.put('/kategooriad/:id', koostaja, async (req, res) => {
   const kid = id(req.params.id), b = req.body || {};
   const nimi = tekst(b.nimi, 40);
   if (!kid || !nimi || !onVarv(b.varv)) return viga(res, 400, 'Vigane valdkond');
+  const k = (await pool.query('SELECT omanik_worker_id FROM vk_kategooriad WHERE id=$1 AND kustutatud IS NULL', [kid])).rows[0];
+  if (!k) return viga(res, 404, 'Valdkonda ei leitud');
+  if (!saabValdkonda(req, k)) return viga(res, 403, 'See pole sinu valdkond');
   const r = await pool.query('UPDATE vk_kategooriad SET nimi=$1, varv=$2 WHERE id=$3 AND kustutatud IS NULL RETURNING id, nimi, varv', [nimi, b.varv, kid]);
   if (!r.rowCount) return viga(res, 404, 'Valdkonda ei leitud');
   res.json(Object.assign({ ok: true }, r.rows[0]));
 });
 // Kustutamine peidab valdkonna; küsimused jäävad alles (valdkonnata)
 router.delete('/kategooriad/:id', koostaja, async (req, res) => {
+  const k = (await pool.query('SELECT omanik_worker_id FROM vk_kategooriad WHERE id=$1 AND kustutatud IS NULL', [id(req.params.id)])).rows[0];
+  if (!k) return viga(res, 404, 'Valdkonda ei leitud');
+  if (!saabValdkonda(req, k)) return viga(res, 403, 'See pole sinu valdkond');
   await pool.query('UPDATE vk_kategooriad SET kustutatud=NOW() WHERE id=$1', [id(req.params.id)]);
   res.json({ ok: true });
 });
