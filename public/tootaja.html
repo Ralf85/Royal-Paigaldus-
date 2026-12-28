@@ -760,11 +760,11 @@
       // HTML koostatakse onXseeria/onArved/onPadel/onLatvia lippude põhjal. Kui need jooksevad
       // paralleelselt, jõuab joonistamine vahel enne vastust valmis ja moodul jääb plaadita.
       if (ONPERE) {
-        await Promise.all([kontrolliPadel(), kontrolliViktoriin(), kontrolliPere(), kontrolliKulujagaja()]);
+        await Promise.all([kontrolliPadel(), kontrolliViktoriin(), kontrolliPere(), kontrolliKulujagaja(), kontrolliReis()]);
         await laadiEttevotted();
         return;
       }
-      await Promise.all([kontrolliProjektid(), kontrolliXseeria(), kontrolliArved(), kontrolliOmaArved(), kontrolliPadel(), kontrolliLatvia(), kontrolliTelje10Tsekk(), kontrolliKaubik(), kontrolliViktoriin(), kontrolliPere(), kontrolliKulujagaja()]);
+      await Promise.all([kontrolliProjektid(), kontrolliXseeria(), kontrolliArved(), kontrolliOmaArved(), kontrolliPadel(), kontrolliLatvia(), kontrolliTelje10Tsekk(), kontrolliKaubik(), kontrolliViktoriin(), kontrolliPere(), kontrolliKulujagaja(), kontrolliReis()]);
       await Promise.all([laadiEttevotted(), laadiTulevasedTood(), laadiLaekumised(), laadiToopaevik(), laadiLisakulud(), kontrolliMerekohvik(), laadiMinuTeated(), laadiLidlTulevasedProjektid(), laadiLidlPildiLigipaas()]);
     }
 
@@ -837,6 +837,20 @@
         + '<div class="emp-label kulujagaja" style="color:#4ADE80">KULUJAGAJA</div>'
         + '<div class="emp-tunnid">' + (kjYritusi ? kjYritusi : '+') + '</div>'
         + '<div class="emp-tunnid-sub">' + (kjYritusi ? (kjYritusi === 1 ? 'üritus' : 'üritust') : 'loo üritus') + '</div></a>';
+    }
+
+    // REISIPLAAN — plaat kontodele, kellele admin on Reisiplaani lubanud (reis_lubatud). Ta näeb ainult oma reise.
+    var onReis = false, reisReise = 0;
+    async function kontrolliReis() {
+      try { var v = await api('/api/reis/kontroll'); onReis = !!(v && v.lubatud); reisReise = (v && v.reise) || 0; } catch(e) { onReis = false; }
+    }
+    function reisKaartHtml(esimeneVeerg) {
+      if (!onReis) return '';
+      return '<a class="emp-card reis" href="/reis-admin?kui=tootaja" style="' + (esimeneVeerg ? 'grid-column:1;' : '') + 'border-color:#0B4F55">'
+        + '<div class="emp-logo reis" style="background:#0B4F55"><span style="font-size:18px">🌴</span></div>'
+        + '<div class="emp-label reis" style="color:#2DD4BF">REISIPLAAN</div>'
+        + '<div class="emp-tunnid">' + (reisReise ? reisReise : '+') + '</div>'
+        + '<div class="emp-tunnid-sub">' + (reisReise ? (reisReise === 1 ? 'reis' : 'reisi') : 'loo reis') + '</div></a>';
     }
 
     // VIKTORIIN — plaat ainult töötajatele, kellele admin on viktoriini lubanud (vk_lubatud).
@@ -921,7 +935,8 @@
           + kaubikKaartHtml('style="grid-column:1"')
           + viktoriinKaartHtml('style="grid-column:1"')
           + pereKaartHtml('style="grid-column:1"')
-          + kulujagajaKaartHtml(true);
+          + kulujagajaKaartHtml(true)
+          + reisKaartHtml(true);
         jaotaVaated(div);
         return;
       }
@@ -984,15 +999,16 @@
       + kaubikKaartHtml('')
       + viktoriinKaartHtml('')
       + pereKaartHtml('')
-      + kulujagajaKaartHtml(false);
+      + kulujagajaKaartHtml(false)
+      + reisKaartHtml(false);
       jaotaVaated(div);
     }
 
     // ── TÖÖ | ERAELU ──
-    // Eraelu kaardid: Padel, Viktoriin, Pere köök, Kulujagaja. Kõik muu (ka Telje 10) on töö. Lüliti ainult siis, kui kasutajal on mõlemat;
+    // Eraelu kaardid: Padel, Viktoriin, Pere köök, Kulujagaja, Reisiplaan. Kõik muu (ka Telje 10) on töö. Lüliti ainult siis, kui kasutajal on mõlemat;
     // ainult eraelu kasutaja (nt Liisi) ei näe tööpäevikut, laekumisi ega kuufiltrit. Õigusi kontrollib server iga mooduli juures eraldi.
     var ONPERE = false;
-    var ERAELU_KAARDID = ['padel', 'viktoriin', 'pere', 'kulujagaja'];
+    var ERAELU_KAARDID = ['padel', 'viktoriin', 'pere', 'kulujagaja', 'reis'];
     function jaotaVaated(div) {
       var too = 0, era = 0;
       Array.prototype.forEach.call(div.children, function (el) {

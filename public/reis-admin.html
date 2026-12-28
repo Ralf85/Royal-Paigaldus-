@@ -21,22 +21,29 @@
 </style>
 </head>
 <body>
-<a class="tagasi" href="/admin">← Admin</a>
+<a class="tagasi" id="tagasi" href="/admin">← Admin</a>
 <h1>🌴 Reisiplaan</h1>
 <div id="sisu">Laadin…</div>
 <div class="kaart"><h2>Kuidas telefoni panna</h2>
-  <ol><li>Saada Liisile tema link ja ava enda link oma iPhone’is <b>Safaris</b>.</li><li>Vajuta all <b>Jaga</b> → <b>Lisa avakuvale</b> → <b>Lisa</b>.</li><li>Ava uus ikoon „Reis“ ja luba asukoht ning teavitused.</li></ol>
+  <ol><li>Saada igale reisijale tema link ja ava enda link oma iPhone’is <b>Safaris</b>.</li><li>Vajuta all <b>Jaga</b> → <b>Lisa avakuvale</b> → <b>Lisa</b>.</li><li>Ava uus ikoon „Reis“ ja luba asukoht ning teavitused.</li></ol>
   <p class="hall" style="margin-top:8px">Link on nagu võti: kes selle saab, pääseb reisi juurde. Kui telefon kaob, vajuta „Uus link“.</p></div>
 <div class="kaart"><details><summary>+ Uus reis</summary><form id="uus" style="margin-top:12px"></form></details></div>
 <div id="teade" role="status" hidden></div>
 <script>
+// Korraldaja võti: töötaja/pereliikme lehelt tulles (?kui=tootaja) tema enda konto, muidu admini sisselogimine.
+var KUI_TOOTAJA = (function () {
+  var q = /[?&]kui=tootaja\b/.test(location.search);
+  try { if (q) sessionStorage.setItem('reisKui', 'tootaja'); return q || sessionStorage.getItem('reisKui') === 'tootaja' || (!localStorage.getItem('adminToken') && !!localStorage.getItem('workerToken')); } catch (e) { return q; }
+})();
+function token() { try { return localStorage.getItem(KUI_TOOTAJA ? 'workerToken' : 'adminToken') || ''; } catch (e) { return ''; } }
+if (KUI_TOOTAJA) { var tg = document.getElementById('tagasi'); tg.href = '/tootaja'; tg.textContent = '← Avaleht'; }
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); };
 var $ = function (i) { return document.getElementById(i); }, tt;
 function teade(t) { $('teade').textContent = t; $('teade').hidden = false; clearTimeout(tt); tt = setTimeout(function () { $('teade').hidden = true; }, 3000); }
 async function api(tee, m, json) {
   try {
-    var r = await fetch('/api/reis/admin' + tee, { method:m || 'GET', headers:{ 'x-session-token':localStorage.getItem('adminToken') || '', 'Content-Type':'application/json' }, body:json ? JSON.stringify(json) : undefined });
-    if (r.status === 401) { location = '/admin-login'; return { ok:false }; }
+    var r = await fetch('/api/reis/admin' + tee, { method:m || 'GET', headers:{ 'x-session-token':token(), 'Content-Type':'application/json' }, body:json ? JSON.stringify(json) : undefined });
+    if (r.status === 401) { location = KUI_TOOTAJA ? '/' : '/admin-login'; return { ok:false }; }
     return await r.json();
   } catch (e) { return { ok:false, veateade:'Ühendus puudub' }; }
 }
@@ -44,7 +51,7 @@ var reisid = [], kp = function (s) { return s.split('-').reverse().join('.'); };
 var link = function (v) { return location.origin + '/reis/' + v; };
 function vorm(r) {
   return '<label class="lai">Reisi nimi<input name="nimi" required maxlength="100" value="' + esc(r.nimi) + '"></label><label>Algus<input type="date" name="algus" required value="' + esc(r.algus) + '"></label><label>Lõpp<input type="date" name="lopp" required value="' + esc(r.lopp) + '"></label><label class="lai">Valuutad (esimene on vaikimisi)<input name="valuutad" value="' + esc(r.valuutad) + '"></label>'
-    + (r.id ? '' : '<label class="lai">Reisijad<input name="inimesed" value="Ralf, Liis"></label>') + '<button class="pea lai">Salvesta</button>';
+    + (r.id ? '' : '<label class="lai">Reisijad<input name="inimesed" value="' + (KUI_TOOTAJA ? '' : 'Ralf, Liis') + '" placeholder="Nimed komaga, nt Mari, Jaan"></label>') + '<button class="pea lai">Salvesta</button>';
 }
 $('uus').innerHTML = vorm({ valuutad:'EUR' });
 async function lae() {
