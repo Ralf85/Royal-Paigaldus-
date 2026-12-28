@@ -69,6 +69,8 @@
     + '#avakuva-riba img{width:30px;height:30px;border-radius:8px;flex:none}#avakuva-riba .t{flex:1;min-width:0;line-height:1.2}#avakuva-riba .t b{display:block;font-size:14px}#avakuva-riba .t small{display:block;font-size:12px;font-weight:500;opacity:.75}'
     + '#avakuva-riba button{font:inherit;border:0;border-radius:10px;cursor:pointer}#avakuva-riba .lisa{background:#2563EB;color:#fff;padding:8px 12px;white-space:nowrap}'
     + '#avakuva-riba .x{background:none;color:inherit;opacity:.55;font-size:18px;padding:4px 6px}'
+    + '#avakuva-riba.vaike{background:none;border:0;padding:0 10px;justify-content:flex-end;margin:6px auto 2px}'
+    + '#avakuva-riba.vaike .lisa{background:rgba(127,127,127,0.14);color:inherit;border:1px solid rgba(127,127,127,0.3);padding:5px 10px;font-size:12.5px}'
     + '#avakuva-leht{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}'
     + '#avakuva-leht .k{background:#fff;color:#111;width:100%;max-width:460px;border-radius:20px 20px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));font:15px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif}'
     + '#avakuva-leht h3{font-size:18px;margin:0 0 4px;display:flex;align-items:center;gap:10px}#avakuva-leht h3 img{width:40px;height:40px;border-radius:10px}'
@@ -101,20 +103,28 @@
   }
   window.avakuvaleLisa = lisa;   // lehed võivad seda ka oma nupust kutsuda
 
-  function riba() {
+  function riba(peidetiNyyd) {
     var peidus = 0;
     try { peidus = Number(localStorage.getItem('avakuva_peidus_' + moodul) || 0); } catch (e) {}
-    var sunni = /[?&]avakuvale=1\b/.test(location.search);
+    var sunni = !peidetiNyyd && /[?&]avakuvale=1\b/.test(location.search);
     if (sunni) { lisa(); }
-    if (!sunni && Date.now() - peidus < 30 * 864e5) return;
+    var vaike = peidetiNyyd || (!sunni && Date.now() - peidus < 30 * 864e5);   // peidetud riba = väike nupp (ligipääs jääb alles)
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    if (vaike) {
+      var v = document.createElement('div'); v.id = 'avakuva-riba'; v.className = 'vaike';
+      v.innerHTML = '<button type="button" class="lisa">📲 Lisa avakuvale</button>';
+      v.querySelector('.lisa').onclick = lisa;
+      var k0 = document.getElementById('avakuva-koht');
+      if (k0) k0.appendChild(v); else document.body.insertBefore(v, document.body.firstChild);
+      return;
+    }
     var r = document.createElement('div'); r.id = 'avakuva-riba';
     r.innerHTML = '<img src="/icons/' + IKOON[moodul] + '-192.png" alt=""><span class="t"><b>' + nimi + '</b><small>oma ikoonina avakuvale</small></span>'
       + '<button type="button" class="lisa">📲 Lisa avakuvale</button><button type="button" class="x" aria-label="Peida">✕</button>';
     r.querySelector('.lisa').onclick = lisa;
-    r.querySelector('.x').onclick = function () { try { localStorage.setItem('avakuva_peidus_' + moodul, String(Date.now())); } catch (e) {} r.remove(); };
+    r.querySelector('.x').onclick = function () { try { localStorage.setItem('avakuva_peidus_' + moodul, String(Date.now())); } catch (e) {} r.remove(); riba(true); };
     var koht = document.getElementById('avakuva-koht');
     if (koht) koht.appendChild(r); else document.body.insertBefore(r, document.body.firstChild);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', riba); else riba();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { riba(); }); else riba();
 })();

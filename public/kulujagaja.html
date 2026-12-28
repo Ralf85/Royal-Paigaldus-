@@ -391,7 +391,7 @@ function nimekiri() {
     var h = '<div class="kaas muster" style="height:170px"><div class="ylal"><a class="kiip" href="' + (KUI_TOOTAJA ? '/tootaja' : '/admin') + '">← ' + (KUI_TOOTAJA ? 'Avaleht' : 'Admin') + '</a></div><div class="ornament">❦</div><div class="sisu"><h1>Kulujagaja</h1><div class="meta">Jõulud, reisid ja sõprade ühised kulud</div></div></div>';
     h += '<div class="lai" style="margin-top:18px"><div class="ruudustik"><div>';
     h += '<div class="sektsioon"><h2>Üritused</h2><div class="nimekiri">';
-    if (!d.yritused.length) h += '<div class="kaart tyhi"><span class="ik">🎄</span>Ühtegi üritust veel pole. Loo esimene kõrval.</div>';
+    if (!d.yritused.length) h += '<div class="kaart tyhi"><span class="ik">🎄</span>Ühtegi üritust veel pole. Loo esimene allpool.</div>';
     d.yritused.forEach(function (y) {
       h += '<a class="e" href="/kulujagaja/' + y.id + '"><div class="pilt" style="' + (y.kaas_url ? 'background-image:url(' + esc(y.kaas_url) + ')' : '') + '"></div><div style="flex:1;min-width:0"><b style="font-size:17px">' + esc(y.nimi) + '</b><div class="hall">' +
         esc((y.algus ? lyhikp(y.algus) + (y.lopp ? ' – ' + lyhikp(y.lopp) : '') + ' · ' : '') + y.inimesi + ' osalejat · ' + eur(y.kokku)) + '</div></div><span class="silt-olek ' + (y.olek === 'avatud' ? 'roh' : 'kuld') + '">' + (y.olek === 'avatud' ? 'Avatud' : 'Lõpetatud') + '</span></a>';
@@ -401,6 +401,7 @@ function nimekiri() {
       d.kustutatud.forEach(function (y) { h += '<div class="inim"><div class="r1"><span class="n">' + esc(y.nimi) + '</span><span class="hall">' + esc(aegTekst(y.kustutatud)) + '</span><button class="nupp vaike" data-taasta="' + y.id + '">Taasta</button></div></div>'; });
       h += '</div></details>';
     }
+    h += '<div style="margin-top:12px">' + avakuvaNupp() + '</div>';   // püsiv „Lisa avakuvale“ (avakuvalt avatuna ✓)
     h += '</div></div></div><div><div class="sektsioon"><h2>Uus üritus</h2><div class="kaart"><form id="uus">' +
       '<div class="vali"><label>Nimi</label><input name="nimi" required maxlength="80" placeholder="nt Jõulud 26"></div>' +
       '<div class="kaks"><div class="vali"><label>Algus (soovi korral)</label><input type="date" name="algus"></div><div class="vali"><label>Lõpp</label><input type="date" name="lopp"></div></div>' +
