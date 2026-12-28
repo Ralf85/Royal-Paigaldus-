@@ -4,6 +4,7 @@ const { pool } = require('../db');
 const cloudinary = require('cloudinary').v2;
 const multer = require('multer');
 const { saadaTeavitus } = require('./push');
+const { onKuuSuletud, SULETUD_TEADE } = require('../kuulukk');
 
 function getCloudinary() {
   cloudinary.config({
@@ -932,6 +933,7 @@ router.post('/event/:eventId/minu-kulud', noudaLubatud, upload.single('foto'), a
   const s = parseFloat(summa);
   if (isNaN(s) || s <= 0) return res.json({ ok: false, veateade: 'Summa peab olema positiivne arv' });
   try {
+    if (await onKuuSuletud(kuupaev)) return res.json({ ok: false, veateade: SULETUD_TEADE });
     let foto_url = null, foto_public_id = null;
     if (req.file) {
       const result = await new Promise((resolve, reject) => {
@@ -970,6 +972,8 @@ router.post('/minu-kulud/:id/uuenda', noudaLubatud, upload.single('foto'), async
     if (!req.session.isAdmin && vana.rows[0].makstud) {
       return res.json({ ok: false, veateade: 'See kulu on juba tasutud — muutmiseks võta ühendust adminiga' });
     }
+    // Suletud kuu: töötaja ei saa muuta selle kuu kulu ega tõsta kulu suletud kuusse (admin saab)
+    if (!req.session.isAdmin && (await onKuuSuletud(vana.rows[0].kuupaev) || await onKuuSuletud(kuupaev))) return res.json({ ok: false, veateade: SULETUD_TEADE });
     let foto_url = vana.rows[0].foto_url;
     let foto_public_id = vana.rows[0].foto_public_id;
     if (req.file) {
@@ -1005,6 +1009,7 @@ router.delete('/minu-kulud/:id', noudaLubatud, async (req, res) => {
     if (!req.session.isAdmin && kulu.rows[0].makstud) {
       return res.json({ ok: false, veateade: 'See kulu on juba tasutud — kustutamiseks võta ühendust adminiga' });
     }
+    if (!req.session.isAdmin && await onKuuSuletud(kulu.rows[0].kuupaev)) return res.json({ ok: false, veateade: SULETUD_TEADE });
     if (kulu.rows[0].foto_public_id) {
       try { await getCloudinary().uploader.destroy(kulu.rows[0].foto_public_id); } catch(e) {}
     }

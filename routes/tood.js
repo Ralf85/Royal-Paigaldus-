@@ -23,6 +23,49 @@ function kpYmdAbi(d) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
+// Leiab töötaja olemasoleva töökirje, mis kattub ajaliselt uuega (null = ei kattu). Kõrvutised ajad
+// (08:00–12:00 ja 12:00–16:00) ei kattu. Vaatame ka naaberpäevi, sest kirje võib ulatuda üle südaöö
+// (nt 21:30–00:30). "Ainult pildid" kirjed on 0-tunnised ega lähe arvesse.
+// valik.valjaId = kirje, mida parasjagu muudetakse; valik.klientAlus = sama saadetise varem salvestatud osad.
+async function leiaKattuv(workerId, kuupaev, algus, lopp, valik = {}) {
+  await kaaslasteVeerud;
+  const r = await pool.query(
+    `SELECT t.id, t.klient_id, t.kuupaev, t.algus, t.lopp, (t.kuupaev::date - $2::date) AS paevi, e.nimi AS ettevote, COALESCE(o.nimi, '') AS objekt
+     FROM tookirjed t JOIN ettevotted e ON e.id = t.ettevote_id LEFT JOIN objektid o ON o.id = t.objekt_id
+     WHERE t.worker_id = $1 AND t.kuupaev BETWEEN ($2::date - 1) AND ($2::date + 1) AND NOT t.ainult_pildid
+     ORDER BY t.kuupaev, t.algus`,
+    [workerId, kuupaev]);
+  const uus = minVahemik(algus, lopp, 0);
+  return r.rows.find(x => {
+    if (valik.valjaId && x.id === valik.valjaId) return false;
+    if (valik.klientAlus && x.klient_id && x.klient_id.startsWith(valik.klientAlus + '-')) return false;
+    const v = minVahemik(x.algus, x.lopp, x.paevi * 1440);
+    return v[0] < uus[1] && v[1] > uus[0];
+  }) || null;
+}
+function kirjeSilt(k) {
+  const kp = kpYmdAbi(k.kuupaev).split('-').reverse().slice(0, 2).join('.');
+  return `${kp} ${String(k.algus).slice(0, 5)}–${String(k.lopp).slice(0, 5)} (${k.ettevote}${k.objekt ? ', ' + k.objekt : ''})`;
+}
+const kattuvuseTeade = k => `Sul on samal ajal juba kirje ${kirjeSilt(k)}. Muuda kellaaegu või paranda olemasolevat kirjet.`;
+
+// Ettevõte peab olema töötajale määratud (sama nimekiri, mida ta valikus näeb)
+async function onMinuEttevote(workerId, ettevoteId) {
+  const r = await pool.query('SELECT 1 FROM worker_ettevotted WHERE worker_id=$1 AND ettevote_id=$2', [workerId, parseInt(ettevoteId, 10) || 0]);
+  return r.rows.length > 0;
+}
+const VOORAS_ETTEVOTE = 'See ettevõte pole sulle määratud. Võta ühendust adminiga.';
+
+// Kilomeetrid ja lisakulu: tagastab veateate või null. vana = muudetav kirje; selle muutmata väärtust ei blokeeri.
+const MAX_KM = 1000;
+function kontrolliSummad(keha, vana) {
+  const km = keha.km_soiduk === 'puudub' ? 0 : (parseFloat(keha.kilomeetrid) || 0);
+  const lisakulu = parseFloat(keha.lisakulu_summa) || 0;
+  if ((km < 0 || km > MAX_KM) && !(vana && km === parseFloat(vana.kilomeetrid))) return `Kontrolli kilomeetreid (lubatud 0–${MAX_KM} km)`;
+  if ((lisakulu < 0 || !Number.isFinite(lisakulu)) && !(vana && lisakulu === parseFloat(vana.lisakulu_summa))) return 'Lisakulu ei saa olla miinusega';
+  return null;
+}
+
 // KAASTÖÖTAJAD: töötaja saab töökirje lisamisel märkida, kes olid temaga samal objektil koos.
 // Igale kaaslasele tekib tema enda töökirje (samad kuupäev, kellaajad, objekt, kirjeldus; km 0, pildid
 // jäävad ainult lisaja kirjele). lisas_worker_id = kes kirje tema eest lisas, koos_kirje_id = lisaja kirje.
@@ -47,22 +90,9 @@ async function lisaKaaslasteKirjed(req, k, kaaslasteIdd) {
          WHERE w.id = $1 AND we.ettevote_id = $2 AND w.aktiivne = true`, [kid, k.ettevote_id]);
       if (!w.rows.length) { tulemus.vahele.push({ nimi: '#' + kid, pohjus: 'pole selle ettevõttega seotud' }); continue; }
       const nimi = w.rows[0].nimi;
-      // Kattuvuse kontroll minutites; üle südaöö minev kirje (nt 21:30–00:30) loetakse järgmisse päeva ulatuvaks.
-      // Vaatame ka eelmise päeva kirjeid, mis võivad üle südaöö sellesse päeva ulatuda.
-      const kattub = await pool.query(
-        `SELECT t.kuupaev, t.algus, t.lopp, e.nimi AS ettevote, COALESCE(o.nimi, '') AS objekt
-         FROM tookirjed t JOIN ettevotted e ON e.id = t.ettevote_id LEFT JOIN objektid o ON o.id = t.objekt_id
-         WHERE t.worker_id = $1 AND t.kuupaev BETWEEN ($2::date - 1) AND $2::date`,
-        [kid, k.kuupaev]);
-      const uusVahemik = minVahemik(k.algus, k.lopp, 0);
-      const ees = kattub.rows.find(r => {
-        const nihe = kpYmdAbi(r.kuupaev) === String(k.kuupaev).slice(0, 10) ? 0 : -1440;
-        const v = minVahemik(r.algus, r.lopp, nihe);
-        return v[0] < uusVahemik[1] && v[1] > uusVahemik[0];
-      });
+      const ees = await leiaKattuv(kid, k.kuupaev, k.algus, k.lopp);
       if (ees) {
-        const kp = kpYmdAbi(ees.kuupaev).split('-').reverse().slice(0, 2).join('.');
-        tulemus.vahele.push({ nimi, pohjus: `tal on juba kirje ${kp} ${String(ees.algus).slice(0, 5)}–${String(ees.lopp).slice(0, 5)} (${ees.ettevote}${ees.objekt ? ', ' + ees.objekt : ''})` });
+        tulemus.vahele.push({ nimi, pohjus: 'tal on juba kirje ' + kirjeSilt(ees) });
         continue;
       }
       const uus = await pool.query(
@@ -172,6 +202,7 @@ async function lisaAinultPildid(req, res) {
       if (olemas.rows.length) return res.json({ ok: true, tunnid: '0.00', kirjeId: olemas.rows[0].id, korduv: true, ainult_pildid: true });
     }
     if (!objekt_id) return res.json({ ok: false, veateade: 'Vali pood/objekt, mille kohta pildid on' });
+    if (!(await onMinuEttevote(req.session.workerId, ettevote_id))) return res.json({ ok: false, veateade: VOORAS_ETTEVOTE });
     if (await onKuuSuletud(kuupaev)) return res.json({ ok: false, veateade: SULETUD_TEADE });
     const kell = /^\d{1,2}:\d{2}/.test(String(req.body.algus || '')) ? String(req.body.algus).slice(0, 5) : '12:00';
     const r = await pool.query(
@@ -201,6 +232,17 @@ router.post('/lisa', noudaSisslogimist, async (req, res) => {
   const n = objektid.length;
   if (!(minutid > 0)) return res.json({ ok: false, veateade: 'Kontrolli kellaaegu' });
   if (minutid < n) return res.json({ ok: false, veateade: `Liiga lühike aeg ${n} objekti jaoks` });
+  // Kontrollime kogu ajavahemikku ENNE jagamist, et kirjed ei jääks poolikult salvestatuks
+  const summaViga = kontrolliSummad(req.body);
+  if (summaViga) return res.json({ ok: false, veateade: summaViga });
+  try {
+    const kattuv = await leiaKattuv(req.session.workerId, req.body.kuupaev, algus, lopp,
+      { klientAlus: req.body.klient_id ? String(req.body.klient_id).slice(0, 34) : null });
+    if (kattuv) return res.json({ ok: false, veateade: kattuvuseTeade(kattuv) });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ ok: false, veateade: 'Serveri viga' });
+  }
   const [ah, am] = String(algus).split(':').map(Number);
   const alguseMin = ah * 60 + am;
   const kmKokku = req.body.km_soiduk === 'puudub' ? 0 : (parseFloat(req.body.kilomeetrid) || 0);
@@ -225,7 +267,7 @@ router.post('/lisa', noudaSisslogimist, async (req, res) => {
     kasutatudMin += osaMin; kasutatudKm += osaKm;
     const r = await new Promise(resolve => {
       const vale = { statusCode: 200, status(c) { this.statusCode = c; return this; }, json(x) { resolve(x); } };
-      lisaUksKirje(Object.assign(Object.create(Object.getPrototypeOf(req)), req, { body: keha }), vale);
+      lisaUksKirje(Object.assign(Object.create(Object.getPrototypeOf(req)), req, { body: keha }), vale, true);
     });
     if (!r || !r.ok) {
       if (!tulemused.length) return res.json(r || { ok: false, veateade: 'Serveri viga' });
@@ -248,7 +290,8 @@ router.post('/lisa', noudaSisslogimist, async (req, res) => {
     tunnidOsa: (parseFloat(tulemused[0].tunnid) || 0).toFixed(2), kmOsa, kaaslased });
 });
 
-async function lisaUksKirje(req, res) {
+// kattuvusKontrollitud = mitme objekti kirje osa: kogu ajavahemik on juba üle kontrollitud
+async function lisaUksKirje(req, res, kattuvusKontrollitud) {
   const { ettevote_id, objekt_id, kuupaev, algus, lopp, kommentaar, kilomeetrid, lisakulu_summa, lisakulu_selgitus, lidl_projekt_id, km_soiduk } = req.body;
   const klientId = req.body.klient_id ? String(req.body.klient_id).slice(0, 40) : null;
   try {
@@ -263,6 +306,13 @@ async function lisaUksKirje(req, res) {
     let tunnid = aeg.tunnid;
     if (tunnid <= 0) return res.json({ ok: false, veateade: 'Kontrolli kellaaegu' });
     if (tunnid > 16) return res.json({ ok: false, veateade: 'Üle 16 tunni? Kontrolli kellaaegu' });
+    if (!(await onMinuEttevote(req.session.workerId, ettevote_id))) return res.json({ ok: false, veateade: VOORAS_ETTEVOTE });
+    const summaViga = kontrolliSummad(req.body);
+    if (summaViga) return res.json({ ok: false, veateade: summaViga });
+    if (!kattuvusKontrollitud) {
+      const kattuv = await leiaKattuv(req.session.workerId, kuupaev, algus, lopp);
+      if (kattuv) return res.json({ ok: false, veateade: kattuvuseTeade(kattuv) });
+    }
 
     const ettevoteInfo = await pool.query('SELECT tyyp, nimi FROM ettevotted WHERE id=$1', [ettevote_id]);
     const tyyp = ettevoteInfo.rows[0]?.tyyp || '';
@@ -580,6 +630,16 @@ router.put('/kirje/:id', noudaSisslogimist, async (req, res) => {
     let { tunnid } = tunnidKellaajast(algus, lopp);
     if (tunnid <= 0) return res.json({ ok: false, veateade: 'Kontrolli kellaaegu' });
     if (tunnid > 16) return res.json({ ok: false, veateade: 'Üle 16 tunni? Kontrolli kellaaegu' });
+    const summaViga = kontrolliSummad(req.body, vana.rows[0]);
+    if (summaViga) return res.json({ ok: false, veateade: summaViga });
+    // Kattuvust vaatame ainult siis, kui kuupäev või kellaaeg muutus — muidu ei saaks vana kattuva kirje kommentaari parandada
+    const vk = vana.rows[0];
+    const aegMuutus = kpYmdAbi(vk.kuupaev) !== String(kuupaev).slice(0, 10)
+      || String(vk.algus).slice(0, 5) !== String(algus).slice(0, 5) || String(vk.lopp).slice(0, 5) !== String(lopp).slice(0, 5);
+    if (aegMuutus) {
+      const kattuv = await leiaKattuv(req.session.workerId, kuupaev, algus, lopp, { valjaId: vk.id });
+      if (kattuv) return res.json({ ok: false, veateade: kattuvuseTeade(kattuv) });
+    }
 
     // Cramo lõunapaus
     const ettevoteInfo = await pool.query('SELECT tyyp, nimi FROM ettevotted WHERE id=$1', [vana.rows[0].ettevote_id]);
