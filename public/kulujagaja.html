@@ -299,7 +299,7 @@ var S = { data: null, vaheleht: null, naitaTyhistatuid: false };
 if ((m = tee.match(/^\/kj\/([a-f0-9]{32})$/))) { S.reziim = 'osaleja'; S.voti = m[1]; }
 else if ((m = tee.match(/^\/kulujagaja\/(\d+)$/))) { S.reziim = 'admin'; S.yid = Number(m[1]); }
 else S.reziim = 'nimekiri';
-var ADMIN = S.reziim !== 'osaleja';
+var ADMIN = S.reziim !== 'osaleja';   // ADMIN = korraldaja (Royal admin või lubatud konto, nt pereliige)
 var $ = function (s, el) { return (el || document).querySelector(s); };
 var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
 var app = $('#app');
@@ -308,6 +308,13 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function
 var eur = function (s) { return KJ.eur(s) + ' €'; };
 function salv(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
 function seanss() { return salv('kj:' + S.voti); }
+// Korraldaja võti: töötaja/pereliikme lehelt tulles (?kui=tootaja) tema enda konto, muidu admini sisselogimine.
+// Valik jääb selle kaardi ajaks meelde (üritusest nimekirja ja tagasi liikudes).
+var KUI_TOOTAJA = (function () {
+  var q = /[?&]kui=tootaja\b/.test(location.search);
+  try { if (q) sessionStorage.setItem('kjKui', 'tootaja'); return q || sessionStorage.getItem('kjKui') === 'tootaja' || (!salv('adminToken') && !!salv('workerToken')); } catch (e) { return q; }
+})();
+function korraldajaToken() { return KUI_TOOTAJA ? (salv('workerToken') || '') : (salv('adminToken') || ''); }
 function uusKid() { return (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6)).slice(0, 36); }
 function initsiaalid(n) { return String(n || '?').split(/[\s&,\/]+|ja\s/).filter(Boolean).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase(); }
 function kpTekst(kp) {
@@ -333,14 +340,14 @@ function vanaKopeeri(t) { var a = document.createElement('textarea'); a.value = 
 function api(tee, o) {
   o = o || {};
   var h = {};
-  if (ADMIN) h['x-session-token'] = salv('adminToken') || '';
+  if (ADMIN) h['x-session-token'] = korraldajaToken();
   else if (seanss()) h['x-kj-seanss'] = seanss();
   var keha = o.keha;
   if (o.json !== undefined) { h['Content-Type'] = 'application/json'; keha = JSON.stringify(Object.assign({}, o.json)); }
   var url = '/api/kulujagaja' + tee;
   if (S.reziim === 'admin' && !/^\/admin\//.test(tee)) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'yritus=' + S.yid;
   return fetch(url, { method: o.meetod || (keha ? 'POST' : 'GET'), headers: h, body: keha, signal: o.signal }).then(function (r) {
-    if (r.status === 401 && ADMIN) { location = '/admin-login?tagasi=' + encodeURIComponent(location.pathname); return new Promise(function () {}); }
+    if (r.status === 401 && ADMIN) { location = KUI_TOOTAJA ? '/' : '/admin-login?tagasi=' + encodeURIComponent(location.pathname); return new Promise(function () {}); }
     if (o.toores) return r;
     return r.json().catch(function () { return { ok: false, veateade: 'Serveri viga (' + r.status + ')' }; }).then(function (j) { j._status = r.status; return j; });
   }, function (e) { return e && e.name === 'AbortError' ? { ok: false, katkestatud: true, veateade: 'Ühendus on liiga aeglane.' } : { ok: false, vorguviga: true, veateade: 'Ühendus puudub — sinu sisestus jäi alles, proovi uuesti.' }; });
@@ -375,7 +382,7 @@ function nimekiri() {
   document.title = 'Kulujagaja';
   api('/admin/yritused').then(function (d) {
     if (!d.ok) { app.innerHTML = '<div class="lai"><div class="viga" style="margin-top:20px">' + esc(d.veateade) + '</div></div>'; return; }
-    var h = '<div class="kaas muster" style="height:170px"><div class="ylal"><a class="kiip" href="/admin">← Admin</a></div><div class="ornament">❦</div><div class="sisu"><h1>Kulujagaja</h1><div class="meta">Jõulud, reisid ja sõprade ühised kulud</div></div></div>';
+    var h = '<div class="kaas muster" style="height:170px"><div class="ylal"><a class="kiip" href="' + (KUI_TOOTAJA ? '/tootaja' : '/admin') + '">← ' + (KUI_TOOTAJA ? 'Avaleht' : 'Admin') + '</a></div><div class="ornament">❦</div><div class="sisu"><h1>Kulujagaja</h1><div class="meta">Jõulud, reisid ja sõprade ühised kulud</div></div></div>';
     h += '<div class="lai" style="margin-top:18px"><div class="ruudustik"><div>';
     h += '<div class="sektsioon"><h2>Üritused</h2><div class="nimekiri">';
     if (!d.yritused.length) h += '<div class="kaart tyhi"><span class="ik">🎄</span>Ühtegi üritust veel pole. Loo esimene kõrval.</div>';

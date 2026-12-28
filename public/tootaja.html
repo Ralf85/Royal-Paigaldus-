@@ -760,11 +760,11 @@
       // HTML koostatakse onXseeria/onArved/onPadel/onLatvia lippude põhjal. Kui need jooksevad
       // paralleelselt, jõuab joonistamine vahel enne vastust valmis ja moodul jääb plaadita.
       if (ONPERE) {
-        await Promise.all([kontrolliPadel(), kontrolliViktoriin(), kontrolliPere()]);
+        await Promise.all([kontrolliPadel(), kontrolliViktoriin(), kontrolliPere(), kontrolliKulujagaja()]);
         await laadiEttevotted();
         return;
       }
-      await Promise.all([kontrolliProjektid(), kontrolliXseeria(), kontrolliArved(), kontrolliOmaArved(), kontrolliPadel(), kontrolliLatvia(), kontrolliTelje10Tsekk(), kontrolliKaubik(), kontrolliViktoriin(), kontrolliPere()]);
+      await Promise.all([kontrolliProjektid(), kontrolliXseeria(), kontrolliArved(), kontrolliOmaArved(), kontrolliPadel(), kontrolliLatvia(), kontrolliTelje10Tsekk(), kontrolliKaubik(), kontrolliViktoriin(), kontrolliPere(), kontrolliKulujagaja()]);
       await Promise.all([laadiEttevotted(), laadiTulevasedTood(), laadiLaekumised(), laadiToopaevik(), laadiLisakulud(), kontrolliMerekohvik(), laadiMinuTeated(), laadiLidlTulevasedProjektid(), laadiLidlPildiLigipaas()]);
     }
 
@@ -823,6 +823,20 @@
         + '<div class="emp-label kaubik">KAUBIK</div>'
         + '<div class="emp-tunnid">📋</div>'
         + '<div class="emp-tunnid-sub">sõidupäevik</div></a>';
+    }
+
+    // KULUJAGAJA — plaat kontodele, kellele admin on Kulujagaja lubanud (kj_lubatud). Ta näeb ainult oma üritusi.
+    var onKulujagaja = false, kjYritusi = 0;
+    async function kontrolliKulujagaja() {
+      try { var v = await api('/api/kulujagaja/kontroll'); onKulujagaja = !!(v && v.lubatud); kjYritusi = (v && v.yritusi) || 0; } catch(e) { onKulujagaja = false; }
+    }
+    function kulujagajaKaartHtml(esimeneVeerg) {
+      if (!onKulujagaja) return '';
+      return '<a class="emp-card kulujagaja" href="/kulujagaja-admin?kui=tootaja" style="' + (esimeneVeerg ? 'grid-column:1;' : '') + 'border-color:#2F6B4F">'
+        + '<div class="emp-logo kulujagaja" style="background:#2F6B4F"><span style="font-size:18px;font-weight:900;color:#fff">€</span></div>'
+        + '<div class="emp-label kulujagaja" style="color:#4ADE80">KULUJAGAJA</div>'
+        + '<div class="emp-tunnid">' + (kjYritusi ? kjYritusi : '+') + '</div>'
+        + '<div class="emp-tunnid-sub">' + (kjYritusi ? (kjYritusi === 1 ? 'üritus' : 'üritust') : 'loo üritus') + '</div></a>';
     }
 
     // VIKTORIIN — plaat ainult töötajatele, kellele admin on viktoriini lubanud (vk_lubatud).
@@ -906,7 +920,8 @@
           + latviaKaartHtml('style="grid-column:1"')
           + kaubikKaartHtml('style="grid-column:1"')
           + viktoriinKaartHtml('style="grid-column:1"')
-          + pereKaartHtml('style="grid-column:1"');
+          + pereKaartHtml('style="grid-column:1"')
+          + kulujagajaKaartHtml(true);
         jaotaVaated(div);
         return;
       }
@@ -968,15 +983,16 @@
       + latviaKaartHtml('')
       + kaubikKaartHtml('')
       + viktoriinKaartHtml('')
-      + pereKaartHtml('');
+      + pereKaartHtml('')
+      + kulujagajaKaartHtml(false);
       jaotaVaated(div);
     }
 
     // ── TÖÖ | ERAELU ──
-    // Eraelu kaardid: Padel, Viktoriin, Pere köök. Kõik muu (ka Telje 10) on töö. Lüliti ainult siis, kui kasutajal on mõlemat;
+    // Eraelu kaardid: Padel, Viktoriin, Pere köök, Kulujagaja. Kõik muu (ka Telje 10) on töö. Lüliti ainult siis, kui kasutajal on mõlemat;
     // ainult eraelu kasutaja (nt Liisi) ei näe tööpäevikut, laekumisi ega kuufiltrit. Õigusi kontrollib server iga mooduli juures eraldi.
     var ONPERE = false;
-    var ERAELU_KAARDID = ['padel', 'viktoriin', 'pere'];
+    var ERAELU_KAARDID = ['padel', 'viktoriin', 'pere', 'kulujagaja'];
     function jaotaVaated(div) {
       var too = 0, era = 0;
       Array.prototype.forEach.call(div.children, function (el) {

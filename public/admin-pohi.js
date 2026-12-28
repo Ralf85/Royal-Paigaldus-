@@ -3012,8 +3012,8 @@ async function ioLaadi() {
   var tb = document.getElementById('io-read'); if (!tb) return;
   try {
     var r = await ioApi('/api/admin/inimesed');
-    if (!r.ok) { tb.innerHTML = '<tr><td colspan="6" class="io-tyhi">' + ioEsc(r.veateade || 'Ei saanud laadida') + '</td></tr>'; return; }
-    if (!r.inimesed.length) { tb.innerHTML = '<tr><td colspan="6" class="io-tyhi">Kontosid pole</td></tr>'; return; }
+    if (!r.ok) { tb.innerHTML = '<tr><td colspan="7" class="io-tyhi">' + ioEsc(r.veateade || 'Ei saanud laadida') + '</td></tr>'; return; }
+    if (!r.inimesed.length) { tb.innerHTML = '<tr><td colspan="7" class="io-tyhi">Kontosid pole</td></tr>'; return; }
     tb.innerHTML = r.inimesed.map(function (p) {
       var pere = p.konto_tyyp === 'pere';
       var too = pere ? '—' : (p.ettevotteid ? p.ettevotteid + ' ettevõtet' : 'ettevõtteta');
@@ -3022,9 +3022,9 @@ async function ioLaadi() {
         : (!p.ettevotteid ? '<button type="button" class="io-tyyp" onclick="ioTyyp(' + p.id + ',\'pere\')">tee pereliikmeks</button>' : '');
       function kast(m) { return '<td><input type="checkbox" ' + (p[m] ? 'checked' : '') + ' onchange="ioOigus(' + p.id + ',\'' + m + '\',this)" aria-label="' + m + '"></td>'; }
       return '<tr><td>' + ioEsc(p.nimi) + '</td><td><span class="io-silt ' + (pere ? 'pere' : 'too') + '">' + (pere ? 'Pereliige' : 'Töötaja') + '</span>' + vahetus + '</td><td>' + too + '</td>'
-        + kast('padel') + kast('viktoriin') + kast('pere') + '</tr>';
+        + kast('padel') + kast('viktoriin') + kast('pere') + kast('kulujagaja') + '</tr>';
     }).join('');
-  } catch (e) { tb.innerHTML = '<tr><td colspan="6" class="io-tyhi">Ühenduse viga</td></tr>'; }
+  } catch (e) { tb.innerHTML = '<tr><td colspan="7" class="io-tyhi">Ühenduse viga</td></tr>'; }
 }
 async function ioOigus(id, moodul, el) {
   ioViga('');
