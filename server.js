@@ -125,6 +125,8 @@ app.get('/', (req, res, next) => {
   next();
 });
 app.use(express.static(path.join(__dirname, 'public')));
+// LISA AVAKUVALE — iga eraelu mooduli oma veebiäpi manifest (nimi, ikoon, avaleht), vt avakuva.js ja public/avakuva-nupp.js
+app.get('/avakuva/:moodul([a-z]+).webmanifest', require('./avakuva').manifest);
 // TÖÖOSA KAITSE: pereliikme konto (workers.konto_tyyp='pere') ei pääse tööandmetele — ka siis, kui keegi
 // kirjutab API aadressi käsitsi. Lubatud on ainult „kas mul on ligipääs?“ päringud (vastus on neile alati „ei“/tühi),
 // et töötaja leht oskaks plaadid peita. Eraelu moodulid (padel, viktoriin, pere, pokker, reis, kulujagaja, jõuluvana)

@@ -183,7 +183,7 @@
 
 <script>
 var TOKEN = localStorage.getItem('workerToken') || '';
-if (!TOKEN) window.location.replace('/');
+if (!TOKEN) window.location.replace('/?tagasi=' + encodeURIComponent(location.pathname + location.search));
 
 function api(url, opts) {
   opts = opts || {};
@@ -885,5 +885,6 @@ init();
     });
   })();
 </script>
+<script src="/avakuva-nupp.js" data-moodul="padel" data-konto="1"></script>
 </body>
 </html>

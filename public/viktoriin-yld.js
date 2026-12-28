@@ -151,7 +151,7 @@
   VK.keelatud = function (el) {
     el.innerHTML = '<div style="max-width:520px;margin:12vh auto;padding:24px;text-align:center"><h1 style="font-size:26px">Viktoriin</h1>'
       + '<p style="color:var(--vk-tekst2);line-height:1.5">Viktoriinide koostamiseks logi sisse Royal rakendusse (admin või töötaja, kellele viktoriin on lubatud).</p>'
-      + '<p><a class="vk-nupp pea" href="/">Logi sisse</a></p><p style="color:var(--vk-tekst2);font-size:14px">Tahad mängida? Ava <a href="/v">royalco.ee/v</a> ja sisesta PIN.</p></div>';
+      + '<p><a class="vk-nupp pea" href="/?tagasi=' + encodeURIComponent(location.pathname + location.search) + '">Logi sisse</a></p><p style="color:var(--vk-tekst2);font-size:14px">Tahad mängida? Ava <a href="/v">royalco.ee/v</a> ja sisesta PIN.</p></div>';
   };
 
   // Ekraan ärkvel (pikk mäng: projektor, mängujuht ja telefonid ei tohi unerežiimi minna). Brauser võtab

@@ -396,7 +396,7 @@
       }).then(r => r.json());
       if (r.ok) {
         localStorage.setItem('workerToken', r.token);
-        window.location = '/tootaja';
+        window.location = sihtLeht();
       } else {
         avaKast();
         vigaEl.style.display = 'block';
@@ -467,6 +467,12 @@
       const p = document.getElementById('pin');
       p.value = p.value.slice(0, -1);
     }
+    // Kuhu pärast sisselogimist minna: avakuva ikoonilt või moodulist tulles (?tagasi=/kulujagaja-admin?kui=tootaja) sinna tagasi.
+    // Lubame ainult rakenduse enda moodulite aadresse, et keegi ei saaks lingiga võõrale lehele suunata.
+    function sihtLeht() {
+      var t = new URLSearchParams(location.search).get('tagasi') || '';
+      return /^\/(tootaja|pere|kulujagaja-admin|kulujagaja\/\d+|reis-admin|kell(\/\d+)?|viktoriin|padel)(\?[^\/\\\\<>"' ]*)?$/.test(t) ? t : '/tootaja';
+    }
     async function logi() {
       const pin = document.getElementById('pin').value;
       if (!pin) return;
@@ -477,7 +483,7 @@
       }).then(r => r.json());
       if (r.ok) {
         localStorage.setItem('workerToken', r.token);
-        window.location = '/tootaja';
+        window.location = sihtLeht();
       } else {
         document.getElementById('viga').style.display = 'block';
         document.getElementById('viga').textContent = r.veateade;

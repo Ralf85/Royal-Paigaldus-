@@ -169,10 +169,10 @@
       }
     }
     // Kuhu pärast sisselogimist minna: kiirlingilt tulles (nt /admin?leht=arved) sinna tagasi.
-    // Lubame ainult /admin aadresse, et keegi ei saaks lingiga võõrale lehele suunata.
+    // Lubame ainult /admin ja eraelu moodulite aadresse (avakuva ikoonilt), et keegi ei saaks lingiga võõrale lehele suunata.
     function sihtLeht() {
       var t = new URLSearchParams(location.search).get('tagasi') || '';
-      return /^\/admin(\?[^\/\\]*)?$/.test(t) ? t : '/admin';
+      return /^\/(admin|tootaja|pere|kulujagaja-admin|kulujagaja\/\d+|reis-admin|kell(\/\d+)?|viktoriin|padel)(\?[^\/\\\\<>"' ]*)?$/.test(t) ? t : '/admin';
     }
     function jatkaAdminisse() {
       localStorage.setItem('adminFaceIdKysitud', '1');

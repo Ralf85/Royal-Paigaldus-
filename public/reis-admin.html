@@ -43,7 +43,7 @@ function teade(t) { $('teade').textContent = t; $('teade').hidden = false; clear
 async function api(tee, m, json) {
   try {
     var r = await fetch('/api/reis/admin' + tee, { method:m || 'GET', headers:{ 'x-session-token':token(), 'Content-Type':'application/json' }, body:json ? JSON.stringify(json) : undefined });
-    if (r.status === 401) { location = KUI_TOOTAJA ? '/' : '/admin-login'; return { ok:false }; }
+    if (r.status === 401) { location = KUI_TOOTAJA ? '/?tagasi=' + encodeURIComponent(location.pathname + location.search) : '/admin-login?tagasi=' + encodeURIComponent(location.pathname + location.search); return { ok:false }; }
     return await r.json();
   } catch (e) { return { ok:false, veateade:'Ühendus puudub' }; }
 }
@@ -86,5 +86,6 @@ document.onsubmit = async function (e) {
 };
 lae();
 </script>
+<script src="/avakuva-nupp.js" data-moodul="reis" data-konto="1" data-kui="reisKui"></script>
 </body>
 </html>

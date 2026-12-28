@@ -347,7 +347,7 @@ function api(tee, o) {
   var url = '/api/kulujagaja' + tee;
   if (S.reziim === 'admin' && !/^\/admin\//.test(tee)) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'yritus=' + S.yid;
   return fetch(url, { method: o.meetod || (keha ? 'POST' : 'GET'), headers: h, body: keha, signal: o.signal }).then(function (r) {
-    if (r.status === 401 && ADMIN) { location = KUI_TOOTAJA ? '/' : '/admin-login?tagasi=' + encodeURIComponent(location.pathname); return new Promise(function () {}); }
+    if (r.status === 401 && ADMIN) { location = KUI_TOOTAJA ? '/?tagasi=' + encodeURIComponent(location.pathname + location.search) : '/admin-login?tagasi=' + encodeURIComponent(location.pathname + location.search); return new Promise(function () {}); }
     if (o.toores) return r;
     return r.json().catch(function () { return { ok: false, veateade: 'Serveri viga (' + r.status + ')' }; }).then(function (j) { j._status = r.status; return j; });
   }, function (e) { return e && e.name === 'AbortError' ? { ok: false, katkestatud: true, veateade: 'Ühendus on liiga aeglane.' } : { ok: false, vorguviga: true, veateade: 'Ühendus puudub — sinu sisestus jäi alles, proovi uuesti.' }; });
@@ -1613,5 +1613,6 @@ else if (S.reziim === 'admin') laadi();
 else sissepaas();
 })();
 </script>
+<script src="/avakuva-nupp.js" data-moodul="kulujagaja" data-konto="1" data-kui="kjKui"></script>
 </body>
 </html>
