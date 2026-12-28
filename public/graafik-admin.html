@@ -433,13 +433,19 @@
         var varv = workerVarv[w.id] !== undefined ? workerVarv[w.id] : 0;
         var avatarVarv = ['#4ade80','#60a5fa','#fbbf24','#ef4444','#a78bfa','#f97316'][varv];
         return '<div class="tootaja-kaart" draggable="true"'
-          + ' ondragstart="algaLohistamine(event,' + w.id + ',\'' + w.nimi.replace(/'/g,"\\'") + '\')">'
-          + '<div class="tootaja-avatar" style="background:' + avatarVarv + '">' + w.nimi[0] + '</div>'
+          + ' ondragstart="algaLohistamine(event,' + w.id + ',\'' + jsAttr(w.nimi) + '\')">'
+          + '<div class="tootaja-avatar" style="background:' + avatarVarv + '">' + gaEsc(w.nimi[0]) + '</div>'
           + '<div class="tootaja-info">'
-          + '<div class="tootaja-nimi">' + w.nimi.split(' ')[0] + '</div>'
+          + '<div class="tootaja-nimi">' + gaEsc(w.nimi.split(' ')[0]) + '</div>'
           + '<div class="tootaja-tunnid">' + (info.tunnid > 0 ? info.tunnid.toFixed(1) + 'h' : 'pole') + '</div>'
           + '</div></div>';
       }).join('');
+    }
+
+    function gaEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+    // Tekst onclick="fn('...')" sisse: kaitstud nii JavaScripti kui HTML-i jaoks.
+    function jsAttr(s) {
+      return gaEsc(String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/[\r\n]+/g, ' '));
     }
 
     function arvutaTunnid(algus, lopp) {
@@ -565,9 +571,9 @@
           return '<div class="vahetus-rida">'
             + '<div class="vahetus-kuupaev">' + d.getDate() + '. ' + KUUD_L[d.getMonth()] + '</div>'
             + '<div class="legend-dot worker-varv-' + varv + '" style="width:8px;height:8px;border-radius:2px;flex-shrink:0"></div>'
-            + '<div class="vahetus-nimi">' + v.worker_nimi + '</div>'
+            + '<div class="vahetus-nimi">' + gaEsc(v.worker_nimi) + '</div>'
             + '<div class="vahetus-aeg">' + v.algus.slice(0,5) + ' – ' + v.lopp.slice(0,5) + '</div>'
-            + '<button class="vahetus-kustuta" onclick="kustutaVahetus(' + v.id + ',\'' + v.worker_nimi.split(' ')[0] + '\')">✕</button>'
+            + '<button class="vahetus-kustuta" onclick="kustutaVahetus(' + v.id + ',\'' + jsAttr(v.worker_nimi.split(' ')[0]) + '\')">✕</button>'
             + '</div>';
         }).join('');
       }
@@ -583,7 +589,7 @@
       if (kokk.length) {
         document.getElementById('kokkuvoteGrid').innerHTML = kokk.map(function(w) {
           return '<div class="kokkuvote-kaart">'
-            + '<div class="kokkuvote-nimi">' + w.nimi.split(' ')[0] + '</div>'
+            + '<div class="kokkuvote-nimi">' + gaEsc(w.nimi.split(' ')[0]) + '</div>'
             + '<div class="kokkuvote-tunnid">' + w.tunnid.toFixed(1) + 'h</div>'
             + '<div class="kokkuvote-info">' + w.vahetused + ' vahetust</div>'
             + '</div>';
@@ -705,7 +711,7 @@
           var opt = document.createElement('option');
           opt.value = w.id; opt.textContent = w.nimi;
           sel.appendChild(opt);
-          leg.innerHTML += '<div class="legend-item"><div class="legend-dot worker-varv-' + (i%6) + '"></div>' + w.nimi.split(' ')[0] + '</div>';
+          leg.innerHTML += '<div class="legend-item"><div class="legend-dot worker-varv-' + (i%6) + '"></div>' + gaEsc(w.nimi.split(' ')[0]) + '</div>';
         });
       }
 

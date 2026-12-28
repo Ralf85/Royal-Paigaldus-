@@ -16,7 +16,7 @@ const crypto = require('crypto');
 const { pool } = require('../db');
 const cloudinary = require('cloudinary').v2;
 const multer = require('multer');
-const { lukusMinuteid, margiVale, margiOige, lukuTeade, valeTeade, turvalineVordlus } = require('../loginkaitse');
+const { alustaKatse, margiVale, margiOige, lukuTeade, valeTeade, turvalineVordlus } = require('../loginkaitse');
 
 const SESSIOON_PAEVI = 365;
 
@@ -648,9 +648,9 @@ async function leiaHooaegKuupaevaks(kp) {
 // ── SISSELOGIMINE ─────────────────────────────────────────────────────────
 router.post('/login', async (req, res) => {
   const pin = req.body && typeof req.body.pin === 'string' ? req.body.pin.trim() : '';
-  const lukus = await lukusMinuteid(req, 'pokker');
-  if (lukus) return res.json({ ok: false, veateade: lukuTeade(lukus), lukus: true });
   if (!pin) return res.json({ ok: false, veateade: 'Sisesta PIN-kood' });
+  const lukus = await alustaKatse(req, 'pokker');
+  if (lukus) return res.json({ ok: false, veateade: lukuTeade(lukus), lukus: true });
   const s = (await pool.query(`SELECT klubi_pin, admin_pin FROM pokker_seaded WHERE id=1`)).rows[0];
   let roll = null;
   // Mõlemad PIN-koodid annavad täisõigused (admin).

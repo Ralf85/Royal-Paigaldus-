@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { pool } = require('../db');
+const { onKuuSuletud, SULETUD_TEADE } = require('../kuulukk');
 const { csvFail, csvArv, csvKuupaev, loeAastaKuu } = require('../csvabi');
 const cloudinary = require('cloudinary').v2;
 const multer = require('multer');
@@ -28,13 +29,25 @@ function noudaSisslogimist(req, res, next) {
   next();
 }
 
+// Kulu lisada, muuta ja kustutada saab ainult töötaja, kellele admin on selle projekti lubanud (edgf_lubatud).
+async function noudaLubatud(req, res, next) {
+  if (!req.session.workerId) return res.status(401).json({ ok: false, veateade: 'Palun logi sisse' });
+  try {
+    const r = await pool.query('SELECT 1 FROM edgf_lubatud WHERE worker_id=$1', [req.session.workerId]);
+    if (!r.rows.length) return res.status(403).json({ ok: false, veateade: 'Sul pole EDGF kulude ligipääsu' });
+    next();
+  } catch (err) {
+    res.status(500).json({ ok: false, veateade: 'Serveri viga' });
+  }
+}
+
 function noudaAdmin(req, res, next) {
   if (!req.session || !req.session.isAdmin) return res.status(401).json({ ok: false, veateade: 'Admin õigused puuduvad' });
   next();
 }
 
 // Lisa kulu (koos foto uploadiga)
-router.post('/lisa', noudaSisslogimist, upload.single('foto'), async (req, res) => {
+router.post('/lisa', noudaLubatud, upload.single('foto'), async (req, res) => {
   const { kuupaev, summa, selgitus } = req.body;
   if (!kuupaev || !summa || !selgitus) {
     return res.json({ ok: false, veateade: 'Täida kõik väljad' });
@@ -44,6 +57,7 @@ router.post('/lisa', noudaSisslogimist, upload.single('foto'), async (req, res) 
     return res.json({ ok: false, veateade: 'Summa peab olema positiivne arv' });
   }
   try {
+    if (await onKuuSuletud(kuupaev)) return res.json({ ok: false, veateade: SULETUD_TEADE });
     let foto_url = null, foto_public_id = null;
     if (req.file) {
       const result = await new Promise((resolve, reject) => {
@@ -82,7 +96,7 @@ router.get('/minu', noudaSisslogimist, async (req, res) => {
 });
 
 // Muuda kulu koos fotoga
-router.post('/:id/uuenda', noudaSisslogimist, upload.single('foto'), async (req, res) => {
+router.post('/:id/uuenda', noudaLubatud, upload.single('foto'), async (req, res) => {
   const { kuupaev, summa, selgitus } = req.body;
   if (!kuupaev || !summa || !selgitus) {
     return res.json({ ok: false, veateade: 'Täida kõik väljad' });
@@ -97,6 +111,7 @@ router.post('/:id/uuenda', noudaSisslogimist, upload.single('foto'), async (req,
       [req.params.id, req.session.workerId]
     );
     if (!vana.rows.length) return res.json({ ok: false, veateade: 'Kirjet ei leitud' });
+    if (await onKuuSuletud(vana.rows[0].kuupaev) || await onKuuSuletud(kuupaev)) return res.json({ ok: false, veateade: SULETUD_TEADE });
     let foto_url = vana.rows[0].foto_url;
     let foto_public_id = vana.rows[0].foto_public_id;
     if (req.file) {
@@ -124,7 +139,7 @@ router.post('/:id/uuenda', noudaSisslogimist, upload.single('foto'), async (req,
 });
 
 // Muuda kulu (ilma fotota)
-router.put('/:id', noudaSisslogimist, async (req, res) => {
+router.put('/:id', noudaLubatud, async (req, res) => {
   const { kuupaev, summa, selgitus } = req.body;
   if (!kuupaev || !summa || !selgitus) {
     return res.json({ ok: false, veateade: 'Täida kõik väljad' });
@@ -139,6 +154,7 @@ router.put('/:id', noudaSisslogimist, async (req, res) => {
       [req.params.id, req.session.workerId]
     );
     if (!r.rows.length) return res.json({ ok: false, veateade: 'Kirjet ei leitud' });
+    if (await onKuuSuletud(r.rows[0].kuupaev) || await onKuuSuletud(kuupaev)) return res.json({ ok: false, veateade: SULETUD_TEADE });
     await pool.query(
       'UPDATE edgf_kulud SET kuupaev=$1, summa=$2, selgitus=$3 WHERE id=$4',
       [kuupaev, s, selgitus, req.params.id]
@@ -150,13 +166,14 @@ router.put('/:id', noudaSisslogimist, async (req, res) => {
 });
 
 // Kustuta kulu
-router.delete('/:id', noudaSisslogimist, async (req, res) => {
+router.delete('/:id', noudaLubatud, async (req, res) => {
   try {
     const kulu = await pool.query(
       'SELECT * FROM edgf_kulud WHERE id=$1 AND worker_id=$2',
       [req.params.id, req.session.workerId]
     );
     if (!kulu.rows.length) return res.json({ ok: false, veateade: 'Kirjet ei leitud' });
+    if (await onKuuSuletud(kulu.rows[0].kuupaev)) return res.json({ ok: false, veateade: SULETUD_TEADE });
     if (kulu.rows[0].foto_public_id) {
       try { await getCloudinary().uploader.destroy(kulu.rows[0].foto_public_id); } catch(e) {}
     }

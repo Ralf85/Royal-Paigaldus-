@@ -766,7 +766,7 @@ async function xsLaadiAsukohad() {
       <td>${a.paigaldatud_arv}/${a.korvide_koguarv}</td>
       <td>${a.puhastatud_arv}/${a.korvide_koguarv}</td>
       <td style="white-space:nowrap">
-        <button class="nupp hall" style="padding:5px 10px;font-size:12px" onclick='xsAlustaParkEdit(${JSON.stringify(a).replace(/'/g, "&apos;")})'>✎</button>
+        <button class="nupp hall" style="padding:5px 10px;font-size:12px" onclick='xsAlustaParkEdit(${tmEsc(JSON.stringify(a))})'>✎</button>
         <button class="nupp hall" style="padding:5px 10px;font-size:12px" onclick='xsAvaFotoModal(${a.id}, ${JSON.stringify(String(a.nimi || '')).replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/</g, '&lt;')})'>📷</button>
         <button class="nupp punane" onclick="xsKustutaAsukoht(${a.id})">Kustuta</button>
       </td>
@@ -1053,7 +1053,7 @@ async function xsLaadiUlesanded() {
           ${tahtaeg ? `📅 ${tahtaeg} ` : ''}${u.vastutaja_nimi ? `· 👷 ${escapeHtmlXs(u.vastutaja_nimi)}` : ''}
         </div>
       </div>
-      <button class="nupp hall" style="padding:5px 10px;font-size:12px" onclick='xsAlustaUlesandeEdit(${JSON.stringify(u).replace(/'/g, "&apos;")})'>✎</button>
+      <button class="nupp hall" style="padding:5px 10px;font-size:12px" onclick='xsAlustaUlesandeEdit(${tmEsc(JSON.stringify(u))})'>✎</button>
       <button class="nupp punane" onclick="xsKustutaUlesanne(${u.id})">🗑</button>
     </div>`;
   }).join('');
@@ -1148,7 +1148,7 @@ async function xsLaadiTegevused() {
           ${kp ? `📅 ${kp}` : ''}${kell ? ' ⏰ ' + kell : ''}${(kp || kell) ? ' · ' : ''}👷 ${inimesed}
         </div>
       </div>
-      <button class="nupp hall" style="padding:5px 10px;font-size:12px" onclick='xsAlustaTegevuseEdit(${JSON.stringify(t).replace(/'/g, "&apos;")})'>✎</button>
+      <button class="nupp hall" style="padding:5px 10px;font-size:12px" onclick='xsAlustaTegevuseEdit(${tmEsc(JSON.stringify(t))})'>✎</button>
       <button class="nupp punane" onclick="xsKustutaTegevus(${t.id})">🗑</button>
     </div>`;
   }).join('');
@@ -1223,8 +1223,8 @@ async function xsLaadiSponsoridUldnimekiri() {
       <td style="color:var(--tekst3);font-size:12px">${escapeHtmlXs(s.kontakt || '—')}</td>
       <td style="color:var(--tekst3);font-size:12px">${escapeHtmlXs(s.tooted || '—')}</td>
       <td style="white-space:nowrap">
-        <button class="nupp hall" style="padding:5px 10px;font-size:12px" onclick='xsAlustaSponsorEdit(${JSON.stringify(s).replace(/'/g, "&apos;")})'>✎</button>
-        <button class="nupp punane" onclick='xsKustutaSponsor(${s.id}, ${JSON.stringify(s.nimi).replace(/'/g, "&apos;")})'>🗑</button>
+        <button class="nupp hall" style="padding:5px 10px;font-size:12px" onclick='xsAlustaSponsorEdit(${tmEsc(JSON.stringify(s))})'>✎</button>
+        <button class="nupp punane" onclick='xsKustutaSponsor(${s.id}, ${tmEsc(JSON.stringify(s.nimi))})'>🗑</button>
       </td>
     </tr>`).join('') + '</tbody></table>';
 }

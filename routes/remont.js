@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
 const { pool } = require('../db');
-const { lukusMinuteid, margiVale, margiOige, lukuTeade, valeTeade, turvalineVordlus } = require('../loginkaitse');
+const { alustaKatse, margiVale, margiOige, lukuTeade, valeTeade, turvalineVordlus } = require('../loginkaitse');
 const { failiPais, onKuupaev } = require('../csvabi');
 const cloudinary = require('cloudinary').v2;
 const multer = require('multer');
@@ -462,9 +462,9 @@ async function koguAndmed(naabrile) {
 // ── SISSELOGIMINE (naaber) ────────────────────────────────────────────────
 router.post('/login', async (req, res) => {
   const pin = req.body && typeof req.body.pin === 'string' ? req.body.pin.trim() : '';
-  const lukus = await lukusMinuteid(req, 'remont');
-  if (lukus) return res.json({ ok: false, veateade: lukuTeade(lukus), lukus: true });
   if (!pin) return res.json({ ok: false, veateade: 'Sisesta PIN-kood' });
+  const lukus = await alustaKatse(req, 'remont');
+  if (lukus) return res.json({ ok: false, veateade: lukuTeade(lukus), lukus: true });
   const s = await pool.query(`SELECT naabri_pin FROM remont_seaded WHERE id=1`);
   // Kui PIN-i pole veel määratud, ei saa keegi sisse (turvalineVordlus tagastab tühja väärtuse puhul false).
   if (!turvalineVordlus(pin, s.rows[0].naabri_pin || '')) {

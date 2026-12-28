@@ -207,10 +207,10 @@
       <div class="card">
         <div class="card-hdr">Add a worker</div>
         <div class="card-body">
-          <div class="hint">Create the people who will upload photos. They log in at the worker app with the PIN you give them here, and see only the LIDL LATVIA module.</div>
+          <div class="hint">Create the people who will upload photos. They log in at the worker app with their PIN, and see only the LIDL LATVIA module. <span id="autoPinHint">The PIN is generated automatically and shown here after you add the worker.</span></div>
           <div class="row">
             <div><label class="lbl">Name</label><input type="text" id="wName" placeholder="Jānis Bērziņš"></div>
-            <div style="max-width:160px"><label class="lbl">PIN</label><input type="text" id="wPin" placeholder="4412" maxlength="10"></div>
+            <div style="max-width:160px;display:none" id="wPinBox"><label class="lbl">PIN</label><input type="text" id="wPin" placeholder="4412" maxlength="10"></div>
             <div style="flex:0"><button class="btn primary" onclick="addWorker()">+ Add</button></div>
           </div>
           <div class="msg" id="workerMsg"></div>
@@ -278,6 +278,10 @@ function msg(id, type, text) {
   setTimeout(() => { el.style.display = 'none'; }, 4000);
 }
 
+// Tekst onclick="fn('...')" sisse: kaitstud nii JavaScripti kui HTML-i jaoks.
+function jsAttr(s) {
+  return esc(String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/[\r\n]+/g, ' '));
+}
 function esc(s) {
   return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
@@ -382,7 +386,7 @@ async function openProjectList() {
   body.innerHTML = '<div class="grid-cards">' + r.projects.map(p => {
     const pct = total ? Math.round(p.store_count / total * 100) : 0;
     return `
-    <div class="store-card proj" onclick="openProjectStores(${p.project_id}, '${esc(p.project_name).replace(/'/g, "\\'")}')">
+    <div class="store-card proj" onclick="openProjectStores(${p.project_id}, '${jsAttr(p.project_name)}')">
       <div class="store-top">
         <span class="store-badge">📁</span>
         <span class="store-photos">📷 ${p.photo_count}</span>
@@ -413,7 +417,7 @@ async function openProjectStores(projectId, projectName) {
      </div>` +
     '<div class="grid-cards">' + r.stores.map(s => {
       const tyhi = !s.photo_count;
-      const klikk = tyhi ? '' : ` onclick="openProjectStorePhotos(${s.store_id}, '${esc(s.number || '')}', '${esc(s.name).replace(/'/g, "\\'")}')"`;
+      const klikk = tyhi ? '' : ` onclick="openProjectStorePhotos(${s.store_id}, '${jsAttr(s.number || '')}', '${jsAttr(s.name)}')"`;
       return `
       <div class="store-card ${tyhi ? 'tyhi' : ''}"${klikk}>
         <div class="store-top">
@@ -430,7 +434,7 @@ async function openProjectStorePhotos(storeId, number, name) {
   pStore = { id: storeId, number, name };
   document.getElementById('galleryCrumb').innerHTML =
     '<button onclick="openProjectList()">Projects</button><span>›</span>' +
-    `<button onclick="openProjectStores(${pProject.id}, '${esc(pProject.name).replace(/'/g, "\\'")}')">${esc(pProject.name)}</button>` +
+    `<button onclick="openProjectStores(${pProject.id}, '${jsAttr(pProject.name)}')">${esc(pProject.name)}</button>` +
     '<span>›</span><span>' + esc(storeLabel(number, name)) + '</span>';
   const body = document.getElementById('galleryBody');
   body.innerHTML = '<div class="empty">Loading...</div>';
@@ -463,7 +467,7 @@ async function openGalleryStores() {
   if (!r.ok) { body.innerHTML = '<div class="empty">' + esc(r.error || 'Error') + '</div>'; return; }
   if (!r.stores.length) { body.innerHTML = '<div class="empty">No photos have been uploaded yet.</div>'; return; }
   body.innerHTML = '<div class="grid-cards">' + r.stores.map(s => `
-    <div class="store-card" onclick="openGalleryProjects(${s.store_id}, '${esc(s.number || '')}', '${esc(s.name).replace(/'/g, "\\'")}')">
+    <div class="store-card" onclick="openGalleryProjects(${s.store_id}, '${jsAttr(s.number || '')}', '${jsAttr(s.name)}')">
       <div class="store-top">
         <span class="store-badge">${esc(s.number || 'LV')}</span>
         <span class="store-photos">📷 ${s.photo_count}</span>
@@ -484,7 +488,7 @@ async function openGalleryProjects(storeId, number, name) {
   body.innerHTML =
     `<div style="margin-bottom:12px"><a class="btn small" href="#" onclick="rpLaeFail('/api/latvia/gallery/zip/${storeId}', token, 'photos.zip', { inglise: true });return false;" style="text-decoration:none">⬇ Download all photos (ZIP)</a></div>` +
     '<div class="grid-cards">' + r.projects.map(p => `
-      <div class="store-card proj" onclick="openGalleryPhotos(${p.project_id}, '${esc(p.project_name).replace(/'/g, "\\'")}')">
+      <div class="store-card proj" onclick="openGalleryPhotos(${p.project_id}, '${jsAttr(p.project_name)}')">
         <div class="store-top">
           <span class="store-badge">📁</span>
           <span class="store-photos">📷 ${p.photo_count}</span>
@@ -498,7 +502,7 @@ async function openGalleryPhotos(projectId, projectName) {
   gProject = { id: projectId, name: projectName };
   document.getElementById('galleryCrumb').innerHTML =
     '<button onclick="openGalleryStores()">Stores</button><span>›</span>' +
-    `<button onclick="openGalleryProjects(${gStore.id}, '${esc(gStore.number || '')}', '${esc(gStore.name).replace(/'/g, "\\'")}')">${esc(storeLabel(gStore.number, gStore.name))}</button>` +
+    `<button onclick="openGalleryProjects(${gStore.id}, '${jsAttr(gStore.number || '')}', '${jsAttr(gStore.name)}')">${esc(storeLabel(gStore.number, gStore.name))}</button>` +
     '<span>›</span><span>' + esc(projectName) + '</span>';
   const body = document.getElementById('galleryBody');
   body.innerHTML = '<div class="empty">Loading...</div>';
@@ -672,11 +676,17 @@ async function deleteProject(id) {
 }
 
 // ── WORKERS ──────────────────────────────────────────────────────
+// Ainult peaadmin määrab PIN-i ise; Läti adminile annab PIN-i süsteem (vt routes/latvia.js).
+let canSetPin = false;
+
 async function loadWorkers() {
   const div = document.getElementById('workerList');
   div.innerHTML = '<div class="empty">Loading...</div>';
   const r = await api('/admin/workers');
   if (!r.ok) { div.innerHTML = '<div class="empty">' + esc(r.error || 'Error') + '</div>'; return; }
+  canSetPin = !!r.canSeeAll;
+  document.getElementById('wPinBox').style.display = canSetPin ? '' : 'none';
+  document.getElementById('autoPinHint').style.display = canSetPin ? 'none' : '';
   const list = r.canSeeAll ? r.workers : r.workers.filter(w => w.allowed);
   if (!list.length) {
     div.innerHTML = '<div class="empty">No workers in this module yet — add the first one above.</div>';
@@ -686,31 +696,43 @@ async function loadWorkers() {
     list.map(w => `
       <tr>
         <td><input type="text" value="${esc(w.name)}" id="wnm-${w.id}"></td>
-        <td><input type="text" value="${esc(w.pin || '')}" id="wpn-${w.id}" maxlength="10"></td>
+        <td>${canSetPin ? `<input type="text" value="${esc(w.pin || '')}" id="wpn-${w.id}" maxlength="10">` : esc(w.pin || '—')}</td>
         <td><label class="switch"><input type="checkbox" ${w.allowed ? 'checked' : ''} onchange="toggleWorker(${w.id}, this.checked)"><span class="slider"></span></label></td>
-        <td style="text-align:right"><button class="btn small" onclick="saveWorker(${w.id})">Save</button></td>
+        <td style="text-align:right;white-space:nowrap">${!canSetPin && w.pin ? `<button class="btn small" onclick="newPin(${w.id})">New PIN</button> ` : ''}<button class="btn small" onclick="saveWorker(${w.id})">Save</button></td>
       </tr>`).join('') + '</tbody></table>';
 }
 
 async function addWorker() {
   const name = document.getElementById('wName').value.trim();
   const pin = document.getElementById('wPin').value.trim();
-  if (!name || !pin) return msg('workerMsg', 'err', 'Enter both a name and a PIN');
-  const r = await api('/admin/workers-new', { method: 'POST', body: JSON.stringify({ name, pin }) });
+  if (!name) return msg('workerMsg', 'err', 'Enter a name');
+  if (canSetPin && !pin) return msg('workerMsg', 'err', 'Enter both a name and a PIN');
+  const r = await api('/admin/workers-new', { method: 'POST', body: JSON.stringify(canSetPin ? { name, pin } : { name }) });
   if (!r.ok) return msg('workerMsg', 'err', r.error || 'Failed');
   document.getElementById('wName').value = '';
   document.getElementById('wPin').value = '';
-  msg('workerMsg', 'ok', 'Worker added — give them the PIN and the worker app address');
+  msg('workerMsg', 'ok', 'Worker added, PIN ' + (r.pin || pin) + ' — give them the PIN and the worker app address');
   loadWorkers();
 }
 
 async function saveWorker(id) {
   const name = document.getElementById('wnm-' + id).value.trim();
-  const pin = document.getElementById('wpn-' + id).value.trim();
-  if (!name || !pin) return msg('workerMsg', 'err', 'Name and PIN cannot be empty');
-  const r = await api('/admin/workers-new/' + id, { method: 'PUT', body: JSON.stringify({ name, pin }) });
+  const pinEl = document.getElementById('wpn-' + id);
+  const pin = pinEl ? pinEl.value.trim() : '';
+  if (!name) return msg('workerMsg', 'err', 'Name cannot be empty');
+  if (canSetPin && !pin) return msg('workerMsg', 'err', 'Name and PIN cannot be empty');
+  const r = await api('/admin/workers-new/' + id, { method: 'PUT', body: JSON.stringify(canSetPin ? { name, pin } : { name }) });
   if (!r.ok) return msg('workerMsg', 'err', r.error || 'Failed');
   msg('workerMsg', 'ok', 'Saved');
+}
+
+async function newPin(id) {
+  const name = document.getElementById('wnm-' + id).value.trim();
+  if (!name) return msg('workerMsg', 'err', 'Name cannot be empty');
+  const r = await api('/admin/workers-new/' + id, { method: 'PUT', body: JSON.stringify({ name, new_pin: true }) });
+  if (!r.ok) return msg('workerMsg', 'err', r.error || 'Failed');
+  msg('workerMsg', 'ok', 'New PIN: ' + r.pin + ' — the old PIN no longer works');
+  loadWorkers();
 }
 
 async function toggleWorker(id, allowed) {

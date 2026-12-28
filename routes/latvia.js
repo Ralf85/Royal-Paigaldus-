@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { pool } = require('../db');
-const { lukusMinuteid, margiVale, margiOige } = require('../loginkaitse');
+const { alustaKatse, margiVale, margiOige } = require('../loginkaitse');
 const cloudinary = require('cloudinary').v2;
 const multer = require('multer');
 const crypto = require('crypto');
@@ -186,7 +186,7 @@ router.post('/admin-login', async (req, res) => {
   const { pin } = req.body;
   if (!pin) return res.json({ ok: false, error: 'Enter your PIN' });
   try {
-    const lukus = await lukusMinuteid(req, 'latvia');
+    const lukus = await alustaKatse(req, 'latvia');
     if (lukus) return res.json({ ok: false, error: `Too many wrong attempts. Try again in ${lukus} minutes.` });
     const r = await pool.query('SELECT * FROM lv_admins WHERE pin=$1 AND active=true', [String(pin)]);
     if (!r.rows.length) {
@@ -602,40 +602,71 @@ router.get('/admin/workers', noudaLvAdmin, async (req, res) => {
 // Uue Läti töötaja loomine — nimi + PIN. Töötaja tekib workers tabelisse (sama PIN-iga logib
 // ta /tootaja lehele sisse) ja saab kohe Läti mooduli ligipääsu. Ühtegi Eesti ettevõtet talle
 // ei määrata, seega näeb ta ingliskeelset vaadet ainult fotode üleslaadimisega.
+//
+// Läti admin PIN-i ise EI vali: süsteem annab vaba juhusliku PIN-i. Kui ta saaks PIN-i valida, reedaks
+// vastus "PIN on kasutusel" talle teiste töötajate PIN-id. Peaadmin võib PIN-i endiselt ise määrata.
+
+// Nimest jäävad välja märgid, mida nimes vaja pole, aga millega saaks lehele koodi sokutada.
+function puhasNimi(name) {
+  return String(name == null ? '' : name).replace(/[<>"&\\`]/g, '').trim().slice(0, 100);
+}
+
+// Käivitab salvestuse juhusliku 6-kohalise PIN-iga; kui see on juba kellelgi, proovib uuega.
+async function salvestaUuePiniga(salvesta) {
+  for (let i = 0; ; i++) {
+    const pin = String(crypto.randomInt(100000, 1000000));
+    try { return { pin, tulemus: await salvesta(pin) }; }
+    catch (err) { if (err.code !== '23505' || i >= 20) throw err; }
+  }
+}
+
 router.post('/admin/workers-new', noudaLvAdmin, async (req, res) => {
-  const { name, pin } = req.body;
-  if (!name || !name.trim()) return res.json({ ok: false, error: 'Enter a name' });
-  if (!pin || !String(pin).trim()) return res.json({ ok: false, error: 'Enter a PIN' });
+  const name = puhasNimi(req.body.name);
+  const peaadmin = onPeaadmin(req);
+  let pin = String(req.body.pin || '').trim();
+  if (!name) return res.json({ ok: false, error: 'Enter a name' });
+  if (peaadmin && !pin) return res.json({ ok: false, error: 'Enter a PIN' });
+  const lisa = p => pool.query('INSERT INTO workers (nimi, pin, aktiivne) VALUES ($1,$2,true) RETURNING id', [name, p]);
   try {
-    const r = await pool.query(
-      'INSERT INTO workers (nimi, pin, aktiivne) VALUES ($1,$2,true) RETURNING id',
-      [name.trim(), String(pin).trim()]
-    );
+    let r;
+    if (peaadmin) r = await lisa(pin);
+    else ({ pin, tulemus: r } = await salvestaUuePiniga(lisa));
     await pool.query('INSERT INTO lv_access (worker_id) VALUES ($1) ON CONFLICT DO NOTHING', [r.rows[0].id]);
-    res.json({ ok: true, id: r.rows[0].id });
+    res.json({ ok: true, id: r.rows[0].id, pin });
   } catch (err) {
-    if (err.code === '23505') return res.json({ ok: false, error: 'This PIN is already in use' });
+    if (peaadmin && err.code === '23505') return res.json({ ok: false, error: 'This PIN is already in use' });
+    console.error(err);
     res.status(500).json({ ok: false, error: 'Server error' });
   }
 });
 
 // Nime/PIN-i muutmine — Läti admin saab muuta ainult neid, kes on Läti moodulis.
+// Läti admin muudab nime ja võib küsida uue juhusliku PIN-i (new_pin); peaadmin määrab PIN-i ise.
 router.put('/admin/workers-new/:id', noudaLvAdmin, async (req, res) => {
-  const { name, pin } = req.body;
-  if (!name || !name.trim()) return res.json({ ok: false, error: 'Enter a name' });
-  if (!pin || !String(pin).trim()) return res.json({ ok: false, error: 'Enter a PIN' });
+  const name = puhasNimi(req.body.name);
+  const peaadmin = onPeaadmin(req);
+  const pin = String(req.body.pin || '').trim();
+  if (!name) return res.json({ ok: false, error: 'Enter a name' });
+  if (peaadmin && !pin) return res.json({ ok: false, error: 'Enter a PIN' });
   try {
-    if (!onPeaadmin(req)) {
-      const lubatud = await pool.query('SELECT 1 FROM lv_access WHERE worker_id=$1', [req.params.id]);
-      if (!lubatud.rows.length) return res.status(403).json({ ok: false, error: 'This worker is not in the Latvia module' });
-      // Eesti töötaja nime/PIN-i saab muuta ainult peaadmin
-      const eesti = await pool.query('SELECT 1 FROM worker_ettevotted WHERE worker_id=$1 LIMIT 1', [req.params.id]);
-      if (eesti.rows.length) return res.status(403).json({ ok: false, error: 'Only the main admin can change this worker' });
+    if (peaadmin) {
+      await pool.query('UPDATE workers SET nimi=$1, pin=$2 WHERE id=$3', [name, pin, req.params.id]);
+      return res.json({ ok: true });
     }
-    await pool.query('UPDATE workers SET nimi=$1, pin=$2 WHERE id=$3', [name.trim(), String(pin).trim(), req.params.id]);
+    const lubatud = await pool.query('SELECT 1 FROM lv_access WHERE worker_id=$1', [req.params.id]);
+    if (!lubatud.rows.length) return res.status(403).json({ ok: false, error: 'This worker is not in the Latvia module' });
+    // Eesti töötaja nime/PIN-i saab muuta ainult peaadmin
+    const eesti = await pool.query('SELECT 1 FROM worker_ettevotted WHERE worker_id=$1 LIMIT 1', [req.params.id]);
+    if (eesti.rows.length) return res.status(403).json({ ok: false, error: 'Only the main admin can change this worker' });
+    if (req.body.new_pin === true) {
+      const u = await salvestaUuePiniga(p => pool.query('UPDATE workers SET nimi=$1, pin=$2 WHERE id=$3', [name, p, req.params.id]));
+      return res.json({ ok: true, pin: u.pin });
+    }
+    await pool.query('UPDATE workers SET nimi=$1 WHERE id=$2', [name, req.params.id]);
     res.json({ ok: true });
   } catch (err) {
-    if (err.code === '23505') return res.json({ ok: false, error: 'This PIN is already in use' });
+    if (peaadmin && err.code === '23505') return res.json({ ok: false, error: 'This PIN is already in use' });
+    console.error(err);
     res.status(500).json({ ok: false, error: 'Server error' });
   }
 });

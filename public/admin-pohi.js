@@ -167,8 +167,8 @@ function tootajaFotoUrl(w) {
 function tootajaAvatar(w) {
   const url = tootajaFotoUrl(w);
   const taht = (w && w.nimi ? w.nimi[0] : '?');
-  if (!url) return taht;
-  return `<img src="${url}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${taht.replace(/'/g, "\\'")}'))">`;
+  if (!url) return tmEsc(taht);
+  return `<img src="${tmEsc(url)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${jsAttr(taht)}'))">`;
 }
 
 function tootajaVarvRgb(id) {
@@ -1333,8 +1333,8 @@ function renderKokkuvoteTable() {
     const st = saldoStaatus(w);
     const vc = tootajaVarv(w.id || w.nimi);
     const kuluTitle = kulud > 0 ? ` title="${dashKuluSelgitus(w)}"` : '';
-    html += `<tr id="worker-rida-${w.nimi.replace(/\s/g,'_')}">
-      <td class="dash-nimi" style="font-weight:600;cursor:pointer;color:${tunnid>0||kulud>0?'#2563eb':'var(--hall)'}" onclick="avaTootajaModal(${w.id||0}, '${w.nimi.replace(/'/g,"\\'")}')">
+    html += `<tr id="worker-rida-dash${w.id||0}">
+      <td class="dash-nimi" style="font-weight:600;cursor:pointer;color:${tunnid>0||kulud>0?'#2563eb':'var(--hall)'}" onclick="avaTootajaModal(${w.id||0}, '${jsAttr(w.nimi)}')">
         <span class="tabel-avatar" style="background:${vc}">${tootajaAvatar(w)}</span>${tmEsc(w.nimi)}
       </td>
       <td class="num" style="color:#5b9cf6">${tunnid>0?fH(tunnid):'—'}</td>
@@ -1343,9 +1343,9 @@ function renderKokkuvoteTable() {
       <td class="num" style="color:var(--hall)">${makstud>0?fEur(makstud):'—'}</td>
       <td class="num" style="color:${saada>0?'#fbbf24':saada<0?'#ef4444':'var(--hall)'}">${saada!==0?fEur(saada, true):'—'}</td>
       <td><span class="staatus-pill ${st.cls}">${st.text}</span></td>
-      <td style="text-align:right">${tunnid>0?`<button class="av-tegevus-ikoon" id="kirjed-chevron-${w.nimi.replace(/\s/g,'_')}" onclick="toggleKirjed('${w.nimi.replace(/\s/g,'_')}')" title="Näita töökirjeid"><span class="tj-arhiiv-chevron">▾</span></button>`:''}
+      <td style="text-align:right">${tunnid>0?`<button class="av-tegevus-ikoon" id="kirjed-chevron-dash${w.id||0}" onclick="toggleKirjed('dash${w.id||0}')" title="Näita töökirjeid"><span class="tj-arhiiv-chevron">▾</span></button>`:''}
       </td></tr>
-    ${w.kirjed.length?`<tr id="kirjed-${w.nimi.replace(/\s/g,'_')}" style="display:none"><td colspan="8" style="padding:0 0 8px 0">
+    ${w.kirjed.length?`<tr id="kirjed-dash${w.id||0}" style="display:none"><td colspan="8" style="padding:0 0 8px 0">
       <div style="margin:4px 14px;background:var(--bg3);border-radius:8px;overflow:hidden">
         ${w.kirjed.map(k=>{
           const muudetud = k.muudetud_tootaja;
@@ -1447,7 +1447,7 @@ function kuvaTootajaKaardid(andmed) {
     const a = dashArvud(w);
     const st = saldoStaatus(w);
     const kuluVihje = a.kulud > 0 ? ` title="Töö ${fEur(a.teenitud)} + kulud ${fEur(a.kulud)}"` : '';
-    return `<div class="top-tootaja-kaart" onclick="avaTootajaModal(${w.id||0}, '${w.nimi.replace(/'/g,"\\'")}')">
+    return `<div class="top-tootaja-kaart" onclick="avaTootajaModal(${w.id||0}, '${jsAttr(w.nimi)}')">
       <div class="top-tootaja-koht">${i+1}.</div>
       <div class="top-tootaja-avatar" style="background:${vc}">${tootajaAvatar(w)}</div>
       <div class="top-tootaja-nimi">${tmEsc(w.nimi)}</div>
@@ -1584,6 +1584,10 @@ function uuendaStatKaardid(andmed, kuu, aasta) {
   uuendaKiirkokkuvote(andmed);
 }
 
+// Tekst onclick="fn('...')" sisse: kaitstud nii JavaScripti kui HTML-i jaoks.
+function jsAttr(s) {
+  return tmEsc(String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/[\r\n]+/g, ' '));
+}
 function tmEsc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 }
@@ -1989,7 +1993,7 @@ function tjRenderDetailTabSisu(w, we) {
       </div>
       <div class="tj-sektsioon-pealkiri">Andmed</div>
       <div class="vorm-rida col2">
-        <div class="vorm-grupp"><label>Nimi</label><input type="text" id="tj-e-nimi" value="${w.nimi.replace(/"/g,'&quot;')}"></div>
+        <div class="vorm-grupp"><label>Nimi</label><input type="text" id="tj-e-nimi" value="${tmEsc(w.nimi)}"></div>
         <div class="vorm-grupp"><label>PIN-kood</label><input type="text" id="tj-e-pin" value="${w.pin}" maxlength="6"></div>
       </div>
       <div class="vorm-rida">

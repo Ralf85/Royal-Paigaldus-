@@ -1,14 +1,14 @@
 const express = require('express');
 const router = express.Router();
 const { pool } = require('../db');
-const { kliendiIp, lukusMinuteid, margiVale, margiOige, lukuTeade, valeTeade, turvalineVordlus } = require('../loginkaitse');
+const { kliendiIp, alustaKatse, margiVale, margiOige, lukuTeade, valeTeade, turvalineVordlus } = require('../loginkaitse');
 
 router.post('/login', async (req, res) => {
   const { pin } = req.body;
   try {
-    const lukus = await lukusMinuteid(req, 'tootaja');
-    if (lukus) return res.json({ ok: false, veateade: lukuTeade(lukus), lukus: true });
     if (typeof pin !== 'string' || !pin.trim()) return res.json({ ok: false, veateade: 'Sisesta PIN-kood' });
+    const lukus = await alustaKatse(req, 'tootaja');
+    if (lukus) return res.json({ ok: false, veateade: lukuTeade(lukus), lukus: true });
     const result = await pool.query(
       'SELECT * FROM workers WHERE pin = $1 AND aktiivne = true', [pin]
     );
@@ -33,7 +33,7 @@ router.post('/login', async (req, res) => {
 router.post('/admin-login', async (req, res) => {
   const { pin } = req.body;
   try {
-    const lukus = await lukusMinuteid(req, 'admin');
+    const lukus = await alustaKatse(req, 'admin');
     if (lukus) return res.json({ ok: false, veateade: lukuTeade(lukus), lukus: true });
     // NB: kui ADMIN_PIN keskkonnamuutuja puudub, ei tohi keegi sisse saada (varem pääses tühja PIN-iga).
     if (turvalineVordlus(pin, process.env.ADMIN_PIN)) {
@@ -53,9 +53,9 @@ router.post('/admin-login', async (req, res) => {
 router.post('/graafik-admin-login', async (req, res) => {
   const { pin } = req.body;
   try {
-    const lukus = await lukusMinuteid(req, 'graafik');
-    if (lukus) return res.json({ ok: false, veateade: lukuTeade(lukus), lukus: true });
     if (typeof pin !== 'string' || !pin.trim()) return res.json({ ok: false, veateade: 'Sisesta PIN-kood' });
+    const lukus = await alustaKatse(req, 'graafik');
+    if (lukus) return res.json({ ok: false, veateade: lukuTeade(lukus), lukus: true });
     const r = await pool.query(
       'SELECT * FROM graafik_adminid WHERE pin = $1 AND aktiivne = true', [pin]
     );

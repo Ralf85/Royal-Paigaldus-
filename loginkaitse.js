@@ -19,46 +19,56 @@ function kliendiIp(req) {
   return String((req.socket && req.socket.remoteAddress) || 'tundmatu').slice(0, 64);
 }
 
-// Tagastab, mitu minutit on sisselogimine veel lukus (0 = pole lukus).
-async function lukusMinuteid(req, tyyp) {
-  try {
-    const r = await pool.query(
-      `SELECT COUNT(*)::int AS arv, MAX(aeg) AS viimane FROM login_katsed
-       WHERE ip=$1 AND tyyp=$2 AND aeg > NOW() - ($3 || ' minutes')::interval`,
-      [kliendiIp(req), tyyp, String(LUKU_MINUTID)]
-    );
-    const { arv, viimane } = r.rows[0];
-    if (arv < (MAX_KATSEID[tyyp] || 3)) return 0;
-    const jaanud = LUKU_MINUTID * 60000 - (Date.now() - new Date(viimane).getTime());
-    return jaanud > 0 ? Math.ceil(jaanud / 60000) : 0;
-  } catch (err) {
-    // Kui kaitse ise ei tööta (nt tabel puudub), ei tohi see sisselogimist täielikult blokeerida.
-    console.error('Login-kaitse kontroll ebaõnnestus:', err.message);
-    return 0;
-  }
+// Ühe IP katsed võetakse ette ükshaaval, mitte korraga: muidu jõuaks hulk samaaegseid
+// päringuid lukust mööda, enne kui esimene vale katse kirja saab.
+const jarjekorrad = new Map();
+function jarjest(voti, too) {
+  const eelmine = jarjekorrad.get(voti) || Promise.resolve();
+  const see = eelmine.then(too, too);
+  const saba = see.catch(() => {});
+  jarjekorrad.set(voti, saba);
+  saba.then(() => { if (jarjekorrad.get(voti) === saba) jarjekorrad.delete(voti); });
+  return see;
 }
 
-// Salvestab vale katse. Tagastab, mitu katset on enne lukku veel alles.
-async function margiVale(req, tyyp) {
-  try {
-    const ip = kliendiIp(req);
-    await pool.query('INSERT INTO login_katsed (ip, tyyp) VALUES ($1,$2)', [ip, tyyp]);
-    const r = await pool.query(
-      `SELECT COUNT(*)::int AS arv FROM login_katsed
-       WHERE ip=$1 AND tyyp=$2 AND aeg > NOW() - ($3 || ' minutes')::interval`,
-      [ip, tyyp, String(LUKU_MINUTID)]
-    );
-    return Math.max(0, (MAX_KATSEID[tyyp] || 3) - r.rows[0].arv);
-  } catch (err) {
-    console.error('Login-kaitse salvestus ebaõnnestus:', err.message);
-    return null;
-  }
+// Alusta sisselogimise katset ENNE PIN-i kontrollimist. Katse läheb kohe valena kirja ja
+// võetakse tagasi alles siis, kui PIN oli õige (margiOige).
+// Tagastab, mitu minutit on sisselogimine veel lukus (0 = võib PIN-i kontrollida).
+function alustaKatse(req, tyyp) {
+  const ip = kliendiIp(req);
+  const max = MAX_KATSEID[tyyp] || 3;
+  return jarjest(tyyp + '|' + ip, async () => {
+    try {
+      const r = await pool.query(
+        `SELECT aeg, EXTRACT(EPOCH FROM (aeg + ($3 || ' minutes')::interval - NOW()))::float AS jaanud
+         FROM login_katsed
+         WHERE ip=$1 AND tyyp=$2 AND aeg > NOW() - ($3 || ' minutes')::interval
+         ORDER BY aeg DESC, id DESC LIMIT $4`,
+        [ip, tyyp, String(LUKU_MINUTID), max]
+      );
+      if (r.rows.length >= max) return Math.max(1, Math.ceil(r.rows[max - 1].jaanud / 60));
+      const uus = await pool.query('INSERT INTO login_katsed (ip, tyyp) VALUES ($1,$2) RETURNING id', [ip, tyyp]);
+      req.loginKatse = { id: uus.rows[0].id, alles: max - r.rows.length - 1 };
+      return 0;
+    } catch (err) {
+      // Kui kaitse ise ei tööta (nt tabel puudub), ei tohi see sisselogimist täielikult blokeerida.
+      console.error('Login-kaitse kontroll ebaõnnestus:', err.message);
+      return 0;
+    }
+  });
 }
 
-// Õige PIN -> selle IP valed katsed kustutatakse.
-async function margiOige(req, tyyp) {
+// PIN oli vale: katse on juba kirjas. Tagastab, mitu katset on enne lukku veel alles.
+async function margiVale(req) {
+  return req.loginKatse ? req.loginKatse.alles : null;
+}
+
+// PIN oli õige: võetakse tagasi AINULT see katse. Varasemad valed katsed jäävad alles — muidu saaks
+// oma õige PIN-iga vahepeal lugeja nullida ja teiste PIN-e lõputult proovida.
+async function margiOige(req) {
+  if (!req.loginKatse) return;
   try {
-    await pool.query('DELETE FROM login_katsed WHERE ip=$1 AND tyyp=$2', [kliendiIp(req), tyyp]);
+    await pool.query('DELETE FROM login_katsed WHERE id=$1', [req.loginKatse.id]);
   } catch (err) {
     console.error('Login-kaitse puhastus ebaõnnestus:', err.message);
   }
@@ -81,4 +91,4 @@ function turvalineVordlus(a, b) {
   return crypto.timingSafeEqual(ha, hb);
 }
 
-module.exports = { kliendiIp, lukusMinuteid, margiVale, margiOige, lukuTeade, valeTeade, turvalineVordlus, LUKU_MINUTID };
+module.exports = { kliendiIp, alustaKatse, margiVale, margiOige, lukuTeade, valeTeade, turvalineVordlus, LUKU_MINUTID };

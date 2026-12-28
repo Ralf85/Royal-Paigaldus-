@@ -147,6 +147,10 @@
 const token = localStorage.getItem('workerToken');
 let selectedFiles = [];
 
+// Tekst onclick="fn('...')" sisse: kaitstud nii JavaScripti kui HTML-i jaoks.
+function jsAttr(s) {
+  return esc(String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/[\r\n]+/g, ' '));
+}
 function esc(s) {
   return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
@@ -408,7 +412,7 @@ async function openGalleryStores() {
   if (!r.ok) { body.innerHTML = '<div class="empty">' + esc(r.error || 'Error') + '</div>'; return; }
   if (!r.stores.length) { body.innerHTML = '<div class="empty">No photos yet.</div>'; return; }
   body.innerHTML = r.stores.map(s => `
-    <div class="tile" onclick="openGalleryProjects(${s.store_id}, '${esc(s.number || '')}', '${esc(s.name).replace(/'/g, "\\'")}')">
+    <div class="tile" onclick="openGalleryProjects(${s.store_id}, '${jsAttr(s.number || '')}', '${jsAttr(s.name)}')">
       <div class="tile-nr">${esc(s.number || '🏬')}</div>
       <div class="tile-info">
         <div class="tile-name">${esc(s.name)}</div>
@@ -426,7 +430,7 @@ async function openGalleryProjects(storeId, number, name) {
   const r = await api('/gallery/store/' + storeId + '/projects');
   if (!r.ok) { body.innerHTML = '<div class="empty">' + esc(r.error || 'Error') + '</div>'; return; }
   body.innerHTML = r.projects.map(p => `
-    <div class="tile" onclick="openGalleryPhotos(${p.project_id}, '${esc(p.project_name).replace(/'/g, "\\'")}')">
+    <div class="tile" onclick="openGalleryPhotos(${p.project_id}, '${jsAttr(p.project_name)}')">
       <div class="tile-nr">📁</div>
       <div class="tile-info">
         <div class="tile-name">${esc(p.project_name)}</div>
@@ -438,7 +442,7 @@ async function openGalleryProjects(storeId, number, name) {
 async function openGalleryPhotos(projectId, projectName) {
   document.getElementById('galleryCrumb').innerHTML =
     '<button onclick="openGalleryStores()">Stores</button><span>›</span>' +
-    `<button onclick="openGalleryProjects(${gStore.id}, '${esc(gStore.number || '')}', '${esc(gStore.name).replace(/'/g, "\\'")}')">${esc(storeLabel(gStore.number, gStore.name))}</button>` +
+    `<button onclick="openGalleryProjects(${gStore.id}, '${jsAttr(gStore.number || '')}', '${jsAttr(gStore.name)}')">${esc(storeLabel(gStore.number, gStore.name))}</button>` +
     '<span>›</span><span>' + esc(projectName) + '</span>';
   const body = document.getElementById('galleryBody');
   body.innerHTML = '<div class="empty">Loading...</div>';

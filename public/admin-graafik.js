@@ -119,8 +119,8 @@ function kuvaLohistatavadTootajad() {
     const info = tunniMap[w.id] || { tunnid: 0, vahetused: 0 };
     return `<div class="tootaja-kaart"
       draggable="true"
-      ondragstart="algaLohistamine(event, ${w.id}, '${w.nimi.replace(/'/g, "\\'")}')">
-      <div class="tootaja-kaart-avatar" style="background:${tootajaVarv(w.id)}">${w.nimi[0]}</div>
+      ondragstart="algaLohistamine(event, ${w.id}, '${jsAttr(w.nimi)}')">
+      <div class="tootaja-kaart-avatar" style="background:${tootajaVarv(w.id)}">${tmEsc(w.nimi[0])}</div>
       <div style="min-width:0">
         <div class="tootaja-kaart-nimi">${tmEsc(w.nimi)}</div>
         <div class="tootaja-kaart-tunnid">${info.tunnid > 0 ? info.tunnid.toFixed(1) + 'h · ' + info.vahetused + ' vahetust' : 'pole planeeritud'}</div>
