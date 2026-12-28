@@ -114,6 +114,8 @@
       <a class="tab" href="/viktoriin?kui=admin" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#FECA00">?</span>Viktoriin</a>
       <a class="tab" href="/pere" style="text-decoration:none" title="Ostunimekirjad, koduvarud, menüüd ja retseptid"><span class="ettevote-avatar" style="--c:#4ADE80">🛒</span>Pere köök</a>
       <a class="tab" href="/jouluvana-admin" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#E2434F">🎅</span>Salajane jõuluvana</a>
+      <div class="sidebar-nav-label" style="margin-top:10px">Haldus</div>
+      <button type="button" class="tab nav-inimesed" onclick="avaInimesed()"><span class="ettevote-avatar" style="--c:#5EEAD4">👥</span>Inimesed ja õigused</button>
       </div>
     </div>
     <div class="sidebar-footer">
@@ -166,10 +168,12 @@
         <a class="eraelu-kaart" href="/pere" style="--c:#4ADE80"><span class="ek-ikoon">🛒</span><span class="ek-nimi">Pere köök</span><span class="ek-alam">Ostunimekirjad, koduvarud, menüüd ja retseptid</span></a>
         <a class="eraelu-kaart" href="/jouluvana-admin" style="--c:#E2434F"><span class="ek-ikoon">🎅</span><span class="ek-nimi">Salajane jõuluvana</span><span class="ek-alam">Kingiloos</span></a>
       </div>
-      <!-- INIMESED JA ÕIGUSED: üks konto inimese kohta; tööõigused (ettevõtted) Töötajate all, eraelu load siin -->
-      <div class="eraelu-pealkiri" style="margin-top:30px">Inimesed ja eraelu õigused</div>
+    </div>
+    <!-- INIMESED JA ÕIGUSED — eraldi admini menüüpunkt (Eraelu → Haldus); Eraelu avaleht jääb moodulite jaoks -->
+    <div class="inimesed-vaade" id="inimesed-vaade" hidden>
+      <div class="eraelu-pealkiri">Inimesed ja õigused</div>
       <div class="io-kaart">
-        <div class="io-selgitus">Üks konto inimese kohta, sama PIN. <b>Töötaja</b> näeb oma ettevõtteid (määrad Töötajate all) ja lisaks eraelu mooduleid, mis siin lubad. <b>Pereliige</b> pole töötaja: teda pole töötajate nimekirjas ega raportites ja ta ei pääse tööandmetele. Admin näeb siin ainult lube, mitte perede sisu.</div>
+        <div class="io-selgitus"><b>Üks konto, mitu rolli.</b> Igal inimesel on üks konto ja üks PIN. Töötaja näeb oma ettevõtteid (määrad Töötajate all); linnukestega saab ta lisaks eraelu moodulid — tema tunnid, maksed ja tööajalugu jäävad alles. <b>Pereliige</b> pole töötaja: teda pole töötajate nimekirjas ega raportites ja ta ei pääse tööandmetele.<br><b>Leibkond</b> määrab, millise pere Pere kööki inimene näeb (linnuke annab ligipääsu, leibkond valib köögi). Admin näeb ainult lube ja leibkondade nimesid, mitte perede sisu.</div>
         <div class="io-uus">
           <input id="io-nimi" placeholder="Pereliikme nimi" maxlength="100">
           <input id="io-pin" placeholder="PIN (4–10 numbrit)" inputmode="numeric" maxlength="10">
@@ -177,8 +181,8 @@
         </div>
         <div id="io-viga" class="io-viga" hidden></div>
         <div class="io-tabel-wrap"><table class="io-tabel">
-          <thead><tr><th>Nimi</th><th>Konto</th><th>Töö</th><th title="Padel">🎾 Padel</th><th title="Viktoriin">? Viktoriin</th><th title="Pere köök">🛒 Pere köök</th><th title="Kulujagaja: loob oma üritused, admin neid ei näe">€ Kulujagaja</th><th title="Reisiplaan: loob oma reisid, admin neid ei näe">🌴 Reisiplaan</th><th title="Pokkerikell peredele: oma turniirikell ja blindid (TELJE POKKER jääb eraldi)">♠ Pokkerikell</th></tr></thead>
-          <tbody id="io-read"><tr><td colspan="9" class="io-tyhi">Laen…</td></tr></tbody>
+          <thead><tr><th>Nimi</th><th>Konto</th><th>Töö</th><th title="Milline pere: määrab, kelle Pere kööki inimene näeb">🏠 Leibkond</th><th title="Padel">🎾 Padel</th><th title="Viktoriin">? Viktoriin</th><th title="Pere köök">🛒 Pere köök</th><th title="Kulujagaja: loob oma üritused, admin neid ei näe">€ Kulujagaja</th><th title="Reisiplaan: loob oma reisid, admin neid ei näe">🌴 Reisiplaan</th><th title="Pokkerikell peredele: oma turniirikell ja blindid (TELJE POKKER jääb eraldi)">♠ Pokkerikell</th></tr></thead>
+          <tbody id="io-read"><tr><td colspan="10" class="io-tyhi">Laen…</td></tr></tbody>
         </table></div>
         <div class="io-markus">Kulujagaja, Reisiplaan ja Pokkerikell: linnukesega konto loob ja haldab oma üritusi, reise ja kellasid ise — admin neid ei näe. Peredele on Pokkerikell lihtne turniirikell ja blindid (/kell); TELJE POKKER jääb eraldi.</div>
       </div>

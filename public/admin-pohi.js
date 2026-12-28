@@ -1018,6 +1018,7 @@ function avaFiltreeritudTab(tabIdx, ettevoteNimi) {
 }
 
 function avatTab(i, ettevoteFilter) {
+  suleInimesed(true);
   // Nupud vastavad sektsioonile data-tab atribuudi kaudu (mitte DOM-järjekorra järgi),
   // et külgmenüüs saaks nuppe vabalt ümber järjestada/rühmitada ilma tab-vahetust katki tegemata.
   suljeMobiiliMenuu();
@@ -2974,6 +2975,7 @@ async function naitaKirjeAjalugu(kirjeId) {
 // ── TÖÖ | ERAELU menüüvaade (ainult kuvamine; iga mooduli õigusi kontrollib server eraldi) ──
 function seaNavVaade(v) {
   if (v !== 'too' && v !== 'eraelu') v = 'too';
+  suleInimesed(true);
   document.querySelectorAll('#sidebar-el .nav-vaade').forEach(function (el) { el.hidden = el.getAttribute('data-vaade') !== v; });
   document.querySelectorAll('#nav-lyliti button').forEach(function (b) {
     var on = b.getAttribute('data-vaade') === v;
@@ -2983,7 +2985,6 @@ function seaNavVaade(v) {
   // Paremal pool: eraelu vaates tööandmeid ei kuvata (kokkuvõte, finantsid, arved) — ainult eraelu kaardid
   var ma = document.querySelector('.main-area'); if (ma) ma.classList.toggle('vaade-eraelu', v === 'eraelu');
   var ea = document.getElementById('eraelu-avaleht'); if (ea) ea.hidden = v !== 'eraelu';
-  if (v === 'eraelu') ioLaadi();
   var pk = document.getElementById('topbar-title');
   if (pk) {
     if (v === 'eraelu') { if (!pk.dataset.too) pk.dataset.too = pk.textContent; pk.textContent = 'Eraelu'; }
@@ -3012,24 +3013,73 @@ async function ioLaadi() {
   var tb = document.getElementById('io-read'); if (!tb) return;
   try {
     var r = await ioApi('/api/admin/inimesed');
-    if (!r.ok) { tb.innerHTML = '<tr><td colspan="9" class="io-tyhi">' + ioEsc(r.veateade || 'Ei saanud laadida') + '</td></tr>'; return; }
-    if (!r.inimesed.length) { tb.innerHTML = '<tr><td colspan="9" class="io-tyhi">Kontosid pole</td></tr>'; return; }
+    if (!r.ok) { tb.innerHTML = '<tr><td colspan="10" class="io-tyhi">' + ioEsc(r.veateade || 'Ei saanud laadida') + '</td></tr>'; return; }
+    if (!r.inimesed.length) { tb.innerHTML = '<tr><td colspan="10" class="io-tyhi">Kontosid pole</td></tr>'; return; }
+    var lkd = r.leibkonnad || [];
     tb.innerHTML = r.inimesed.map(function (p) {
       var pere = p.konto_tyyp === 'pere';
-      var too = pere ? '—' : (p.ettevotteid ? p.ettevotteid + ' ettevõtet' : 'ettevõtteta');
+      var too = pere ? '—' : (p.ettevotteid ? p.ettevotteid + ' ettevõtet' : 'ettevõtteta') + (p.too_ajalugu ? ' · tööajalugu' : '');
+      // Pereliikmeks saab teha ainult ettevõtteta ja tööajaloota konto — üks konto, mitu rolli: töötaja jääb töötajaks.
       var vahetus = pere
         ? '<button type="button" class="io-tyyp" onclick="ioTyyp(' + p.id + ',\'too\')">tee töötajaks</button>'
-        : (!p.ettevotteid ? '<button type="button" class="io-tyyp" onclick="ioTyyp(' + p.id + ',\'pere\')">tee pereliikmeks</button>' : '');
+        : (!p.ettevotteid && !p.too_ajalugu ? '<button type="button" class="io-tyyp" onclick="ioTyyp(' + p.id + ',\'pere\')">tee pereliikmeks</button>' : '');
       function kast(m) { return '<td><input type="checkbox" ' + (p[m] ? 'checked' : '') + ' onchange="ioOigus(' + p.id + ',\'' + m + '\',this)" aria-label="' + m + '"></td>'; }
+      var lk = p.leibkonna_omanik
+        ? '<span title="Köögi omanik — omaniku köök jääb tema juurde">' + ioEsc(p.leibkond) + ' <span class="io-omanik">omanik</span></span>'
+        : '<select class="io-lk" onchange="ioLeibkond(' + p.id + ',this)" data-vana="' + (p.leibkond_id || '') + '"><option value="">' + (p.pere && !p.leibkond_id ? 'Loob ise oma köögi' : '—') + '</option>'
+          + lkd.map(function (l) { return '<option value="' + l.id + '"' + (l.id === p.leibkond_id ? ' selected' : '') + '>' + ioEsc(l.nimi) + (l.id === r.minu_leibkond_id ? ' (sinu)' : '') + '</option>'; }).join('')
+          + '<option value="uus">+ Uus leibkond…</option></select>';
       return '<tr><td>' + ioEsc(p.nimi) + '</td><td><span class="io-silt ' + (pere ? 'pere' : 'too') + '">' + (pere ? 'Pereliige' : 'Töötaja') + '</span>' + vahetus + '</td><td>' + too + '</td>'
+        + '<td class="io-lk-td">' + lk + '</td>'
         + kast('padel') + kast('viktoriin') + kast('pere') + kast('kulujagaja') + kast('reis') + kast('kell') + '</tr>';
     }).join('');
-  } catch (e) { tb.innerHTML = '<tr><td colspan="9" class="io-tyhi">Ühenduse viga</td></tr>'; }
+  } catch (e) { tb.innerHTML = '<tr><td colspan="10" class="io-tyhi">Ühenduse viga</td></tr>'; }
 }
 async function ioOigus(id, moodul, el) {
   ioViga('');
+  if (moodul === 'pere' && !el.checked) {
+    var sel = el.closest('tr').querySelector('.io-lk');
+    if (sel && sel.value && !confirm('Võtad Pere köögi ära? Inimene eemaldatakse ka leibkonnast „' + sel.options[sel.selectedIndex].text + '“ (köögi andmed jäävad perele alles).')) { el.checked = true; return; }
+  }
   var r = await ioApi('/api/admin/inimesed/' + id + '/oigus', { method: 'PUT', body: JSON.stringify({ moodul: moodul, lubatud: el.checked }) }).catch(function () { return { ok: false, veateade: 'Ühenduse viga' }; });
-  if (!r.ok) { el.checked = !el.checked; ioViga(r.veateade); }
+  if (!r.ok) { el.checked = !el.checked; ioViga(r.veateade); return; }
+  if (moodul === 'pere') ioLaadi();
+}
+// Leibkond = milline Pere köök. Valimine annab ka Pere köögi linnukese; „—“ eemaldab leibkonnast.
+async function ioLeibkond(id, sel) {
+  ioViga('');
+  var v = sel.value, keha;
+  if (v === 'uus') {
+    var nimi = prompt('Uue leibkonna nimi (nt Rogovid)'); if (!nimi || !nimi.trim()) { sel.value = sel.dataset.vana; return; }
+    keha = { uus: nimi.trim() };
+  } else if (v) keha = { leibkond_id: Number(v) };
+  else {
+    if (!confirm('Eemaldan inimese leibkonnast? Ta ei näe enam selle pere kööki (pere andmed jäävad alles).')) { sel.value = sel.dataset.vana; return; }
+    keha = {};
+  }
+  var r = await ioApi('/api/admin/inimesed/' + id + '/leibkond', { method: 'PUT', body: JSON.stringify(keha) }).catch(function () { return { ok: false, veateade: 'Ühenduse viga' }; });
+  if (!r.ok) { sel.value = sel.dataset.vana; ioViga(r.veateade); return; }
+  ioLaadi();
+}
+// ── Inimesed ja õigused: eraldi vaade (menüüpunkt Eraelu → Haldus) ──
+function avaInimesed() {
+  var ma = document.querySelector('.main-area'); if (!ma) return;
+  ma.classList.add('naita-inimesed');
+  document.getElementById('inimesed-vaade').hidden = false;
+  document.querySelectorAll('#sidebar-el .tab').forEach(function (t) { t.classList.toggle('ak', t.classList.contains('nav-inimesed')); });
+  var pk = document.getElementById('topbar-title');
+  if (pk) { if (!pk.dataset.enneInimesi) pk.dataset.enneInimesi = pk.textContent; pk.textContent = 'Inimesed ja õigused'; }
+  if (typeof suljeMobiiliMenuu === 'function') { try { suljeMobiiliMenuu(); } catch (e) {} }
+  ioLaadi();
+}
+function suleInimesed(vaikselt) {
+  var ma = document.querySelector('.main-area');
+  if (!ma || !ma.classList.contains('naita-inimesed')) return;
+  ma.classList.remove('naita-inimesed');
+  document.getElementById('inimesed-vaade').hidden = true;
+  var n = document.querySelector('#sidebar-el .nav-inimesed'); if (n) n.classList.remove('ak');
+  var pk = document.getElementById('topbar-title');
+  if (pk && pk.dataset.enneInimesi) { pk.textContent = pk.dataset.enneInimesi; delete pk.dataset.enneInimesi; }
 }
 async function ioTyyp(id, tyyp) {
   ioViga('');

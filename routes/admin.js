@@ -93,21 +93,46 @@ async function eraeluTabelid() {
 router.get('/inimesed', noudaAdmin, async (req, res) => {
   try {
     await eraeluTabelid();
+    await require('./pere').valmis();   // pere_liikmed peab olemas olema (leibkonnad)
     const r = await pool.query(
       `SELECT w.id, w.nimi, w.pin, COALESCE(w.konto_tyyp,'too') AS konto_tyyp,
               (SELECT COUNT(*)::int FROM worker_ettevotted we WHERE we.worker_id = w.id) AS ettevotteid,
               EXISTS(SELECT 1 FROM padel_lubatud x WHERE x.worker_id = w.id) AS padel,
               EXISTS(SELECT 1 FROM vk_lubatud x WHERE x.worker_id = w.id) AS viktoriin,
-              EXISTS(SELECT 1 FROM pere_lubatud x WHERE x.worker_id = w.id) AS pere,
+              (EXISTS(SELECT 1 FROM pere_lubatud x WHERE x.worker_id = w.id) OR EXISTS(SELECT 1 FROM pere_liikmed x WHERE x.kasutaja = 'w' || w.id)) AS pere,
               EXISTS(SELECT 1 FROM kj_lubatud x WHERE x.worker_id = w.id) AS kulujagaja,
               EXISTS(SELECT 1 FROM reis_lubatud x WHERE x.worker_id = w.id) AS reis,
               EXISTS(SELECT 1 FROM kell_lubatud x WHERE x.worker_id = w.id) AS kell,
-              (SELECT COUNT(*)::int FROM tookirjed t WHERE t.worker_id = w.id) AS tookirjeid
+              (SELECT COUNT(*)::int FROM tookirjed t WHERE t.worker_id = w.id) AS tookirjeid,
+              EXISTS(SELECT 1 FROM maksed x WHERE x.worker_id = w.id) AS maksed
        FROM workers w
        WHERE w.aktiivne = true AND COALESCE(w.arhiveeritud,false) = false AND w.id <> 17
        ORDER BY (COALESCE(w.konto_tyyp,'too') = 'pere') DESC, w.nimi`
     );
-    res.json({ ok: true, inimesed: r.rows });
+    // Pere köögi leibkond (ainult nimi ja roll — admin köögi sisu ei näe)
+    const pl = await require('./pere').adminLeibkonnad();
+    const liige = {}; pl.liikmed.forEach(x => { liige[x.kasutaja] = x; });
+    const lkNimi = {}; pl.leibkonnad.forEach(x => { lkNimi[x.id] = x.nimi; });
+    r.rows.forEach(p => {
+      const x = liige['w' + p.id];
+      p.leibkond_id = x ? x.leibkond_id : null;
+      p.leibkond = x ? lkNimi[x.leibkond_id] : null;
+      p.leibkonna_omanik = !!(x && x.roll === 'omanik');
+      p.too_ajalugu = p.tookirjeid > 0 || p.maksed;
+    });
+    const admin = liige['admin'];
+    res.json({ ok: true, inimesed: r.rows, leibkonnad: pl.leibkonnad, minu_leibkond_id: admin ? admin.leibkond_id : null });
+  } catch (err) {
+    res.status(500).json({ ok: false, veateade: err.message });
+  }
+});
+
+// Konto leibkond (milline Pere köök): { leibkond_id } | { uus: 'nimi' } | { eemalda: true }
+router.put('/inimesed/:id/leibkond', noudaAdmin, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const valik = b.uus ? { uus: b.uus } : b.leibkond_id ? { leibkond_id: b.leibkond_id } : { eemalda: true };
+    res.json(await require('./pere').adminSeaLeibkond(req.params.id, valik));
   } catch (err) {
     res.status(500).json({ ok: false, veateade: err.message });
   }
@@ -137,6 +162,10 @@ router.put('/inimesed/:id/tyyp', noudaAdmin, async (req, res) => {
     if (tyyp === 'pere') {
       const e = await pool.query('SELECT COUNT(*)::int AS n FROM worker_ettevotted WHERE worker_id=$1', [req.params.id]);
       if (e.rows[0].n > 0) return res.json({ ok: false, veateade: 'Sellel kontol on ettevõtted. Eemalda need enne Töötajate all — siis saab teha pereliikmeks.' });
+      // Üks konto, mitu rolli: töötaja, kellel on tööajalugu, jääb töötajaks (tunnid, maksed, raportid säilivad).
+      // Pereliikme õigused annab talle lihtsalt linnuke — konto tüüpi pole vaja muuta.
+      const a = await pool.query(`SELECT (SELECT COUNT(*) FROM tookirjed WHERE worker_id=$1) + (SELECT COUNT(*) FROM maksed WHERE worker_id=$1) AS n`, [req.params.id]);
+      if (Number(a.rows[0].n) > 0) return res.json({ ok: false, veateade: 'Sellel kontol on tööajalugu (tunnid või maksed). Ta jääb töötajaks, et ajalugu säiliks — pereliikme õigused annavad talle linnukesed.' });
     }
     const r = await pool.query('UPDATE workers SET konto_tyyp=$1 WHERE id=$2 AND id <> 17', [tyyp, req.params.id]);
     if (!r.rowCount) return res.json({ ok: false, veateade: 'Kontot ei leitud' });
@@ -156,6 +185,11 @@ router.put('/inimesed/:id/oigus', noudaAdmin, async (req, res) => {
     await eraeluTabelid();
     const w = await pool.query('SELECT 1 FROM workers WHERE id=$1', [wid]);
     if (!w.rows.length) return res.json({ ok: false, veateade: 'Kontot ei leitud' });
+    if (!(req.body || {}).lubatud && req.body.moodul === 'pere') {
+      // Pere köögi linnuke maha = ligipääs kööki kaob (konto eemaldatakse leibkonnast). Köögi omanikku ei eemaldata.
+      const e = await require('./pere').adminSeaLeibkond(wid, { eemalda: true });
+      if (!e.ok) return res.json(e);
+    }
     if ((req.body || {}).lubatud) await pool.query(`INSERT INTO ${m.tabel} (worker_id) VALUES ($1) ON CONFLICT DO NOTHING`, [wid]);
     else await pool.query(`DELETE FROM ${m.tabel} WHERE worker_id=$1`, [wid]);
     res.json({ ok: true });

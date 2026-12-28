@@ -502,6 +502,56 @@ router.get('/admin/koogid', noudaAdmin, async (req, res) => {
   res.json({ ok: true, koogid: r.rows });
 });
 
+// ── ADMIN: KONTO LEIBKOND (Admin → Inimesed ja õigused) ──
+// Linnuke (pere_lubatud) annab ligipääsu Pere köögile, leibkond määrab, millise pere kööki konto näeb.
+// Admin määrab ainult kuuluvuse — köögi sisu (nimekiri, varu, menüü) ta ei näe.
+// valik: { leibkond_id } | { uus: 'Rogovid' } | { eemalda: true }. Köögi omaniku leibkonda ei muudeta (köök jääks omanikuta).
+async function adminSeaLeibkond(wid, valik) {
+  await valmis();
+  wid = parseInt(wid, 10);
+  const w = wid ? (await pool.query('SELECT id, nimi FROM workers WHERE id=$1', [wid])).rows[0] : null;
+  if (!w) return { ok: false, veateade: 'Kontot ei leitud' };
+  const kas = 'w' + w.id;
+  const l = await liikmesus({ kasutaja: kas });
+  const sihtId = valik && valik.leibkond_id ? parseInt(valik.leibkond_id, 10) : null;
+  if (l && l.roll === 'omanik') {
+    if (sihtId === l.leibkond_id) return { ok: true };
+    return { ok: false, veateade: `${w.nimi} on köögi „${l.leibkonna_nimi}“ omanik — omaniku köök jääb tema juurde.` };
+  }
+  if (sihtId && l && l.leibkond_id === sihtId) { await pool.query('INSERT INTO pere_lubatud (worker_id) VALUES ($1) ON CONFLICT DO NOTHING', [w.id]); return { ok: true }; }
+  const c = await pool.connect();
+  let uusLk = null;
+  try {
+    await c.query('BEGIN');
+    if (sihtId && !(await c.query('SELECT 1 FROM pere_leibkonnad WHERE id=$1', [sihtId])).rows.length) { await c.query('ROLLBACK'); return { ok: false, veateade: 'Leibkonda ei leitud' }; }
+    if (l) {
+      await c.query('DELETE FROM pere_liikmed WHERE kasutaja=$1', [kas]);
+      await c.query('DELETE FROM pere_teavitused WHERE kasutaja=$1 AND leibkond_id=$2', [kas, l.leibkond_id]);
+    }
+    if (sihtId) {
+      await c.query(`INSERT INTO pere_liikmed (leibkond_id, kasutaja, nimi) VALUES ($1,$2,$3)`, [sihtId, kas, tekst(w.nimi, 60) || 'Pereliige']);
+    } else if (valik && valik.uus) {
+      const nimi = tekst(valik.uus, 80);
+      if (!nimi) { await c.query('ROLLBACK'); return { ok: false, veateade: 'Sisesta leibkonna nimi' }; }
+      uusLk = (await c.query('INSERT INTO pere_leibkonnad (nimi) VALUES ($1) RETURNING id', [nimi])).rows[0].id;
+      await c.query(`INSERT INTO pere_liikmed (leibkond_id, kasutaja, nimi, roll) VALUES ($1,$2,$3,'omanik')`, [uusLk, kas, tekst(w.nimi, 60) || 'Mina']);
+      await lisaKataloog(c, uusLk);
+    }
+    if (!(valik && valik.eemalda)) await c.query('INSERT INTO pere_lubatud (worker_id) VALUES ($1) ON CONFLICT DO NOTHING', [w.id]);
+    await c.query('COMMIT');
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+  if (l) { sulgeKasutajaVood(kas); saada(l.leibkond_id, 'liikmed', {}); }
+  if (sihtId) saada(sihtId, 'liikmed', {});
+  return { ok: true, leibkond_id: sihtId || uusLk || null };
+}
+// Kõigi kontode leibkonnad adminile (ainult nimi ja roll, mitte köögi sisu)
+async function adminLeibkonnad() {
+  await valmis();
+  const k = await pool.query(`SELECT p.id, p.nimi, (SELECT COUNT(*)::int FROM pere_liikmed l WHERE l.leibkond_id=p.id) AS liikmeid FROM pere_leibkonnad p ORDER BY p.nimi, p.id`);
+  const m = await pool.query(`SELECT kasutaja, leibkond_id, roll FROM pere_liikmed WHERE kasutaja LIKE 'w%' OR kasutaja='admin'`);
+  return { leibkonnad: k.rows, liikmed: m.rows };
+}
+
 router.delete('/liikmed/:id', noudaLiige, noudaOmanik, async (req, res) => {
   const r = await pool.query(`DELETE FROM pere_liikmed WHERE id=$1 AND leibkond_id=$2 AND roll<>'omanik' RETURNING kasutaja`, [parseInt(req.params.id, 10) || 0, req.lk]);
   if (!r.rows.length) return res.json({ ok: false, veateade: 'Liiget ei leitud (pere loojat eemaldada ei saa)' });
@@ -1431,4 +1481,4 @@ function leht(req, res) {
 }
 
 module.exports = router;
-Object.assign(module.exports, { leht, valmis, _test: { voogudes, privaatneIp, leiaRecipe, koostisRidadest } });
+Object.assign(module.exports, { leht, valmis, adminSeaLeibkond, adminLeibkonnad, _test: { voogudes, privaatneIp, leiaRecipe, koostisRidadest } });

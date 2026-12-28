@@ -631,3 +631,13 @@ body.teema-valge .eraelu-pealkiri { color: #0F766E; }
 .io-tyhi, .io-markus { color: var(--hall); font-size: 12px; }
 .io-markus { margin-top: 10px; }
 body.teema-valge .io-kaart { border-color: rgba(0,0,0,0.1); }
+
+/* Inimesed ja õigused — eraldi vaade (Eraelu → Haldus). Peidab töö sektsioonid ja eraelu kaardid. */
+.inimesed-vaade[hidden] { display: none !important; }
+.inimesed-vaade { padding: 24px 28px 40px; }
+.main-area.naita-inimesed .konteiner, .main-area.naita-inimesed #eraelu-avaleht { display: none !important; }
+.io-lk { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); background: rgba(0,0,0,0.25); color: inherit; max-width: 170px; }
+.io-omanik { font-size: 10.5px; font-weight: 700; color: #5EEAD4; background: rgba(45,212,191,0.12); padding: 1px 6px; border-radius: 99px; }
+.io-tabel td.io-lk-td { text-align: left; }
+body.teema-valge .io-lk { background: #fff; border-color: rgba(0,0,0,0.15); }
+@media (max-width: 720px) { .inimesed-vaade { padding: 16px; } }
