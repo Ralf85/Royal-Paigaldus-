@@ -190,6 +190,7 @@
     if (!j.ok) { leht.innerHTML = '<div class="vk-teade viga">' + esc(j.veateade) + '</div>'; return; }
     var html = '<div class="rida" style="margin-bottom:16px"><div class="vahe"><h1>Minu viktoriinid</h1>'
       + '<div class="hall">Koosta küsimused, ava mäng suurel ekraanil ja lase osalejatel telefonist vastata.</div></div>'
+      + '<button class="vk-nupp" id="pohiNupp" title="Tühi Exceli fail koos juhendiga — täida küsimused ja laadi üles „Uus viktoriin Excelist“ kaudu">⬇ Exceli põhi</button>'
       + '<button class="vk-nupp" id="uusExcel">📥 Uus viktoriin Excelist</button><button class="vk-nupp pea" id="uus">+ Uus viktoriin</button></div>';
     if (j.kaimas.length) {
       html += '<div class="kaart" style="border-color:var(--vk-kollane)"><h2>▶ Käimasolevad mängud</h2>' + j.kaimas.map(function (m) {
@@ -212,6 +213,7 @@
     if (SEADED.admin) html += '<div class="kaart" style="margin-top:24px" id="lubatudKaart"><h2>Kes saavad viktoriine teha?</h2><p class="hall">Admin näeb kõiki viktoriine. Siin lubatud töötaja (nt Liis) logib sisse oma PIN-iga, näeb avalehel „Viktoriin“ plaati ja ainult oma viktoriine. Teistele Royal moodulitele see ligipääsu ei anna.</p><div id="lubatud" class="hall">Laen…</div></div>';
     html += '<div id="teade"></div>';
     leht.innerHTML = html;
+    document.getElementById('pohiNupp').onclick = function () { laeAlla('/import-naidis', 'viktoriini-pohi.xlsx'); };
     document.getElementById('uusExcel').onclick = async function () {
       var r = await api('/viktoriinid', { keha: { nimi: 'Imporditud viktoriin' } });
       if (r.ok) location.hash = '#/muuda/' + r.id + '/import';
