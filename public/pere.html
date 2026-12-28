@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Kulinaaria</title>
+<title>Pere köök</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
 <link rel="apple-touch-icon" href="/icons/pere-180.png">
@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0d0f13">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Kulinaaria">
+<meta name="apple-mobile-web-app-title" content="Pere köök">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -165,7 +165,7 @@
 <body>
 <div class="ylal">
   <a class="tagasi" id="tagasiLink" href="/tootaja">‹ Royal</a>
-  <h1>KULINAARIA<small id="pereNimi"></small></h1>
+  <h1>🛒 Pere köök<small id="pereNimi"></small></h1>
   <button class="ikoon-nupp" id="pereNupp" title="Pere ja kutse" aria-label="Pere ja kutse">👪</button>
 </div>
 
@@ -479,7 +479,7 @@
   }
   function sisselogimisVorm(tekst) {
     naitaAlgus('<div class="suur-ikoon">🛒</div><h2>Logi sisse oma Royal kontoga</h2>'
-      + '<p class="abi" style="margin:6px 0 12px">' + esc(tekst || 'Kulinaariat näevad ainult köögi liikmed. Kui sul Royali kontot pole, küsi oma köögi omanikult kutselink.') + '</p>'
+      + '<p class="abi" style="margin:6px 0 12px">' + esc(tekst || 'Pere kööki näevad ainult köögi liikmed. Kui sul Royali kontot pole, küsi oma köögi omanikult kutselink.') + '</p>'
       + '<form id="pinVorm"><input class="vali" id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN-kood" style="text-align:center;font-size:22px;letter-spacing:4px">'
       + '<button class="nupp lai" type="submit">Logi sisse</button><div id="pinViga" class="abi" style="color:var(--punane);margin-top:8px"></div></form>');
     $('pinVorm').addEventListener('submit', async function (e) {
@@ -918,12 +918,12 @@
     var [l, k] = await Promise.all([api('/admin/lubatud'), api('/admin/koogid')]);
     if (!l.ok || !$('adminOsa')) return;
     $('adminOsa').innerHTML = '<label class="silt">⚙ Admin: kes võivad luua oma köögi?</label>'
-      + '<div class="abi" style="margin-bottom:6px">Lubatud töötaja (nt Liisi) näeb avalehel KULINAARIA kaarti, loob oma köögi ja kutsub oma pere ise. Teistele Royal moodulitele see ligipääsu ei anna.</div>'
+      + '<div class="abi" style="margin-bottom:6px">Lubatud töötaja (nt Liisi) näeb avalehel PERE KÖÖK kaarti, loob oma köögi ja kutsub oma pere ise. Teistele Royal moodulitele see ligipääsu ei anna.</div>'
       + l.tootajad.map(function (t) { return '<label class="mark"><input type="checkbox" data-lw="' + t.id + '"' + (t.lubatud ? ' checked' : '') + '><span>' + esc(t.nimi) + '</span></label>'; }).join('')
       + (k.ok ? '<label class="silt" style="margin-top:14px">Köögid (' + k.koogid.length + ')</label><div class="abi" style="margin-bottom:4px">Teiste köökide sisu sa ei näe.</div>'
         + k.koogid.map(function (x) { return '<div class="mark"><span style="flex:1"><b>' + esc(x.nimi) + '</b><br><span class="abi">' + esc(x.omanik || '—') + ' · ' + x.liikmeid + ' liiget · loodud ' + esc(PERE.kpEesti(x.loodud)) + '</span></span></div>'; }).join('') : '');
     $('adminOsa').querySelectorAll('[data-lw]').forEach(function (c) {
-      c.onchange = async function () { var r = await api('/admin/lubatud/' + c.dataset.lw, { method: 'POST', json: { lubatud: c.checked } }); if (!r.ok) { c.checked = !c.checked; toast(r.veateade || 'Ei õnnestunud'); } else toast(c.checked ? 'Kulinaaria lubatud' : 'Kulinaaria keelatud'); };
+      c.onchange = async function () { var r = await api('/admin/lubatud/' + c.dataset.lw, { method: 'POST', json: { lubatud: c.checked } }); if (!r.ok) { c.checked = !c.checked; toast(r.veateade || 'Ei õnnestunud'); } else toast(c.checked ? 'Pere köök lubatud' : 'Pere köök keelatud'); };
     });
   }
 
@@ -961,7 +961,7 @@
       teavitusSees = false; joonistaTeavitus(); return toast('Teavitused väljas selles telefonis');
     }
     if (onIos() && !onAvakuvalt()) {
-      return leht('<h3>🔔 Teavitused iPhone\'is</h3><div class="abi" style="font-size:14px;line-height:1.6">iPhone lubab teavitusi ainult avakuvale lisatud rakendusele:<br>1. Safari → Jaga ⬆ → <b>„Lisa avakuvale“</b><br>2. Ava „Kulinaaria“ avakuvalt<br>3. Vajuta siin uuesti <b>„Teavita mind“</b> ja luba teavitused.</div>');
+      return leht('<h3>🔔 Teavitused iPhone\'is</h3><div class="abi" style="font-size:14px;line-height:1.6">iPhone lubab teavitusi ainult avakuvale lisatud rakendusele:<br>1. Safari → Jaga ⬆ → <b>„Lisa avakuvale“</b><br>2. Ava „Pere köök“ avakuvalt<br>3. Vajuta siin uuesti <b>„Teavita mind“</b> ja luba teavitused.</div>');
     }
     if (!teavitusTugi()) return toast('See brauser ei toeta teavitusi');
     var luba = await Notification.requestPermission();

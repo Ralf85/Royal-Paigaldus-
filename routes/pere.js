@@ -352,7 +352,7 @@ router.get('/mina', noudaKonto, async (req, res) => {
 
 // Pere loomine — praegu ainult admin (Ralf). Pere saab algusest peale väikese kontrollitud pereroogade valiku.
 router.post('/leibkond', noudaKonto, async (req, res) => {
-  if (!(await voibLuua(req.kasutaja))) return res.status(403).json({ ok: false, veateade: 'Oma köögi loomiseks peab admin sulle Kulinaaria lubama' });
+  if (!(await voibLuua(req.kasutaja))) return res.status(403).json({ ok: false, veateade: 'Oma köögi loomiseks peab admin sulle Pere köögi lubama' });
   if (await liikmesus(req.kasutaja)) return res.json({ ok: false, veateade: 'Sa oled juba pere liige' });
   const nimi = tekst(req.body.nimi, 80) || 'Meie pere';
   const minuNimi = tekst(req.body.minu_nimi, 60) || tekst(req.kasutaja.nimi, 60) || 'Mina';
@@ -415,7 +415,7 @@ router.post('/kutse/:voti/taotle', async (req, res) => {
   const voti = crypto.randomBytes(24).toString('hex');
   await pool.query('INSERT INTO pere_taotlused (leibkond_id, nimi, voti_rasi) VALUES ($1,$2,$3)', [lk, nimi, rasi(voti)]);
   saada(lk, 'taotlus', { nimi });
-  teavitaOmanikku(lk, '🙋 ' + nimi + ' soovib liituda', 'Ava Kulinaaria → 👪 ja vajuta „Luba“ või „Keela“').catch(() => {});
+  teavitaOmanikku(lk, '🙋 ' + nimi + ' soovib liituda', 'Ava Pere köök → 👪 ja vajuta „Luba“ või „Keela“').catch(() => {});
   res.json({ ok: true, voti });
 });
 // Liituja telefon küsib, kas lubati. Seanss antakse kätte ainult üks kord.
