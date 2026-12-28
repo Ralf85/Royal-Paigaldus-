@@ -2969,3 +2969,31 @@ async function naitaKirjeAjalugu(kirjeId) {
   sisu.innerHTML = html;
   sisu.style.color = 'var(--tekst)';
 }
+
+
+// ── TÖÖ | ERAELU menüüvaade (ainult kuvamine; iga mooduli õigusi kontrollib server eraldi) ──
+function seaNavVaade(v) {
+  if (v !== 'too' && v !== 'eraelu') v = 'too';
+  document.querySelectorAll('#sidebar-el .nav-vaade').forEach(function (el) { el.hidden = el.getAttribute('data-vaade') !== v; });
+  document.querySelectorAll('#nav-lyliti button').forEach(function (b) {
+    var on = b.getAttribute('data-vaade') === v;
+    b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  var sb = document.getElementById('sidebar-el'); if (sb) sb.classList.toggle('vaade-eraelu', v === 'eraelu');
+  // Paremal pool: eraelu vaates tööandmeid ei kuvata (kokkuvõte, finantsid, arved) — ainult eraelu kaardid
+  var ma = document.querySelector('.main-area'); if (ma) ma.classList.toggle('vaade-eraelu', v === 'eraelu');
+  var ea = document.getElementById('eraelu-avaleht'); if (ea) ea.hidden = v !== 'eraelu';
+  var pk = document.getElementById('topbar-title');
+  if (pk) {
+    if (v === 'eraelu') { if (!pk.dataset.too) pk.dataset.too = pk.textContent; pk.textContent = 'Eraelu'; }
+    else if (pk.dataset.too) { pk.textContent = pk.dataset.too; delete pk.dataset.too; }
+  }
+  if (v === 'eraelu' && typeof suljeMobiiliMenuu === 'function' && window.innerWidth <= 860) { try { suljeMobiiliMenuu(); } catch (e) {} }
+  try { localStorage.setItem('navVaade', v); } catch (e) {}
+}
+(function () {
+  var v = 'too';
+  try { v = localStorage.getItem('navVaade') || 'too'; } catch (e) {}
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { seaNavVaade(v); });
+  else seaNavVaade(v);
+})();

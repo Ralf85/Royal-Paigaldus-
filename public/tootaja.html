@@ -83,6 +83,17 @@
 
     /* ── ETTEVÕTETE KAARDID ─────────────────────────────────── */
     .employer-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+    /* TÖÖ | ERAELU: lüliti ainult siis, kui kasutajal on mõlemad; ainult eraelu kasutaja ei näe tööosi üldse */
+    .vaade-lyliti { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; margin-bottom: 14px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(201,168,76,0.25); }
+    .vaade-lyliti[hidden] { display: none; }
+    .vaade-lyliti button { border: none; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 800; letter-spacing: 1px;
+      text-transform: uppercase; padding: 10px 4px; border-radius: 9px; cursor: pointer; }
+    .vaade-lyliti button[data-v="too"].on { background: rgba(201,168,76,0.14); color: #E7CB7E; box-shadow: inset 0 0 0 1px rgba(201,168,76,0.35); }
+    .vaade-lyliti button[data-v="eraelu"].on { background: rgba(45,212,191,0.12); color: #5EEAD4; box-shadow: inset 0 0 0 1px rgba(45,212,191,0.35); }
+    body.hele .vaade-lyliti button[data-v="eraelu"].on { color: #0F766E; }
+    body.vaade-eraelu .too-osa, body.vaade-eraelu #ettevotteKaardid > [data-vaade="too"] { display: none !important; }
+    body.vaade-too #ettevotteKaardid > [data-vaade="eraelu"] { display: none !important; }
     .emp-card { border-radius: 12px; padding: 14px 10px 13px; cursor: pointer; text-align: center; border: 1.5px solid transparent; transition: transform 0.15s; text-decoration: none; display: block; }
     .emp-card:hover { transform: translateY(-3px); }
     .emp-card.lidl { background: #002060; border-color: #003d99; }
@@ -522,11 +533,16 @@
 
   <div class="leht">
     <div id="kuupilt"></div>
-    <div class="kuu-filter" id="kuuFilter"></div>
-    <div class="sekts-pealkiri" id="kuuPealkiri">Juuni tööd</div>
+    <div class="vaade-lyliti" id="vaadeLyliti" role="tablist" aria-label="Vaade" hidden>
+      <button type="button" data-v="too" onclick="seaVaade('too')">Töö</button>
+      <button type="button" data-v="eraelu" onclick="seaVaade('eraelu')">Eraelu</button>
+    </div>
+    <div class="kuu-filter too-osa" id="kuuFilter"></div>
+    <div class="sekts-pealkiri too-osa" id="kuuPealkiri">Juuni tööd</div>
+    <div class="sekts-pealkiri" id="eraeluPealkiri" style="display:none">Eraelu</div>
     <div class="employer-grid" id="ettevotteKaardid"><div style="color:var(--text3);font-size:13px;padding:20px">Laadimine...</div></div>
 
-    <div id="kalenderNuppDiv" style="display:none;margin-bottom:16px">
+    <div id="kalenderNuppDiv" class="too-osa" style="display:none;margin-bottom:16px">
       <button onclick="avaKalender()" class="kal-ava-nupp">
         <span style="font-size:20px">&#9749;</span>
         <div><div>Merekohviku kalender</div><div class="kal-ava-alam">Vaata kes millal tööl on</div></div>
@@ -534,30 +550,30 @@
       </button>
     </div>
 
-    <div class="kaart" id="minuTeatedKaart" style="display:none">
+    <div class="kaart too-osa" id="minuTeatedKaart" style="display:none">
       <div class="kaart-hdr"><span>&#128172;</span><span class="kaart-hdr-tekst">Sinu teated</span></div>
       <div id="minuTeatedSisu"></div>
     </div>
 
-    <a class="kaart" id="lidlPildidKaart" href="/lidl-eesti?tase=p1&vaade=projekt" style="display:none;text-decoration:none;color:inherit">
+    <a class="kaart too-osa" id="lidlPildidKaart" href="/lidl-eesti?tase=p1&vaade=projekt" style="display:none;text-decoration:none;color:inherit">
       <div class="kaart-hdr"><span>&#128247;</span><span class="kaart-hdr-tekst">Lidl projektide pildid</span><span class="kaart-hdr-arv" id="lidlPildidArv">0</span><span style="color:var(--text3);font-size:16px;margin-left:6px">&rsaquo;</span></div>
       <div id="lidlPildidSisu" style="padding:10px 16px 12px;font-size:12px;color:var(--text3);line-height:1.5"></div>
     </a>
 
-    <div class="kaart" id="lidlProjektidKaart" style="display:none">
+    <div class="kaart too-osa" id="lidlProjektidKaart" style="display:none">
       <div class="kaart-hdr"><span>&#127978;</span><span class="kaart-hdr-tekst">Tulevased projektid</span><span class="kaart-hdr-arv" id="lidlProjektidArv">0</span></div>
       <div id="lidlProjektidSisu"></div>
     </div>
 
-    <div class="kaart">
+    <div class="kaart too-osa">
       <div class="kaart-hdr"><span>&#128197;</span><span class="kaart-hdr-tekst" id="hdrTulevased">Tulevased tööd</span><span class="kaart-hdr-arv" id="tulevaste-arv">0</span></div>
       <div id="tulevasteToodSisu"><div class="tyhi-olek">Tulevasi töid pole kirjas</div></div>
     </div>
-    <div class="kaart">
+    <div class="kaart too-osa">
       <div class="kaart-hdr"><span>&#128203;</span><span class="kaart-hdr-tekst" id="hdrToopaevik">Tööpäevik</span><span class="kaart-hdr-arv" id="toopaeviku-kuu">—</span></div>
       <div id="toopaevikuSisu"><div class="tyhi-olek">Selle kuu kirjeid pole</div></div>
     </div>
-    <div class="kaart" id="laekumisteKaart">
+    <div class="kaart too-osa" id="laekumisteKaart">
       <div class="kaart-hdr" onclick="toggleLaekumised()" style="cursor:pointer">
         <span>&#128176;</span><span class="kaart-hdr-tekst">Laekumised</span><span class="kaart-hdr-arv" id="laekumiste-kuu">—</span>
         <span id="laekumiste-silm" style="margin-left:8px;font-size:14px;color:var(--text3)">&#128065;</span>
@@ -854,7 +870,7 @@
       var kokkuvote = await api('/api/tood/kokkuvote?aasta=' + aktiivsAasta + '&kuu=' + aktiivsKuu);
       var div = document.getElementById('ettevotteKaardid');
       if (!ettevotted.length) {
-        div.innerHTML = (LV ? '' : '<div style="color:var(--text3);font-size:13px;padding:20px;grid-column:1/-1">Ühtegi ettevõtet pole määratud</div>')
+        div.innerHTML = (LV ? '' : '<div data-vaade="too" data-tyhi="1" style="color:var(--text3);font-size:13px;padding:20px;grid-column:1/-1">Ühtegi ettevõtet pole määratud</div>')
           + projektiKaardidHtml('style="grid-column:1"')
           + (onXseeria ? '<a class="emp-card xseeria" href="/xseeria" style="grid-column:1">'
             + '<div class="emp-logo xseeria"><img src="/logos/xseeria.png" alt="X-seeria" style="width:100%;height:100%;object-fit:contain;background:#fff;border-radius:9px;padding:4px;box-sizing:border-box"></div>'
@@ -885,6 +901,7 @@
           + kaubikKaartHtml('style="grid-column:1"')
           + viktoriinKaartHtml('style="grid-column:1"')
           + pereKaartHtml('style="grid-column:1"');
+        jaotaVaated(div);
         return;
       }
       var tunnidFirma = {};
@@ -946,6 +963,40 @@
       + kaubikKaartHtml('')
       + viktoriinKaartHtml('')
       + pereKaartHtml('');
+      jaotaVaated(div);
+    }
+
+    // ── TÖÖ | ERAELU ──
+    // Eraelu kaardid: Padel, Telje 10, Viktoriin, Pere köök. Kõik muu on töö. Lüliti ainult siis, kui kasutajal on mõlemat;
+    // ainult eraelu kasutaja (nt Liisi) ei näe tööpäevikut, laekumisi ega kuufiltrit. Õigusi kontrollib server iga mooduli juures eraldi.
+    var ERAELU_KAARDID = ['padel', 'telje10', 'viktoriin', 'pere'];
+    function jaotaVaated(div) {
+      var too = 0, era = 0;
+      Array.prototype.forEach.call(div.children, function (el) {
+        var onEra = ERAELU_KAARDID.some(function (k) { return el.classList.contains(k); });
+        if (!el.getAttribute('data-vaade')) el.setAttribute('data-vaade', onEra ? 'eraelu' : 'too');
+        if (el.getAttribute('data-tyhi')) return;
+        if (onEra) era++; else too++;
+      });
+      var lyliti = document.getElementById('vaadeLyliti');
+      if (too && era) {
+        lyliti.hidden = false;
+        var v = 'too'; try { v = localStorage.getItem('tootajaVaade') || 'too'; } catch (e) {}
+        seaVaade(v);
+      } else {
+        lyliti.hidden = true;
+        seaVaade(era && !too && !LV ? 'eraelu' : 'too', true);
+      }
+    }
+    function seaVaade(v, ajutine) {
+      if (v !== 'eraelu') v = 'too';
+      document.body.classList.toggle('vaade-eraelu', v === 'eraelu');
+      document.body.classList.toggle('vaade-too', v === 'too');
+      Array.prototype.forEach.call(document.querySelectorAll('#vaadeLyliti button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); });
+      var ep = document.getElementById('eraeluPealkiri'); if (ep) ep.style.display = v === 'eraelu' ? '' : 'none';
+      var bs = document.getElementById('brandSub');
+      if (bs) { if (!bs.dataset.too) bs.dataset.too = bs.textContent; bs.textContent = v === 'eraelu' ? 'Eraelu' : bs.dataset.too; }
+      if (!ajutine) { try { localStorage.setItem('tootajaVaade', v); } catch (e) {} }
     }
 
     async function laadiMinuTeated() {

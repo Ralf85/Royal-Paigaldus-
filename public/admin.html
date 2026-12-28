@@ -28,7 +28,13 @@
       <img src="/logos/royal-paigaldus-gold.svg" alt="Royal Paigaldus" style="height:24px;width:auto">
       <div class="sidebar-brand-sub">Admin paneel</div>
     </div>
+    <!-- TÖÖ | ERAELU: kaks vaadet samas menüüs (valik jääb meelde, vt admin-pohi.js seaNavVaade). Õigusi see ei muuda. -->
+    <div class="nav-lyliti" id="nav-lyliti" role="tablist" aria-label="Vaade">
+      <button type="button" role="tab" data-vaade="too" class="on" onclick="seaNavVaade('too')">Töö</button>
+      <button type="button" role="tab" data-vaade="eraelu" onclick="seaNavVaade('eraelu')">Eraelu</button>
+    </div>
     <div class="tabid">
+      <div class="nav-vaade" data-vaade="too">
       <div class="sidebar-nav-label">Peamenüü</div>
       <button class="tab ak" data-tab="0" onclick="avatTab(0)"><svg class="sb-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Kokkuvõte</button>
       <!-- "Tööajad" avas sama lehe mis "Töötajad" — peidetud, vt ülevaatus 28.10.2026 -->
@@ -72,15 +78,7 @@
         </div>
       </div>
       <button class="tab" data-tab="11" onclick="avatTab(11)"><span class="ettevote-avatar" style="--c:#A3AEC2">X</span>X-seeria</button>
-      <a class="tab" href="/padel-admin" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#4ADE80">🎾</span>Padel</a>
-      <a class="tab" href="/remont" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#C9A84C">🏠</span>Telje 10</a>
       <a class="tab" href="/kaubik-admin" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#60A5FA">🚐</span>Kaubik</a>
-      <a class="tab" href="/pokker" style="text-decoration:none" title="Turniirikell ja blindid"><span class="ettevote-avatar" style="--c:#C9A84C">♠</span>Pokkerikell</a>
-      <a class="tab" href="/reis-admin" style="text-decoration:none" title="Reisi planeerimine, eelarve ja kulud"><span class="ettevote-avatar" style="--c:#2DD4BF">🌴</span>Reisiplaan</a>
-      <a class="tab" href="/jouluvana-admin" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#E2434F">🎅</span>Salajane jõuluvana</a>
-      <a class="tab" href="/kulujagaja-admin" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#2F6B4F">€</span>Kulujagaja</a>
-      <a class="tab" href="/viktoriin?kui=admin" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#FECA00">?</span>Viktoriin</a>
-      <a class="tab" href="/pere" style="text-decoration:none" title="Ostunimekirjad, koduvarud, menüüd ja retseptid"><span class="ettevote-avatar" style="--c:#4ADE80">🛒</span>Pere köök</a>
       <div class="sidebar-grupp">
         <button class="sidebar-projektid-toggle" onclick="avEttevoteHub('grupp-muu','MUU')">
           <span><svg class="sb-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5"/><path d="M12 12v10"/></svg>Muu</span>
@@ -104,6 +102,18 @@
         <div class="sidebar-projektid-sisu" id="grupp-projektid">
           <button class="tab tab-passiivne" data-tab="9" onclick="avatTab(9)">EDGF / Rally</button>
         </div>
+      </div>
+      </div>
+      <div class="nav-vaade" data-vaade="eraelu" hidden>
+      <div class="sidebar-nav-label">Eraelu</div>
+      <a class="tab" href="/remont" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#C9A84C">🏠</span>Telje 10</a>
+      <a class="tab" href="/padel-admin" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#4ADE80">🎾</span>Padel</a>
+      <a class="tab" href="/pokker" style="text-decoration:none" title="Turniirikell ja blindid"><span class="ettevote-avatar" style="--c:#C9A84C">♠</span>Pokkerikell</a>
+      <a class="tab" href="/reis-admin" style="text-decoration:none" title="Reisi planeerimine, eelarve ja kulud"><span class="ettevote-avatar" style="--c:#2DD4BF">🌴</span>Reisiplaan</a>
+      <a class="tab" href="/kulujagaja-admin" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#2F6B4F">€</span>Kulujagaja</a>
+      <a class="tab" href="/viktoriin?kui=admin" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#FECA00">?</span>Viktoriin</a>
+      <a class="tab" href="/pere" style="text-decoration:none" title="Ostunimekirjad, koduvarud, menüüd ja retseptid"><span class="ettevote-avatar" style="--c:#4ADE80">🛒</span>Pere köök</a>
+      <a class="tab" href="/jouluvana-admin" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#E2434F">🎅</span>Salajane jõuluvana</a>
       </div>
     </div>
     <div class="sidebar-footer">
@@ -142,6 +152,20 @@
             <button type="button" class="logout" onclick="välju()">Logi välja</button>
           </div>
         </div>
+      </div>
+    </div>
+    <!-- ERAELU vaade: tööandmeid (kokkuvõte, finantsid) siin ei kuvata — ainult eraelu moodulite kaardid -->
+    <div class="eraelu-avaleht" id="eraelu-avaleht" hidden>
+      <div class="eraelu-pealkiri">Eraelu</div>
+      <div class="eraelu-kaardid">
+        <a class="eraelu-kaart" href="/remont" style="--c:#C9A84C"><span class="ek-ikoon">🏠</span><span class="ek-nimi">Telje 10</span><span class="ek-alam">Kodu remont koos naabriga</span></a>
+        <a class="eraelu-kaart" href="/padel-admin" style="--c:#4ADE80"><span class="ek-ikoon">🎾</span><span class="ek-nimi">Padel</span><span class="ek-alam">Mängud, paarid ja maksed</span></a>
+        <a class="eraelu-kaart" href="/pokker" style="--c:#C9A84C"><span class="ek-ikoon">♠</span><span class="ek-nimi">Pokkerikell</span><span class="ek-alam">Turniirikell ja blindid</span></a>
+        <a class="eraelu-kaart" href="/reis-admin" style="--c:#2DD4BF"><span class="ek-ikoon">🌴</span><span class="ek-nimi">Reisiplaan</span><span class="ek-alam">Reisi planeerimine, eelarve ja kulud</span></a>
+        <a class="eraelu-kaart" href="/kulujagaja-admin" style="--c:#2F6B4F"><span class="ek-ikoon">€</span><span class="ek-nimi">Kulujagaja</span><span class="ek-alam">Ühiste kulude jagamine</span></a>
+        <a class="eraelu-kaart" href="/viktoriin?kui=admin" style="--c:#FECA00"><span class="ek-ikoon">?</span><span class="ek-nimi">Viktoriin</span><span class="ek-alam">Koosta ja mängi</span></a>
+        <a class="eraelu-kaart" href="/pere" style="--c:#4ADE80"><span class="ek-ikoon">🛒</span><span class="ek-nimi">Pere köök</span><span class="ek-alam">Ostunimekirjad, koduvarud, menüüd ja retseptid</span></a>
+        <a class="eraelu-kaart" href="/jouluvana-admin" style="--c:#E2434F"><span class="ek-ikoon">🎅</span><span class="ek-nimi">Salajane jõuluvana</span><span class="ek-alam">Kingiloos</span></a>
       </div>
     </div>
     <div class="konteiner">
