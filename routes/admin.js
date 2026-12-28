@@ -65,9 +65,95 @@ router.get('/tootajad', noudaAdmin, async (req, res) => {
   const r = await pool.query(
     `SELECT w.id, w.nimi, w.pin, w.aktiivne, w.email, COALESCE(w.arhiveeritud,false) as arhiveeritud,
             COALESCE((SELECT array_agg(we.ettevote_id) FROM worker_ettevotted we WHERE we.worker_id = w.id), '{}') AS ettevote_ids
-     FROM workers w ORDER BY w.nimi`
+     FROM workers w WHERE COALESCE(w.konto_tyyp,'too') = 'too' ORDER BY w.nimi`   // pereliikmed (konto_tyyp='pere') on eraldi: /inimesed
   );
   res.json(r.rows);
+});
+
+// ── INIMESED JA ÕIGUSED (TÖÖ | ERAELU) ───────────────────────────
+// Üks konto inimese kohta (workers rida, üks PIN). Tööõigused = ettevõtted (worker_ettevotted, haldus Töötajate all).
+// Eraelu õigused = moodulite lubade tabelid, mida moodulid ise kontrollivad (samad tabelid mis enne — midagi ei kolitud):
+//   padel → padel_lubatud, viktoriin → vk_lubatud, pere (Pere köök) → pere_lubatud.
+// Pereliikme konto (konto_tyyp='pere') ei ole töötajate nimekirjas, kokkuvõttes ega raportites ning server ei lase teda
+// tööandmete API-dele (server.js tooKaitse). Admin näeb siin ainult lube, mitte perede andmeid.
+const ERAELU_OIGUSED = {
+  padel:     { tabel: 'padel_lubatud', loo: null },
+  viktoriin: { tabel: 'vk_lubatud',    loo: 'CREATE TABLE IF NOT EXISTS vk_lubatud (worker_id INTEGER PRIMARY KEY, loodud TIMESTAMPTZ DEFAULT NOW())' },
+  pere:      { tabel: 'pere_lubatud',  loo: 'CREATE TABLE IF NOT EXISTS pere_lubatud (worker_id INTEGER PRIMARY KEY, lisatud TIMESTAMPTZ DEFAULT NOW())' }
+};
+async function eraeluTabelid() {
+  for (const m of Object.values(ERAELU_OIGUSED)) if (m.loo) await pool.query(m.loo);
+}
+
+router.get('/inimesed', noudaAdmin, async (req, res) => {
+  try {
+    await eraeluTabelid();
+    const r = await pool.query(
+      `SELECT w.id, w.nimi, w.pin, COALESCE(w.konto_tyyp,'too') AS konto_tyyp,
+              (SELECT COUNT(*)::int FROM worker_ettevotted we WHERE we.worker_id = w.id) AS ettevotteid,
+              EXISTS(SELECT 1 FROM padel_lubatud x WHERE x.worker_id = w.id) AS padel,
+              EXISTS(SELECT 1 FROM vk_lubatud x WHERE x.worker_id = w.id) AS viktoriin,
+              EXISTS(SELECT 1 FROM pere_lubatud x WHERE x.worker_id = w.id) AS pere,
+              (SELECT COUNT(*)::int FROM tookirjed t WHERE t.worker_id = w.id) AS tookirjeid
+       FROM workers w
+       WHERE w.aktiivne = true AND COALESCE(w.arhiveeritud,false) = false AND w.id <> 17
+       ORDER BY (COALESCE(w.konto_tyyp,'too') = 'pere') DESC, w.nimi`
+    );
+    res.json({ ok: true, inimesed: r.rows });
+  } catch (err) {
+    res.status(500).json({ ok: false, veateade: err.message });
+  }
+});
+
+// Uus pereliikme konto (ei ole töötaja). PIN peab olema unikaalne kõigi kontode peale.
+router.post('/inimesed', noudaAdmin, async (req, res) => {
+  const nimi = String((req.body || {}).nimi || '').trim();
+  const pin = String((req.body || {}).pin || '').trim();
+  if (!nimi) return res.json({ ok: false, veateade: 'Sisesta nimi' });
+  if (!/^\d{4,10}$/.test(pin)) return res.json({ ok: false, veateade: 'PIN peab olema 4–10 numbrit' });
+  try {
+    const r = await pool.query(`INSERT INTO workers (nimi, pin, konto_tyyp) VALUES ($1,$2,'pere') RETURNING id`, [nimi.slice(0, 100), pin]);
+    res.json({ ok: true, id: r.rows[0].id });
+  } catch (err) {
+    if (err.code === '23505') return res.json({ ok: false, veateade: 'See PIN on juba kasutusel' });
+    res.status(500).json({ ok: false, veateade: err.message });
+  }
+});
+
+// Konto tüübi muutmine. Pereliikmeks saab teha ainult konto, millel pole ühtegi ettevõtet — tööandmed jäävad alles
+// ja tüübi saab alati tagasi muuta.
+router.put('/inimesed/:id/tyyp', noudaAdmin, async (req, res) => {
+  const tyyp = (req.body || {}).konto_tyyp;
+  if (tyyp !== 'pere' && tyyp !== 'too') return res.json({ ok: false, veateade: 'Vale konto tüüp' });
+  try {
+    if (tyyp === 'pere') {
+      const e = await pool.query('SELECT COUNT(*)::int AS n FROM worker_ettevotted WHERE worker_id=$1', [req.params.id]);
+      if (e.rows[0].n > 0) return res.json({ ok: false, veateade: 'Sellel kontol on ettevõtted. Eemalda need enne Töötajate all — siis saab teha pereliikmeks.' });
+    }
+    const r = await pool.query('UPDATE workers SET konto_tyyp=$1 WHERE id=$2 AND id <> 17', [tyyp, req.params.id]);
+    if (!r.rowCount) return res.json({ ok: false, veateade: 'Kontot ei leitud' });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, veateade: err.message });
+  }
+});
+
+// Eraelu mooduli luba sisse/välja (sama tabel, mida moodul ise kontrollib).
+router.put('/inimesed/:id/oigus', noudaAdmin, async (req, res) => {
+  const m = ERAELU_OIGUSED[(req.body || {}).moodul];
+  if (!m) return res.json({ ok: false, veateade: 'Tundmatu moodul' });
+  const wid = parseInt(req.params.id, 10);
+  if (!wid) return res.json({ ok: false, veateade: 'Vale konto' });
+  try {
+    await eraeluTabelid();
+    const w = await pool.query('SELECT 1 FROM workers WHERE id=$1', [wid]);
+    if (!w.rows.length) return res.json({ ok: false, veateade: 'Kontot ei leitud' });
+    if ((req.body || {}).lubatud) await pool.query(`INSERT INTO ${m.tabel} (worker_id) VALUES ($1) ON CONFLICT DO NOTHING`, [wid]);
+    else await pool.query(`DELETE FROM ${m.tabel} WHERE worker_id=$1`, [wid]);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, veateade: err.message });
+  }
 });
 
 // ── TÖÖTAJATE PILDID (ainult admin näeb) ─────────────────────────
@@ -766,7 +852,7 @@ router.get('/kokkuvote', noudaAdmin, async (req, res) => {
   // Varem tehti iga töötaja kohta 9 päringut järjest (10 töötajaga ~90). Nüüd on päringuid kokku 4,
   // kõik töötajad korraga (GROUP BY worker_id); arvutusreeglid on samad mis enne.
   // Kuu filter: kuupaev >= kuu 1. päev ja < järgmise kuu 1. päev (sama mis EXTRACT(YEAR/MONTH), aga kasutab indeksit).
-  const workers = await pool.query('SELECT * FROM workers WHERE aktiivne=true ORDER BY nimi');
+  const workers = await pool.query("SELECT * FROM workers WHERE aktiivne=true AND COALESCE(konto_tyyp,'too')='too' ORDER BY nimi");
   const ids = workers.rows.map(w => w.id);
   if (!ids.length) return res.json([]);
 
@@ -1751,7 +1837,7 @@ router.get('/koik-tootajad-raport-excel', noudaAdmin, async (req, res) => {
   if (perioodiViga) return res.status(400).json({ ok: false, veateade: perioodiViga });
   try {
     const ExcelJS = require('exceljs');
-    const workersRes = await pool.query('SELECT * FROM workers WHERE aktiivne=true ORDER BY nimi');
+    const workersRes = await pool.query("SELECT * FROM workers WHERE aktiivne=true AND COALESCE(konto_tyyp,'too')='too' ORDER BY nimi");
     const wb = new ExcelJS.Workbook();
     const kasutatudNimed = new Set();
 

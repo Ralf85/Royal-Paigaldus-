@@ -2983,6 +2983,7 @@ function seaNavVaade(v) {
   // Paremal pool: eraelu vaates tööandmeid ei kuvata (kokkuvõte, finantsid, arved) — ainult eraelu kaardid
   var ma = document.querySelector('.main-area'); if (ma) ma.classList.toggle('vaade-eraelu', v === 'eraelu');
   var ea = document.getElementById('eraelu-avaleht'); if (ea) ea.hidden = v !== 'eraelu';
+  if (v === 'eraelu') ioLaadi();
   var pk = document.getElementById('topbar-title');
   if (pk) {
     if (v === 'eraelu') { if (!pk.dataset.too) pk.dataset.too = pk.textContent; pk.textContent = 'Eraelu'; }
@@ -2997,3 +2998,49 @@ function seaNavVaade(v) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { seaNavVaade(v); });
   else seaNavVaade(v);
 })();
+
+
+// ── INIMESED JA ERAELU ÕIGUSED (admini ERAELU avaleht) ──
+// Load samades tabelites, mida moodulid ise kontrollivad; server kontrollib admini õigust (/api/admin/inimesed).
+function ioApi(url, opts) {
+  opts = opts || {}; opts.headers = Object.assign({ 'Content-Type': 'application/json', 'x-session-token': localStorage.getItem('adminToken') || '' }, opts.headers || {});
+  return fetch(url, opts).then(function (r) { return r.json(); });
+}
+function ioEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function ioViga(t) { var e = document.getElementById('io-viga'); if (!e) return; e.textContent = t || ''; e.hidden = !t; }
+async function ioLaadi() {
+  var tb = document.getElementById('io-read'); if (!tb) return;
+  try {
+    var r = await ioApi('/api/admin/inimesed');
+    if (!r.ok) { tb.innerHTML = '<tr><td colspan="6" class="io-tyhi">' + ioEsc(r.veateade || 'Ei saanud laadida') + '</td></tr>'; return; }
+    if (!r.inimesed.length) { tb.innerHTML = '<tr><td colspan="6" class="io-tyhi">Kontosid pole</td></tr>'; return; }
+    tb.innerHTML = r.inimesed.map(function (p) {
+      var pere = p.konto_tyyp === 'pere';
+      var too = pere ? '—' : (p.ettevotteid ? p.ettevotteid + ' ettevõtet' : 'ettevõtteta');
+      var vahetus = pere
+        ? '<button type="button" class="io-tyyp" onclick="ioTyyp(' + p.id + ',\'too\')">tee töötajaks</button>'
+        : (!p.ettevotteid ? '<button type="button" class="io-tyyp" onclick="ioTyyp(' + p.id + ',\'pere\')">tee pereliikmeks</button>' : '');
+      function kast(m) { return '<td><input type="checkbox" ' + (p[m] ? 'checked' : '') + ' onchange="ioOigus(' + p.id + ',\'' + m + '\',this)" aria-label="' + m + '"></td>'; }
+      return '<tr><td>' + ioEsc(p.nimi) + '</td><td><span class="io-silt ' + (pere ? 'pere' : 'too') + '">' + (pere ? 'Pereliige' : 'Töötaja') + '</span>' + vahetus + '</td><td>' + too + '</td>'
+        + kast('padel') + kast('viktoriin') + kast('pere') + '</tr>';
+    }).join('');
+  } catch (e) { tb.innerHTML = '<tr><td colspan="6" class="io-tyhi">Ühenduse viga</td></tr>'; }
+}
+async function ioOigus(id, moodul, el) {
+  ioViga('');
+  var r = await ioApi('/api/admin/inimesed/' + id + '/oigus', { method: 'PUT', body: JSON.stringify({ moodul: moodul, lubatud: el.checked }) }).catch(function () { return { ok: false, veateade: 'Ühenduse viga' }; });
+  if (!r.ok) { el.checked = !el.checked; ioViga(r.veateade); }
+}
+async function ioTyyp(id, tyyp) {
+  ioViga('');
+  if (tyyp === 'pere' && !confirm('Teha see konto pereliikmeks? Ta kaob töötajate nimekirjast ega pääse enam tööandmetele. Andmed jäävad alles ja saad igal ajal tagasi muuta.')) return;
+  var r = await ioApi('/api/admin/inimesed/' + id + '/tyyp', { method: 'PUT', body: JSON.stringify({ konto_tyyp: tyyp }) }).catch(function () { return { ok: false, veateade: 'Ühenduse viga' }; });
+  if (!r.ok) ioViga(r.veateade); else ioLaadi();
+}
+async function ioLisa() {
+  ioViga('');
+  var n = document.getElementById('io-nimi'), p = document.getElementById('io-pin');
+  var r = await ioApi('/api/admin/inimesed', { method: 'POST', body: JSON.stringify({ nimi: n.value, pin: p.value }) }).catch(function () { return { ok: false, veateade: 'Ühenduse viga' }; });
+  if (!r.ok) { ioViga(r.veateade); return; }
+  n.value = ''; p.value = ''; ioLaadi();
+}

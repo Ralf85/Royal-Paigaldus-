@@ -65,15 +65,15 @@ app.use(async (req, res, next) => {
       // Üks päring kolme sessioonitabeli asemel — vähendab iga HTTP päringu
       // andmebaasi round-trip'e kolmelt ühele.
       const r = await pool.query(`
-        SELECT 'admin' AS tyyp, NULL::int AS worker_id, NULL::varchar AS worker_nimi, NULL::varchar AS nimi
+        SELECT 'admin' AS tyyp, NULL::int AS worker_id, NULL::varchar AS worker_nimi, NULL::varchar AS nimi, NULL::varchar AS konto_tyyp
         FROM admin_sessions WHERE token=$1 AND loodud > NOW() - INTERVAL '${ADMIN_SESSIOON_PAEVI} days'
         UNION ALL
-        SELECT 'worker' AS tyyp, ws.worker_id, ws.worker_nimi, NULL::varchar AS nimi
+        SELECT 'worker' AS tyyp, ws.worker_id, ws.worker_nimi, NULL::varchar AS nimi, w.konto_tyyp
         FROM worker_sessions ws
         JOIN workers w ON w.id = ws.worker_id AND w.aktiivne = true  -- deaktiveeritud töötaja sessioon ei kehti
         WHERE ws.token=$1 AND ws.loodud > NOW() - INTERVAL '${WORKER_SESSIOON_PAEVI} days'
         UNION ALL
-        SELECT 'graafik' AS tyyp, NULL::int AS worker_id, NULL::varchar AS worker_nimi, nimi
+        SELECT 'graafik' AS tyyp, NULL::int AS worker_id, NULL::varchar AS worker_nimi, nimi, NULL::varchar AS konto_tyyp
         FROM graafik_admin_sessions WHERE token=$1 AND loodud > NOW() - INTERVAL '${GRAAFIK_ADMIN_SESSIOON_PAEVI} days'
       `, [token]);
       for (const row of r.rows) {
@@ -87,6 +87,7 @@ app.use(async (req, res, next) => {
         if (row.tyyp === 'worker') {
           req.session.workerId = row.worker_id;
           req.session.workerNimi = row.worker_nimi;
+          if (row.konto_tyyp === 'pere') req.session.ainultPere = true;   // pereliikme konto: ainult eraelu moodulid
         }
         if (row.tyyp === 'graafik') {
           req.session.isGraafikAdmin = true;
@@ -124,6 +125,19 @@ app.get('/', (req, res, next) => {
   next();
 });
 app.use(express.static(path.join(__dirname, 'public')));
+// TÖÖOSA KAITSE: pereliikme konto (workers.konto_tyyp='pere') ei pääse tööandmetele — ka siis, kui keegi
+// kirjutab API aadressi käsitsi. Lubatud on ainult „kas mul on ligipääs?“ päringud (vastus on neile alati „ei“/tühi),
+// et töötaja leht oskaks plaadid peita. Eraelu moodulid (padel, viktoriin, pere, pokker, reis, kulujagaja, jõuluvana)
+// kontrollivad oma õigusi ise.
+const TOO_API = ['/api/tood', '/api/pildid', '/api/graafik', '/api/edgf', '/api/re', '/api/kristo', '/api/lidl-poed',
+  '/api/projektid', '/api/omaarved', '/api/xseeria', '/api/arved', '/api/markmed', '/api/kaubik', '/api/arveldus',
+  '/api/latvia', '/api/remont', '/api/pank', '/api/admin'];
+const PERE_LUBATUD_KONTROLL = /\/(kontroll|oigus|check|minu-ettevotted)\/?$/;
+app.use(TOO_API, (req, res, next) => {
+  if (!req.session.ainultPere) return next();
+  if (req.method === 'GET' && PERE_LUBATUD_KONTROLL.test(req.path)) return next();
+  return res.status(403).json({ ok: false, veateade: 'See osa on ainult töötajatele' });
+});
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/tood', require('./routes/tood'));
 app.use('/api/admin', require('./routes/admin'));

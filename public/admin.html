@@ -79,6 +79,7 @@
       </div>
       <button class="tab" data-tab="11" onclick="avatTab(11)"><span class="ettevote-avatar" style="--c:#A3AEC2">X</span>X-seeria</button>
       <a class="tab" href="/kaubik-admin" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#60A5FA">🚐</span>Kaubik</a>
+      <a class="tab" href="/remont" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#C9A84C">🏠</span>Telje 10</a>
       <div class="sidebar-grupp">
         <button class="sidebar-projektid-toggle" onclick="avEttevoteHub('grupp-muu','MUU')">
           <span><svg class="sb-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5"/><path d="M12 12v10"/></svg>Muu</span>
@@ -106,7 +107,6 @@
       </div>
       <div class="nav-vaade" data-vaade="eraelu" hidden>
       <div class="sidebar-nav-label">Eraelu</div>
-      <a class="tab" href="/remont" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#C9A84C">🏠</span>Telje 10</a>
       <a class="tab" href="/padel-admin" style="text-decoration:none"><span class="ettevote-avatar" style="--c:#4ADE80">🎾</span>Padel</a>
       <a class="tab" href="/pokker" style="text-decoration:none" title="Turniirikell ja blindid"><span class="ettevote-avatar" style="--c:#C9A84C">♠</span>Pokkerikell</a>
       <a class="tab" href="/reis-admin" style="text-decoration:none" title="Reisi planeerimine, eelarve ja kulud"><span class="ettevote-avatar" style="--c:#2DD4BF">🌴</span>Reisiplaan</a>
@@ -158,7 +158,6 @@
     <div class="eraelu-avaleht" id="eraelu-avaleht" hidden>
       <div class="eraelu-pealkiri">Eraelu</div>
       <div class="eraelu-kaardid">
-        <a class="eraelu-kaart" href="/remont" style="--c:#C9A84C"><span class="ek-ikoon">🏠</span><span class="ek-nimi">Telje 10</span><span class="ek-alam">Kodu remont koos naabriga</span></a>
         <a class="eraelu-kaart" href="/padel-admin" style="--c:#4ADE80"><span class="ek-ikoon">🎾</span><span class="ek-nimi">Padel</span><span class="ek-alam">Mängud, paarid ja maksed</span></a>
         <a class="eraelu-kaart" href="/pokker" style="--c:#C9A84C"><span class="ek-ikoon">♠</span><span class="ek-nimi">Pokkerikell</span><span class="ek-alam">Turniirikell ja blindid</span></a>
         <a class="eraelu-kaart" href="/reis-admin" style="--c:#2DD4BF"><span class="ek-ikoon">🌴</span><span class="ek-nimi">Reisiplaan</span><span class="ek-alam">Reisi planeerimine, eelarve ja kulud</span></a>
@@ -166,6 +165,22 @@
         <a class="eraelu-kaart" href="/viktoriin?kui=admin" style="--c:#FECA00"><span class="ek-ikoon">?</span><span class="ek-nimi">Viktoriin</span><span class="ek-alam">Koosta ja mängi</span></a>
         <a class="eraelu-kaart" href="/pere" style="--c:#4ADE80"><span class="ek-ikoon">🛒</span><span class="ek-nimi">Pere köök</span><span class="ek-alam">Ostunimekirjad, koduvarud, menüüd ja retseptid</span></a>
         <a class="eraelu-kaart" href="/jouluvana-admin" style="--c:#E2434F"><span class="ek-ikoon">🎅</span><span class="ek-nimi">Salajane jõuluvana</span><span class="ek-alam">Kingiloos</span></a>
+      </div>
+      <!-- INIMESED JA ÕIGUSED: üks konto inimese kohta; tööõigused (ettevõtted) Töötajate all, eraelu load siin -->
+      <div class="eraelu-pealkiri" style="margin-top:30px">Inimesed ja eraelu õigused</div>
+      <div class="io-kaart">
+        <div class="io-selgitus">Üks konto inimese kohta, sama PIN. <b>Töötaja</b> näeb oma ettevõtteid (määrad Töötajate all) ja lisaks eraelu mooduleid, mis siin lubad. <b>Pereliige</b> pole töötaja: teda pole töötajate nimekirjas ega raportites ja ta ei pääse tööandmetele. Admin näeb siin ainult lube, mitte perede sisu.</div>
+        <div class="io-uus">
+          <input id="io-nimi" placeholder="Pereliikme nimi" maxlength="100">
+          <input id="io-pin" placeholder="PIN (4–10 numbrit)" inputmode="numeric" maxlength="10">
+          <button type="button" onclick="ioLisa()">+ Lisa pereliige</button>
+        </div>
+        <div id="io-viga" class="io-viga" hidden></div>
+        <div class="io-tabel-wrap"><table class="io-tabel">
+          <thead><tr><th>Nimi</th><th>Konto</th><th>Töö</th><th title="Padel">🎾 Padel</th><th title="Viktoriin">? Viktoriin</th><th title="Pere köök">🛒 Pere köök</th></tr></thead>
+          <tbody id="io-read"><tr><td colspan="6" class="io-tyhi">Laen…</td></tr></tbody>
+        </table></div>
+        <div class="io-markus">Pokkerikell, Reisiplaan ja Kulujagaja tulevad perede jagamisse järgmistes etappides (iga moodul eraldi).</div>
       </div>
     </div>
     <div class="konteiner">

@@ -182,6 +182,9 @@ async function initDB() {
     await client.query(`ALTER TABLE workers ADD COLUMN IF NOT EXISTS arhiveeritud BOOLEAN DEFAULT false;`);
     // Töötajate e-posti aadress (kasutusel routes/admin.js "Töötajad" haldusvaates).
     await client.query(`ALTER TABLE workers ADD COLUMN IF NOT EXISTS email VARCHAR(200);`);
+    // Konto tüüp: 'too' = töötaja (vaikimisi, kõik senised kontod), 'pere' = ainult eraelu (pereliige) — pole töötajate
+    // nimekirjas, kokkuvõttes ega raportites ning ei pääse tööandmete API-dele (vt server.js tooKaitse).
+    await client.query(`ALTER TABLE workers ADD COLUMN IF NOT EXISTS konto_tyyp VARCHAR(10) NOT NULL DEFAULT 'too';`);
 
     // ── SISSELOGIMISE SESSIOONID + AUDIT LOG ──────────────────────────
     // Neid tabeleid kasutavad server.js (igal päringul, sessiooni kontrollimiseks) ja

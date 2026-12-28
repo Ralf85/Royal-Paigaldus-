@@ -671,6 +671,7 @@
       document.getElementById('avatarInitsiaalid').textContent = initsiaalid;
       document.getElementById('workerNimiTop').textContent = s.nimi;
       aktiivsWorkerId = s.workerId;
+      ONPERE = s.konto_tyyp === 'pere';   // pereliikme konto: ainult eraelu moodulid, tööandmeid ei laeta (server keelab need niikuinii)
       var t = new Date();
       aktiivsKuu = t.getMonth() + 1;
       aktiivsAasta = t.getFullYear();
@@ -758,6 +759,11 @@
       // NB: ligipääsu kontrollid PEAVAD lõppema enne laadiEttevotted() käivitamist — plaatide
       // HTML koostatakse onXseeria/onArved/onPadel/onLatvia lippude põhjal. Kui need jooksevad
       // paralleelselt, jõuab joonistamine vahel enne vastust valmis ja moodul jääb plaadita.
+      if (ONPERE) {
+        await Promise.all([kontrolliPadel(), kontrolliViktoriin(), kontrolliPere()]);
+        await laadiEttevotted();
+        return;
+      }
       await Promise.all([kontrolliProjektid(), kontrolliXseeria(), kontrolliArved(), kontrolliOmaArved(), kontrolliPadel(), kontrolliLatvia(), kontrolliTelje10Tsekk(), kontrolliKaubik(), kontrolliViktoriin(), kontrolliPere()]);
       await Promise.all([laadiEttevotted(), laadiTulevasedTood(), laadiLaekumised(), laadiToopaevik(), laadiLisakulud(), kontrolliMerekohvik(), laadiMinuTeated(), laadiLidlTulevasedProjektid(), laadiLidlPildiLigipaas()]);
     }
@@ -867,7 +873,7 @@
 
     async function laadiEttevotted() {
       var ettevotted = await api('/api/tood/minu-ettevotted');
-      var kokkuvote = await api('/api/tood/kokkuvote?aasta=' + aktiivsAasta + '&kuu=' + aktiivsKuu);
+      var kokkuvote = ONPERE ? { ok: false } : await api('/api/tood/kokkuvote?aasta=' + aktiivsAasta + '&kuu=' + aktiivsKuu);
       var div = document.getElementById('ettevotteKaardid');
       if (!ettevotted.length) {
         div.innerHTML = (LV ? '' : '<div data-vaade="too" data-tyhi="1" style="color:var(--text3);font-size:13px;padding:20px;grid-column:1/-1">Ühtegi ettevõtet pole määratud</div>')
@@ -967,9 +973,10 @@
     }
 
     // ── TÖÖ | ERAELU ──
-    // Eraelu kaardid: Padel, Telje 10, Viktoriin, Pere köök. Kõik muu on töö. Lüliti ainult siis, kui kasutajal on mõlemat;
+    // Eraelu kaardid: Padel, Viktoriin, Pere köök. Kõik muu (ka Telje 10) on töö. Lüliti ainult siis, kui kasutajal on mõlemat;
     // ainult eraelu kasutaja (nt Liisi) ei näe tööpäevikut, laekumisi ega kuufiltrit. Õigusi kontrollib server iga mooduli juures eraldi.
-    var ERAELU_KAARDID = ['padel', 'telje10', 'viktoriin', 'pere'];
+    var ONPERE = false;
+    var ERAELU_KAARDID = ['padel', 'viktoriin', 'pere'];
     function jaotaVaated(div) {
       var too = 0, era = 0;
       Array.prototype.forEach.call(div.children, function (el) {

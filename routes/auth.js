@@ -92,7 +92,7 @@ router.post('/logout', async (req, res) => {
 
 router.get('/sessioon', (req, res) => {
   if (req.session.workerId) {
-    res.json({ sisselogitud: true, nimi: req.session.workerNimi, workerId: req.session.workerId, isAdmin: false, isGraafikAdmin: false });
+    res.json({ sisselogitud: true, nimi: req.session.workerNimi, workerId: req.session.workerId, isAdmin: false, isGraafikAdmin: false, konto_tyyp: req.session.ainultPere ? 'pere' : 'too' });
   } else if (req.session.isAdmin) {
     res.json({ sisselogitud: true, nimi: 'Admin', isAdmin: true, isGraafikAdmin: false });
   } else if (req.session.isGraafikAdmin) {
