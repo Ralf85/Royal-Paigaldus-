@@ -28,6 +28,7 @@
   .halda .nupud { display:grid; grid-template-columns:1.5fr 1fr 1fr 46px; gap:8px; } .halda .rf-nupp { padding:0 8px; }
   .halda select { width:100%; min-height:46px; color:var(--rf-tekst); background:var(--rf-pind2); border:1px solid var(--rf-joon2); border-radius:11px; padding:0 12px; font-size:16px; color-scheme:dark; }
   .halda .rf-ruut { border-color:var(--rf-joon2); } .halda .rf-lyliti { width:100%; }
+  .seo { display:flex; align-items:center; gap:10px; justify-content:space-between; border-top:1px solid var(--rf-joon); padding:8px 0; font-size:13.5px; color:#ffd29b; } .seo + .isik { border-top:0; } .seo .rf-nupp { flex:none; border-color:var(--m); }
   .lisa-isik { margin:10px 0 10px; }
   .rf-voldik ol { padding-left:20px; margin:4px 0 10px; line-height:1.5; font-size:15px; } .rf-voldik li { margin:6px 0; }
   #teade { position:fixed; z-index:2147482600; bottom:calc(90px + var(--rf-all)); left:50%; transform:translateX(-50%); background:#25323b; color:#fff; padding:12px 18px; border-radius:12px; font-weight:600; max-width:92vw; }
@@ -146,14 +147,19 @@ async function lae() {
         + '<button type="button" class="rf-ruut" data-a="reisimenyy" data-i="' + r.id + '" aria-label="Reisi toimingud" aria-haspopup="menu">' + ik('rohkem') + '</button>')
       + '<div class="rf-kaart reisijad"><h2 class="rf-h2">Reisijad</h2>' + r.inimesed.map(function (i) {
         var olek = (!i.aktiivne ? 'Link suletud' : i.viimati ? 'Kasutas ' + new Date(i.viimati).toLocaleString('et-EE', { dateStyle:'short', timeStyle:'short' }) : 'Pole veel avanud') + (i.teavitused ? ' · teavitused sees' : '');
-        return '<details class="isik" data-i="' + i.id + '"' + (RF.arvuti() || lahti.indexOf(String(i.id)) >= 0 ? ' open' : '') + '><summary><span class="taht">' + esc(RF.taht(i.nimi)) + '</span><span class="kes"><b>' + esc(i.nimi) + '</b><small>' + olek + '</small></span>' + ik('alla') + '</summary><div class="halda">'
+        // Konto sidumine: sidumata reisijal on reis ainult lingiga. Kui täpselt ühel kontol on sama eesnimi, pakume selle ühe nupuga.
+        var seotud = kontod && i.worker_id, pakkumine = null;
+        if (kontod && !i.worker_id) { var en = function (n) { return String(n || '').trim().split(/\s+/)[0].toLocaleLowerCase('et'); }, sobib = kontod.filter(function (k) { return en(k.nimi) === en(i.nimi); }); if (sobib.length === 1) pakkumine = sobib[0]; }
+        if (kontod) olek += seotud ? ' · konto seotud' : ' · kontoga sidumata';
+        return (pakkumine ? '<div class="seo"><span>' + esc(i.nimi) + ' ei näe seda reisi oma kontol.</span><button type="button" class="rf-nupp" data-a="seo" data-i="' + i.id + '" data-w="' + pakkumine.id + '" data-n="' + esc(pakkumine.nimi) + '">Seo: ' + esc(pakkumine.nimi) + '</button></div>' : '')
+          + '<details class="isik" data-i="' + i.id + '"' + (RF.arvuti() || lahti.indexOf(String(i.id)) >= 0 ? ' open' : '') + '><summary><span class="taht">' + esc(RF.taht(i.nimi)) + '</span><span class="kes"><b>' + esc(i.nimi) + '</b><small>' + olek + '</small></span>' + ik('alla') + '</summary><div class="halda">'
           + (kontod ? '<select class="konto" data-konto="' + i.id + '" aria-label="' + esc(i.nimi) + ': konto"><option value="">Sidumata (ainult link)</option>' + kontod.map(function (k) { return '<option value="' + k.id + '"' + (k.id === i.worker_id ? ' selected' : '') + '>' + esc(k.nimi) + (k.konto_tyyp === 'pere' ? ' (pereliige)' : '') + '</option>'; }).join('') + '</select>' : '')
           + '<div class="nupud">' + (i.aktiivne ? '<button type="button" class="rf-nupp pea" data-a="kopeeri" data-v="' + i.voti + '">Kopeeri link</button><button type="button" class="rf-nupp" data-a="saada" data-v="' + i.voti + '">Saada</button><a class="rf-nupp" target="_blank" href="/reis/' + i.voti + '">Ava</a>'
             : '<button type="button" class="rf-nupp" style="grid-column:1/4" data-a="uus" data-i="' + i.id + '">Tee uus link</button>')
           + '<button type="button" class="rf-ruut" data-a="isikumenyy" data-i="' + i.id + '" data-n="' + esc(i.nimi) + '" data-akt="' + (i.aktiivne ? '1' : '') + '" aria-label="' + esc(i.nimi) + ': veel toiminguid" aria-haspopup="menu">' + ik('rohkem') + '</button></div>'
           + '<label class="rf-lyliti">Hommikune fakt<input type="checkbox" role="switch" data-fakt="' + i.id + '"' + (i.faktid ? ' checked' : '') + '><i></i></label></div></details>';
       }).join('') + '<button type="button" class="rf-nupp lisa-isik" data-a="isik" data-i="' + r.id + '">' + ik('pluss') + 'Lisa reisija</button></div></div>';
-  }).join('') || '<div class="rf-kaart rf-tyhi">' + ik('reis') + '<b>Reise veel pole</b>Loo esimene reis.</div>';
+  }).join('') || ($('reisija').innerHTML ? '' : '<div class="rf-kaart rf-tyhi">' + ik('reis') + '<b>Reise veel pole</b>Loo esimene reis.</div>');
 }
 // Arvutis on reisijate haldus alati lahti (pealkirjale vajutades ei sulgu)
 document.addEventListener('click', function (e) { if (RF.arvuti() && e.target.closest('.isik summary')) e.preventDefault(); });
@@ -184,6 +190,7 @@ async function tegu(a, b) {
   if (a === 'saada') { if (navigator.share) navigator.share({ url:link(b.dataset.v) }).catch(function () {}); else window.open('https://wa.me/?text=' + encodeURIComponent(link(b.dataset.v))); return; }
   if (a === 'sulge') { if (!confirm('Sulgen lingi? Selle telefoni ikoon lakkab kohe töötamast.')) return; d = await api('/inimesed/' + i + '/aktiivne', 'POST', { aktiivne:false }); }
   if (a === 'uus') { if (!confirm('Teen uue lingi? Vana link ja ikoon lakkavad kohe töötamast.')) return; d = await api('/inimesed/' + i + '/uus-link', 'POST', {}); }
+  if (a === 'seo') { d = await api('/inimesed/' + i + '/konto', 'POST', { worker_id: Number(b.dataset.w) }); teade(d.ok ? 'Seotud — ' + b.dataset.n + ' näeb reisi nüüd oma Reisiplaanis' : d.veateade); lae(); return; }
   if (a === 'proov') { if (!confirm('Saadan proovifakti kohe: ' + b.dataset.n + '?')) return; d = await api('/inimesed/' + i + '/fakti-proov', 'POST', {}); }
   if (a === 'isik') { var n = prompt('Reisija nimi'); if (!n) return; d = await api('/reisid/' + i + '/inimesed', 'POST', { nimi:n }); }
   teade(d.ok ? 'Tehtud' : d.veateade); lae();
@@ -194,7 +201,7 @@ document.onchange = async function (e) {
   if (f) { var fd = await api('/inimesed/' + f.dataset.fakt + '/faktid', 'POST', { faktid:f.checked }); if (!fd.ok) f.checked = !f.checked; teade(fd.ok ? (f.checked ? 'Hommikune fakt sees' : 'Hommikune fakt väljas') : fd.veateade); return; }
   var sel = e.target.closest && e.target.closest('select[data-konto]'); if (!sel) return;
   var d = await api('/inimesed/' + sel.dataset.konto + '/konto', 'POST', { worker_id: sel.value ? Number(sel.value) : null });
-  teade(d.ok ? (sel.value ? 'Seotud — reis on nüüd tema Reisiplaanis' : 'Sidumine eemaldatud') : d.veateade);
+  teade(d.ok ? (sel.value ? 'Seotud — reis on nüüd tema Reisiplaanis' : 'Sidumine eemaldatud') : d.veateade); lae();
 };
 document.onsubmit = async function (e) {
   e.preventDefault(); var f = e.target, o = {}; new FormData(f).forEach(function (v, k) { o[k] = v; });
