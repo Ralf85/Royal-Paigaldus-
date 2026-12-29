@@ -2,7 +2,7 @@
 <html lang="et">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Royal Paigaldus — Tööpäevik</title>
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#0d0f13">
@@ -369,10 +369,29 @@
     .pv-aeg { text-align: right; font-size: 14px; font-weight: 700; color: var(--text); white-space: nowrap; }
     .pv-kestus { font-size: 11px; font-weight: 400; color: var(--text3); margin-top: 2px; }
     .pv-jalus { padding: 10px 16px 14px; font-size: 11px; color: var(--text4); text-align: center; border-top: 0.5px solid var(--border2); }
+    /* ── ERAELU = RoyalCo Family avaleht (royalco-family.css/js); töö vaade jääb puutumata ── */
+    #rfPais, #rfKodu { display: none; }
+    body.vaade-eraelu { background: #0a0f15; }
+    body.vaade-eraelu .topbar, body.vaade-eraelu .leht { display: none; }
+    body.vaade-eraelu #rfPais { display: flex; } body.vaade-eraelu #rfKodu { display: block; }
+    #rfKodu .rf-kodu-all { max-width: 520px; }
+    #rfKodu .rf-kodu-all > * { margin-bottom: 0 !important; }
   </style>
+  <link rel="stylesheet" href="/royalco-family.css">
   <script src="/dialoog.js"></script>
+  <script src="/royalco-family.js"></script>
 </head>
 <body>
+  <script>
+    // Viimati avatud vaade kohe ette (ilma vana päise vilkumiseta); õiguste järgi kontrollib jaotaVaated() üle
+    try { if (localStorage.getItem('workerToken') && localStorage.getItem('rfViimane') === localStorage.getItem('workerToken').slice(-10) + ':eraelu') document.body.classList.add('vaade-eraelu'); } catch (e) {}
+  </script>
+  <header class="rf-pais kodune rf" data-rf="kodu" id="rfPais">
+    <span style="width:14px;flex:none" class="rf-telefonis"></span>
+    <div class="rf-pais-nimi"><b>Eraelu</b></div>
+    <div class="rf-pais-parem"><button type="button" class="rf-ava" id="rfAva" onclick="avaKontoMenyy(this)" aria-haspopup="menu" aria-label="Konto menüü"></button></div>
+  </header>
+  <main id="rfKodu"></main>
   <div class="topbar">
     <div class="brand">
       <img src="/logos/royal-paigaldus-gold.svg" alt="Royal Paigaldus" style="height:24px;width:auto">
@@ -1060,6 +1079,38 @@
       var bs = document.getElementById('brandSub');
       if (bs) { if (!bs.dataset.too) bs.dataset.too = bs.textContent; bs.textContent = v === 'eraelu' ? 'Eraelu' : bs.dataset.too; }
       if (!ajutine) { try { localStorage.setItem('tootajaVaade', v); } catch (e) {} }
+      try { localStorage.setItem('rfViimane', TOKEN.slice(-10) + ':' + v); } catch (e) {}
+      joonistaEraelu(v === 'eraelu', !ajutine);
+    }
+    // ── ERAELU avaleht (RoyalCo Family). Ainult lubatud moodulid — samad lipud, millest tulevad ka plaadid. ──
+    function lubatudEraelu() {
+      return [['pere', perePuudu !== null], ['kulujagaja', onKulujagaja], ['reis', onReis], ['padel', onPadel], ['kell', onKell], ['viktoriin', onViktoriin]]
+        .filter(function (x) { return x[1]; }).map(function (x) { return x[0]; });
+    }
+    function joonistaEraelu(era, onToo) {
+      var pilt = document.getElementById('kuupilt');
+      if (!era) {
+        document.body.classList.remove('rf-koos');
+        var k = document.querySelector('.rf-kylg'); if (k) k.remove();
+        var l = document.querySelector('.leht'); if (pilt && pilt.parentNode !== l) l.insertBefore(pilt, l.firstChild);
+        return;
+      }
+      var lubatud = lubatudEraelu(), nimi = document.getElementById('workerNimiTop').textContent;
+      RF.salvestaLubatud(lubatud, onToo);
+      RF.kylg({ konto: 'tootaja', moodul: 'kodu', lubatud: lubatud, too: onToo, vaade: function (v) { seaVaade(v); window.scrollTo(0, 0); } });
+      var all = RF.avaleht(document.getElementById('rfKodu'), { nimi: nimi.split(' ')[0], konto: 'tootaja', lubatud: lubatud, too: onToo,
+        arvud: { pere: perePuudu === 'uus' ? 0 : perePuudu }, alam: { pere: perePuudu === 'uus' ? 'Loo oma köök' : '' }, vaade: function (v) { seaVaade(v); window.scrollTo(0, 0); } });
+      if (pilt) all.appendChild(pilt);   // kuu pilt on Eraelus lehe lõpus, moodulid on ees
+      document.getElementById('rfAva').innerHTML = RF.esc(RF.taht(nimi));
+    }
+    function avaKontoMenyy(nupp) {
+      function nahtav(id) { var n = document.getElementById(id); return n && n.style.display !== 'none'; }
+      RF.menyy(nupp, [
+        nahtav('pushLubaNupp') && { tekst: 'Luba teavitused', ikoon: 'kell2', tee: registreeriPush },
+        nahtav('faceIdLubaNupp') && { tekst: 'Luba Face ID', ikoon: 'inimesed', tee: registreeriFaceId },
+        nahtav('tagasiAdminNupp') && { tekst: 'Tagasi adminni', ikoon: 'tagasi', tee: tagasiAdminni },
+        { tekst: 'Logi välja', ikoon: 'sulge', ohtlik: true, tee: välju }
+      ], document.getElementById('workerNimiTop').textContent);
     }
 
     async function laadiMinuTeated() {

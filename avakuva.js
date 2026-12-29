@@ -4,11 +4,11 @@
 // start_url = leht, kust lisati (nt /kulujagaja-admin?kui=tootaja või pereliikme isiklik /kj/<võti>).
 // Lubatud on ainult selle mooduli enda aadressid — võõrale lehele avakuva ikooni teha ei saa.
 const MOODULID = {
-  pere:       { nimi: 'Pere köök',   lyhike: 'Pere köök',  kirjeldus: 'Ostunimekirjad, koduvarud, menüüd ja retseptid', ikoon: 'pere',      varv: '#0d0f13', lubatud: /^\/pere(\/|\?|$)/ },
-  kulujagaja: { nimi: 'Kulujagaja',  lyhike: 'Kulujagaja', kirjeldus: 'Ühiste kulude jagamine',                         ikoon: 'kj',        varv: '#1E4A36', lubatud: /^\/(kulujagaja-admin|kulujagaja|kj\/[a-f0-9]{32})(\/|\?|$)/ },
-  reis:       { nimi: 'Reisiplaan',  lyhike: 'Reisiplaan', kirjeldus: 'Reisi planeerimine, eelarve ja kulud',           ikoon: 'reis',      varv: '#0B4F55', lubatud: /^\/(reis-admin|reis\/[a-f0-9]{32})(\/|\?|$)/ },
+  pere:       { nimi: 'Pere köök',   lyhike: 'Pere köök',  kirjeldus: 'Ostunimekirjad, koduvarud, menüüd ja retseptid', ikoon: 'pere',      varv: '#0a0f15', lubatud: /^\/pere(\/|\?|$)/ },
+  kulujagaja: { nimi: 'Kulujagaja',  lyhike: 'Kulujagaja', kirjeldus: 'Ühiste kulude jagamine',                         ikoon: 'kj',        varv: '#0a0f15', lubatud: /^\/(kulujagaja-admin|kulujagaja|kj\/[a-f0-9]{32})(\/|\?|$)/ },
+  reis:       { nimi: 'Reisiplaan',  lyhike: 'Reisiplaan', kirjeldus: 'Reisi planeerimine, eelarve ja kulud',           ikoon: 'reis',      varv: '#0a0f15', lubatud: /^\/(reis-admin|reis\/[a-f0-9]{32})(\/|\?|$)/ },
   kell:       { nimi: 'Pokkerikell', lyhike: 'Pokker',     kirjeldus: 'Turniirikell ja blindid',                        ikoon: 'kell',      varv: '#0E2A1F', lubatud: /^\/kell(\/|\?|$)/ },
-  viktoriin:  { nimi: 'Viktoriin',   lyhike: 'Viktoriin',  kirjeldus: 'Koosta ja mängi',                                ikoon: 'viktoriin', varv: '#111111', lubatud: /^\/(viktoriin|v)(\/|\?|$)/ },
+  viktoriin:  { nimi: 'Viktoriin',   lyhike: 'Viktoriin',  kirjeldus: 'Koosta ja mängi',                                ikoon: 'viktoriin', varv: '#0a0f15', lubatud: /^\/(viktoriin|v)(\/|\?|$)/ },
   padel:      { nimi: 'Padel',       lyhike: 'Padel',      kirjeldus: 'Mängud, paarid ja edetabel',                     ikoon: 'padel',     varv: '#0D1A12', lubatud: /^\/padel(\/|\?|$)/ }
 };
 function puhasStart(s) {

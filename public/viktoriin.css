@@ -1,7 +1,8 @@
 /* viktoriin.css — Royal Viktoriin: ühine välimus (koostaja, mängujuht, projektor, mängija).
-   Royal "päikese" stiil: päikesekollane + must, Geologica kiri. Vastusevariandid eristuvad värvi JA tähega (A–D). */
+   RoyalCo Family: Viktoriini tunnusvärv on lilla (--vk-kollane on ajalooline nimi = rõhuvärv).
+   Vastusevariandid eristuvad värvi JA tähega (A–D) — nende värvid ei muutunud. */
 :root {
-  --vk-kollane: #FECA00; --vk-must: #111111; --vk-tume: #17171A; --vk-tume2: #222227; --vk-hall: #8A8A93;
+  --vk-kollane: #CFA2F7; --vk-must: #111111; --vk-tume: #17171A; --vk-tume2: #222227; --vk-hall: #8A8A93;
   --vk-paber: #F6F5F1; --vk-valge: #FFFFFF; --vk-piir: #E4E2DC; --vk-tekst: #17171A; --vk-tekst2: #5D5D66;
   --vk-roheline: #17915A; --vk-punane: #D63B2F;
   --vv-0: #FECA00; --vv-0-t: #111111;   /* A */
@@ -49,3 +50,16 @@ button { font: inherit; }
 .vk-teade.viga { background: #FDECEA; color: #8E2219; }
 .vk-teade.ok { background: #E6F4EC; color: #0F5E3A; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ── Koostaja ja mängujuht: RoyalCo Family tume alus (royalco-family.css) ── */
+body.vk-pime { --vk-paber: #0a0f15; --vk-valge: #111920; --vk-piir: rgba(255,255,255,.12); --vk-tekst: #eef2f1; --vk-tekst2: #a5b0b7; --vk-must: #8d4cb3; --vk-roheline: #63dba2; --vk-punane: #ff8f86;
+  font-family: var(--rf-kiri); background: var(--vk-paber); color: var(--vk-tekst); }
+body.vk-pime .vk-nupp { min-height: 46px; box-sizing: border-box; justify-content: center; background: #18222a; border: 1px solid rgba(255,255,255,.18); border-radius: 12px; font-weight: 600; }
+body.vk-pime .vk-nupp.vaike { min-height: 44px; font-size: 14.5px; border-radius: 11px; padding: 6px 14px; }
+body.vk-pime .vk-nupp.pea, body.vk-pime .vk-nupp.must { background: #8d4cb3; border-color: transparent; color: #fff; }
+body.vk-pime .vk-nupp:hover { border-color: #b98adb; }
+body.vk-pime .vk-nupp.ohtlik { color: var(--vk-punane); }
+body.vk-pime .vv-oige, body.vk-pime .vk-mark.vv-oige { background: #17915A; } body.vk-pime .vv-vale, body.vk-pime .vk-mark.vv-vale { background: #D63B2F; }
+body.vk-pime .vk-teade.viga { background: rgba(255,130,115,.14); color: #ffb3ab; } body.vk-pime .vk-teade.ok { background: rgba(99,219,162,.14); color: #8fe8bf; }
+body.vk-pime h1, body.vk-pime h2 { font-family: var(--rf-serif); font-weight: 650; color: var(--rf-kreem); letter-spacing: -.005em; }
+body.vk-pime input, body.vk-pime select, body.vk-pime textarea { color-scheme: dark; }

@@ -1,21 +1,22 @@
 <!DOCTYPE html>
-<html lang="et">
+<html lang="et" class="rf-leht">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Viktoriin — mängujuht</title>
 <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/royalco-family.css">
 <link rel="stylesheet" href="/viktoriin.css">
 <style>
   body { background: var(--vk-paber); }
-  .pea-riba { background: var(--vk-must); color: #fff; padding: 12px 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .pea-riba { background: radial-gradient(60% 190% at 78% -60%, #5f34a0 0%, transparent 70%), #1c1432; color: #fff; padding: calc(10px + var(--rf-ohutus)) 18px 10px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .pea-riba a { color: #DADADF; text-decoration: none; font-weight: 700; font-size: 14px; }
   .pea-riba h1 { font-size: 19px; margin: 0; font-weight: 900; flex: 1; min-width: 200px; }
-  .olek-silt { background: var(--vk-kollane); color: var(--vk-must); font-weight: 800; font-size: 13px; border-radius: 999px; padding: 4px 12px; }
+  .olek-silt { background: var(--vk-kollane); color: #1c1432; font-weight: 800; font-size: 13px; border-radius: 999px; padding: 4px 12px; }
   .paigutus { max-width: 1240px; margin: 0 auto; padding: 18px 20px 40px; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; }
   @media (max-width: 900px) { .paigutus { grid-template-columns: 1fr; } }
   .kaart { background: var(--vk-valge); border: 1px solid var(--vk-piir); border-radius: 16px; padding: 18px; }
@@ -36,14 +37,14 @@
   .taust-rida b { display: block; }
   .ktekst { font-size: 24px; font-weight: 900; line-height: 1.2; margin: 6px 0 14px; }
   .knum { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--vk-tekst2); font-weight: 700; font-size: 14px; }
-  .taimer { font-size: 34px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--vk-must); }
+  .taimer { font-size: 34px; font-weight: 900; font-variant-numeric: tabular-nums; color: #dcbcf8; }
   .taimer.vahe { color: var(--vk-punane); }
   .vastused { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   @media (max-width: 560px) { .vastused { grid-template-columns: 1fr; } }
   .vastus { display: flex; align-items: center; gap: 10px; border-radius: 12px; padding: 12px 14px; font-weight: 800; font-size: 16px; position: relative; overflow: hidden; }
   .vastus .vk-mark { width: 30px; height: 30px; }
   .vastus .arv { margin-left: auto; font-variant-numeric: tabular-nums; }
-  .vastus.oige-v { box-shadow: 0 0 0 3px var(--vk-must); }
+  .vastus.oige-v { box-shadow: 0 0 0 3px #fff; }
   .vastus .oige-silt { font-size: 12px; background: rgba(255,255,255,.85); color: var(--vk-must); border-radius: 999px; padding: 2px 8px; }
   .mangijad { list-style: none; margin: 0; padding: 0; max-height: 62vh; overflow: auto; }
   .mangijad li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--vk-piir); font-weight: 700; font-size: 15px; }
@@ -52,14 +53,14 @@
   .mangijad .p { font-variant-numeric: tabular-nums; color: var(--vk-tekst2); font-size: 14px; }
   .mangijad .vastas { color: var(--vk-roheline); font-size: 13px; }
   .eemalda { border: 0; background: none; color: #A3A3AC; cursor: pointer; font-size: 17px; padding: 2px 6px; border-radius: 6px; }
-  .eemalda:hover { color: var(--vk-punane); background: #FDECEA; }
+  .eemalda:hover { color: var(--vk-punane); background: rgba(255,130,115,.16); }
   table.tulemused { width: 100%; border-collapse: collapse; font-size: 15px; }
   table.tulemused td, table.tulemused th { text-align: left; padding: 8px 6px; border-top: 1px solid var(--vk-piir); }
   table.tulemused td.r, table.tulemused th.r { text-align: right; font-variant-numeric: tabular-nums; }
   #teade:empty { display: none; }
 </style>
 </head>
-<body>
+<body class="rf rf-keha vk-pime" data-rf="viktoriin">
 <div class="pea-riba"><a href="/viktoriin">← Minu viktoriinid</a><h1 id="pealkiri">Mängujuht</h1><span class="olek-silt" id="oleksilt">…</span></div>
 <div class="paigutus" id="paigutus">
   <div>

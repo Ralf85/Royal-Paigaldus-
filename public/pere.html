@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="et">
+<html lang="et" class="rf-leht">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
@@ -8,98 +8,96 @@
 <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
 <link rel="apple-touch-icon" href="/icons/pere-180.png">
 <!-- manifest lisab avakuva-nupp.js (/avakuva/pere.webmanifest; avakuvale lisamisel isikliku võtmega) -->
-<meta name="theme-color" content="#0d0f13">
+<meta name="theme-color" content="#06281b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pere köök">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="/royalco-family.css">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  /* Värvid: RoyalCo Family (royalco-family.css), alati tume */
   :root {
-    --bg: #0d0f13; --bg2: #13161c; --bg3: #1e2128; --piir: rgba(255,255,255,0.08);
-    --tekst: #e2e8f0; --tekst2: #bbb; --tekst3: #7a8290;
-    --kuld: #c9a84c; --roheline: #4ade80; --oranz: #fb923c; --punane: #f87171; --sinine: #60a5fa;
+    --bg: #0a0f15; --bg2: #111920; --bg3: #18222a; --piir: rgba(255,255,255,0.10);
+    --tekst: #eef2f1; --tekst2: #c6cfd2; --tekst3: #a0abb2;
+    --kuld: #e3b265; --roheline: #4be283; --oranz: #ffb068; --punane: #ff8f86; --sinine: #8fd9b0;
     --ohutsoon: env(safe-area-inset-bottom, 0px);
   }
-  body.hele {
-    --bg: #f4f5f7; --bg2: #ffffff; --bg3: #eef0f3; --piir: rgba(0,0,0,0.10);
-    --tekst: #111827; --tekst2: #374151; --tekst3: #6b7280;
-    --kuld: #a5832a; --roheline: #15803d; --oranz: #c2410c; --punane: #b91c1c; --sinine: #1d4ed8;
-  }
   html { -webkit-text-size-adjust: 100%; }
-  body { background: var(--bg); color: var(--tekst); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; min-height: 100vh;
-    padding: calc(12px + env(safe-area-inset-top, 0px)) 14px calc(110px + var(--ohutsoon)); max-width: 600px; margin: 0 auto; }
+  body { background: var(--bg); color: var(--tekst); font-family: var(--rf-kiri); min-height: 100vh; }
+  .sees-leht { padding: 12px 14px calc(96px + var(--ohutsoon)); }
+  body[data-vaade="varu"] .sees-leht, body[data-vaade="sook"] .sees-leht { padding-bottom: calc(28px + var(--ohutsoon)); }
   .peidus { display: none !important; }
   button { font-family: inherit; cursor: pointer; }
   input, select, textarea { font-family: inherit; font-size: 16px; } /* 16px: iPhone ei suumi sisestamisel */
 
-  .ylal { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-  .ylal .tagasi { color: var(--tekst3); text-decoration: none; font-size: 13px; }
-  .ylal h1 { font-size: 17px; font-weight: 800; flex: 1; }
-  .ylal h1 small { display: block; font-size: 11.5px; color: var(--tekst3); font-weight: 600; margin-top: 1px; }
-  .ikoon-nupp { background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); border-radius: 10px; width: 40px; height: 40px; font-size: 18px; display: inline-flex; align-items: center; justify-content: center; }
+  .ikoon-nupp { background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); border-radius: 12px; width: 46px; height: 46px; font-size: 18px; display: inline-flex; align-items: center; justify-content: center; }
 
-  .tabid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--bg2); border: 0.5px solid var(--piir); border-radius: 12px; padding: 4px; margin-bottom: 12px; position: sticky; top: 0; z-index: 5; }
-  .tabid button { background: none; border: none; color: var(--tekst3); font-size: 13px; font-weight: 700; padding: 9px 4px; border-radius: 9px; }
-  .tabid button.on { background: var(--bg3); color: var(--tekst); }
+  .tabid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--bg2); border: 0.5px solid var(--piir); border-radius: 13px; padding: 3px; margin-bottom: 12px; }
+  .tabid button { background: none; border: 1px solid transparent; color: var(--tekst2); font-size: 14.5px; font-weight: 550; min-height: 44px; padding: 0 2px; border-radius: 11px; }
+  @media (max-width: 350px) { .tabid button { font-size: 13px; } }
+  .tabid button.on { background: var(--mt); border-color: color-mix(in srgb, var(--roheline) 40%, transparent); color: #fff; font-weight: 650; }
 
   .riba { font-size: 12.5px; border-radius: 10px; padding: 9px 12px; margin-bottom: 10px; line-height: 1.4; }
   .riba.vork { background: rgba(251,146,60,0.12); color: var(--oranz); }
   .riba.info { background: rgba(96,165,250,0.12); color: var(--sinine); }
 
-  .kaart { background: var(--bg2); border: 0.5px solid var(--piir); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
-  .kaart h2 { font-size: 15px; font-weight: 800; margin-bottom: 8px; }
-  .abi { font-size: 12.5px; color: var(--tekst3); line-height: 1.45; }
+  .kaart { background: var(--bg2); border: 0.5px solid var(--piir); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  .kaart h2 { font-family: var(--rf-serif); font-size: 19px; font-weight: 650; color: var(--rf-kreem); margin-bottom: 8px; }
+  .abi { font-size: 13.5px; color: var(--tekst3); line-height: 1.45; }
   .pea { display: flex; align-items: center; gap: 10px; }
-  .pea .suur { font-size: 26px; font-weight: 900; letter-spacing: -0.5px; flex: 1; }
+  .pea .suur { font-family: var(--rf-serif); font-size: 26px; font-weight: 650; color: var(--rf-kreem); flex: 1; white-space: nowrap; }
   .pea .suur span { color: var(--roheline); }
-  .nupp { background: var(--roheline); color: #052e16; border: none; border-radius: 11px; padding: 12px 14px; font-size: 15px; font-weight: 800; }
+  .nupp { background: var(--mb); color: var(--mbt); border: 1px solid transparent; border-radius: 12px; min-height: 48px; padding: 10px 16px; font-size: 16px; font-weight: 650; }
+  .nupp .rf-ik { display: inline-block; vertical-align: -5px; width: 22px; height: 22px; margin-right: 6px; }
   .nupp.hall { background: var(--bg3); color: var(--tekst); border: 0.5px solid var(--piir); }
-  .nupp.sinine { background: var(--sinine); color: #06142b; }
+  .nupp.sinine { background: var(--mb); color: var(--mbt); line-height: 28px; }
   .nupp.punane { background: rgba(248,113,113,0.15); color: var(--punane); }
   .nupp.lai { width: 100%; display: block; margin-top: 10px; }
   .nupp:disabled { opacity: 0.5; }
-  .link { background: none; border: none; color: var(--sinine); font-size: 13px; font-weight: 700; padding: 6px 0; }
+  .link { background: none; border: none; color: var(--sinine); font-size: 14.5px; font-weight: 600; min-height: 44px; padding: 6px 0; }
 
   .kiibid { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
   .kiibid::-webkit-scrollbar { display: none; }
-  .kiip { flex: 0 0 auto; background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); border-radius: 20px; padding: 8px 12px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .kiip { flex: 0 0 auto; background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); border-radius: 22px; min-height: 44px; padding: 8px 14px; font-size: 15px; font-weight: 550; white-space: nowrap; }
   .kiip.on { background: rgba(74,222,128,0.15); border-color: var(--roheline); color: var(--roheline); }
   .kiip .x { color: var(--punane); margin-left: 6px; }
 
   .grupp { margin-bottom: 10px; }
-  .grupp-pea { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--tekst3); font-weight: 800; margin: 12px 2px 6px; }
-  .rida { display: flex; align-items: center; gap: 12px; background: var(--bg2); border: 0.5px solid var(--piir); border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; min-height: 52px; }
-  .rida .linnuke { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--tekst3); background: none; display: flex; align-items: center; justify-content: center; color: #052e16; font-size: 15px; font-weight: 900; }
-  .rida.ostetud .linnuke { background: var(--roheline); border-color: var(--roheline); }
-  .rida .sisu { flex: 1; min-width: 0; }
-  .rida .nimi { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
-  .rida .lisa { font-size: 12.5px; color: var(--tekst3); margin-top: 2px; }
-  .rida .kogus { font-size: 14px; color: var(--tekst2); font-weight: 700; white-space: nowrap; }
-  .rida .kust { flex: 0 0 auto; width: 36px; height: 36px; margin: -6px -6px -6px 0; border: 0; border-radius: 10px; background: none; color: var(--tekst3); font-size: 17px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .grupp-pea { font-size: 12.5px; text-transform: uppercase; letter-spacing: 1.1px; color: var(--tekst3); font-weight: 650; margin: 16px 4px 7px; }
+  .rida { display: flex; align-items: center; gap: 12px; background: var(--bg2); border: 0.5px solid var(--piir); border-radius: 13px; padding: 0 4px 0 0; margin-bottom: 6px; min-height: 54px; gap: 0; }
+  .rida .linnuke { flex: 0 0 auto; width: 58px; align-self: stretch; min-height: 54px; border: 0; background: none; display: flex; align-items: center; justify-content: center; color: var(--mbt); font-size: 17px; font-weight: 900; padding: 0; }
+  .rida .linnuke::before { content: ''; position: absolute; width: 28px; height: 28px; box-sizing: border-box; border-radius: 50%; border: 2px solid #8d99a1; z-index: 0; }
+  .rida .linnuke { position: relative; } .rida .linnuke span { position: relative; z-index: 1; }
+  .rida.ostetud .linnuke::before { background: var(--roheline); border-color: var(--roheline); }
+  .rida .sisu { flex: 1; min-width: 0; padding: 9px 0; }
+  .rida .nimi { font-size: 17px; font-weight: 550; overflow-wrap: anywhere; }
+  .rida .lisa { font-size: 13.5px; color: var(--tekst3); margin-top: 2px; }
+  .rida .kogus { font-size: 15px; color: var(--tekst2); font-weight: 550; white-space: nowrap; padding: 12px 4px 12px 10px; }
+  .rida .kust { flex: 0 0 auto; width: 46px; height: 46px; border: 0; border-radius: 10px; background: none; color: var(--tekst3); font-size: 17px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
   .rida .kust:active { background: rgba(239,68,68,0.15); }
   body.poes .rida .kust { display: none; }   /* poes kustutamist pole — et midagi kogemata ära ei kaoks */
   .rida.ostetud .nimi { text-decoration: line-through; color: var(--tekst3); }
   .ootel-silt { display: inline-block; font-size: 11px; color: var(--oranz); font-weight: 700; margin-left: 6px; }
-  body.poes .rida { min-height: 64px; padding: 12px 14px; }
-  body.poes .rida .linnuke { width: 34px; height: 34px; font-size: 19px; }
-  body.poes .rida .nimi { font-size: 18px; }
-  .kokku-pane { background: none; border: none; color: var(--tekst2); font-size: 13px; font-weight: 700; padding: 10px 2px; width: 100%; text-align: left; }
+  body.poes .rida { min-height: 66px; padding-right: 14px; }
+  body.poes .rida .linnuke { width: 66px; font-size: 21px; } body.poes .rida .linnuke::before { width: 36px; height: 36px; }
+  body.poes .rida .nimi { font-size: 19px; }
+  .kokku-pane { background: none; border: none; color: var(--tekst2); font-size: 15px; font-weight: 600; min-height: 48px; padding: 10px 4px; width: 100%; text-align: left; }
 
   /* Lisamisriba — pöidla ulatuses all. iPhone'i klaviatuur ei tohi seda varjata (vt klaviatuuriParandus) */
-  #lisariba { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--bg2); border-top: 0.5px solid var(--piir);
+  #lisariba { position: fixed; left: var(--rf-kylg); right: 0; bottom: 0; z-index: 20; background: var(--bg); border-top: 0.5px solid var(--piir);
     padding: 10px 12px calc(10px + var(--ohutsoon)); will-change: transform; }
-  #lisariba .sees { max-width: 600px; margin: 0 auto; display: flex; gap: 8px; }
-  #lisariba input { flex: 1; min-width: 0; background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); border-radius: 12px; padding: 13px 14px; }
-  #lisariba button { flex: 0 0 auto; padding: 0 18px; }
+  #lisariba .sees { display: flex; gap: 10px; }
+  #lisariba input { flex: 1; min-width: 0; background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); border-radius: 13px; min-height: 50px; padding: 0 16px; }
+  #lisariba button { flex: 0 0 auto; padding: 0 24px; }
   body.klaviatuur #lisariba { padding-bottom: 10px; }
 
   .varu-rida { background: var(--bg2); border: 0.5px solid var(--piir); border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; }
   .varu-rida .yl { display: flex; gap: 8px; align-items: baseline; }
   .varu-rida .nimi { flex: 1; font-size: 15.5px; font-weight: 700; }
-  .varu-rida .kogus { font-size: 12.5px; color: var(--tekst3); }
+  .varu-rida .kogus { font-size: 13.5px; color: var(--tekst3); }
   .olekud { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 8px; }
-  .olekud button { background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst2); border-radius: 9px; padding: 9px 4px; font-size: 13px; font-weight: 700; }
+  .olekud button { background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst2); border-radius: 10px; min-height: 44px; padding: 4px; font-size: 14.5px; font-weight: 600; }
   .olekud button.on.olemas { background: rgba(74,222,128,0.15); border-color: var(--roheline); color: var(--roheline); }
   .olekud button.on.kontrolli { background: rgba(251,146,60,0.15); border-color: var(--oranz); color: var(--oranz); }
   .olekud button.on.otsas { background: rgba(248,113,113,0.15); border-color: var(--punane); color: var(--punane); }
@@ -112,14 +110,14 @@
   .roog { background: var(--bg2); border: 0.5px solid var(--piir); border-radius: 14px; padding: 13px 14px; margin-bottom: 8px; width: 100%; text-align: left; color: var(--tekst); display: block; }
   .roog .silt { font-size: 11px; font-weight: 800; color: var(--roheline); text-transform: uppercase; letter-spacing: 0.5px; }
   .roog .nimi { font-size: 17px; font-weight: 800; margin: 3px 0; }
-  .roog .info { font-size: 12.5px; color: var(--tekst3); line-height: 1.45; }
+  .roog .info { font-size: 13.5px; color: var(--tekst3); line-height: 1.45; }
   .roog .kohandus { font-size: 12.5px; color: var(--sinine); margin-top: 4px; }
   .roog.keelatud { opacity: 0.55; }
   .kat-ruudud { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .kat-ruudud button { background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); border-radius: 12px; padding: 10px 2px 8px; font-size: 11.5px; font-weight: 700; line-height: 1.2; }
+  .kat-ruudud button { background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); border-radius: 12px; padding: 10px 2px 9px; font-size: 13px; font-weight: 600; line-height: 1.2; }
   .kat-ruudud button span { display: block; font-size: 22px; margin-bottom: 3px; }
   .kat-ruudud button.on { border-color: var(--roheline); background: rgba(74,222,128,0.12); color: var(--roheline); }
-  .kat-ruudud button.yllata { background: rgba(201,168,76,0.14); border-color: var(--kuld); color: var(--kuld); }
+  .kat-ruudud button.yllata { background: rgba(227,178,101,0.12); border-color: var(--kuld); color: var(--kuld); }
   .markus { background: rgba(251,146,60,0.10); border: 0.5px solid rgba(251,146,60,0.35); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 13.5px; line-height: 1.45; }
   .markus .soov { color: var(--oranz); font-weight: 700; margin-top: 3px; }
   .sammud { margin: 6px 0 0 0; padding-left: 22px; font-size: 14.5px; line-height: 1.5; color: var(--tekst2); }
@@ -132,7 +130,7 @@
   .hinne button.on { border-color: var(--roheline); background: rgba(74,222,128,0.12); }
   .roog.keelatud .nimi { font-size: 15px; }
   .samm { display: inline-flex; align-items: center; gap: 10px; }
-  .samm button { width: 38px; height: 38px; border-radius: 10px; background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); font-size: 20px; font-weight: 800; }
+  .samm button { width: 46px; height: 46px; border-radius: 10px; background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); font-size: 20px; font-weight: 800; }
   .samm b { font-size: 18px; min-width: 24px; text-align: center; }
   .koostis-rida { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 0.5px solid var(--piir); font-size: 14.5px; }
   .koostis-rida:last-child { border-bottom: none; }
@@ -143,12 +141,12 @@
 
   /* Alumine leht (sheet) */
   #kate { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
-  #leht { background: var(--bg2); width: 100%; max-width: 600px; max-height: 88vh; overflow-y: auto; border-radius: 18px 18px 0 0;
+  #leht { background: #151f27; width: 100%; max-width: 600px; max-height: 88vh; max-height: 88dvh; overflow-y: auto; border-radius: 18px 18px 0 0;
     padding: 16px 16px calc(20px + var(--ohutsoon)); -webkit-overflow-scrolling: touch; }
-  #leht h3 { font-size: 17px; font-weight: 800; margin-bottom: 10px; padding-right: 30px; }
+  #leht h3 { font-family: var(--rf-serif); font-size: 21px; font-weight: 650; color: var(--rf-kreem); margin-bottom: 10px; padding-right: 30px; }
   #leht .sulge { position: sticky; top: 0; float: right; margin: -6px -6px 0 0; }
-  label.silt { display: block; font-size: 11px; color: var(--tekst3); text-transform: uppercase; letter-spacing: 0.5px; margin: 10px 0 4px; font-weight: 700; }
-  .vali { background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); border-radius: 10px; padding: 11px; width: 100%; }
+  label.silt { display: block; font-size: 14px; color: var(--tekst2); margin: 12px 0 5px; font-weight: 600; }
+  .vali { background: var(--bg3); border: 0.5px solid var(--piir); color: var(--tekst); border-radius: 11px; padding: 11px 13px; min-height: 48px; width: 100%; }
   textarea.vali { min-height: 80px; resize: vertical; }
   .kaks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .kolm { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 6px; }
@@ -163,15 +161,64 @@
   #toast button { background: none; border: none; color: #4ade80; font-weight: 800; font-size: 14px; white-space: nowrap; }
   .tsentris { text-align: center; padding: 30px 10px; }
   .tsentris .suur-ikoon { font-size: 42px; margin-bottom: 8px; }
+  #algus { max-width: 560px; margin-left: auto; margin-right: auto; }
+
+  /* Poenimekiri: telefonis üks veerg (tavalised nimekirja kohal, teavitus lõpus), arvutis paremal eraldi veerg */
+  #v-nimekiri:not(.peidus), #v-varu:not(.peidus) { display: flex; flex-direction: column; }
+  #v-nimekiri > div, #v-varu > div { display: contents; } #varuLisaKaart { order: 9; margin-top: 8px; }
+  .nupud .nupp { padding: 8px; font-size: 15.5px; }
+  #ostaKaart { order: 1; background: var(--mt); border-color: color-mix(in srgb, var(--roheline) 30%, transparent); padding: 10px 12px 10px 18px; }
+  #ostaKaart .nupp { flex: 0 1 190px; min-height: 52px; font-size: 17px; }
+  #tavalisedKast { order: 2; padding: 0; } #nimekiri { order: 3; } #ostetudKast { order: 4; } #teavitusKaart { order: 5; margin-top: 14px; padding: 4px 16px; }
+  #tavalisedKast summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 16px; font-size: 16px; font-weight: 600; cursor: pointer; }
+  #tavalisedKast summary::-webkit-details-marker { display: none; }
+  #tavalisedKast summary .rf-ik { margin-left: auto; width: 20px; height: 20px; color: var(--tekst3); transition: transform .15s; } #tavalisedKast[open] summary .rf-ik { transform: rotate(180deg); }
+  #tavalisedKast .tav-sisu { padding: 0 14px 12px; } #tavalised { flex-wrap: wrap; }
+  #teavitusNupp { width: 100%; min-height: 52px; background: none; border: 0; color: var(--tekst); font-size: 15.5px; font-weight: 500; display: flex; align-items: center; gap: 12px; text-align: left; padding: 0; }
+  #teavitusNupp span { flex: 1; } #teavitusNupp i { flex: none; width: 48px; height: 28px; border-radius: 99px; background: #39444c; position: relative; }
+  #teavitusNupp i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  #teavitusNupp[aria-checked="true"] i { background: var(--mb); } #teavitusNupp[aria-checked="true"] i::after { transform: translateX(20px); }
+  body.poes #teavitusKaart { display: none; }
+  body.klaviatuur .rf-pais { position: static; }
+
+  @media (min-width: 1000px) {
+    .sees-leht { max-width: 1340px; padding: 18px 24px 120px; }
+    .rf-banner.pere { min-height: 104px; margin-bottom: 18px; padding: 14px 26px; } .rf-banner.pere > .rf-ik { width: 58px; height: 58px; } .rf-banner.pere h1 { font-size: 36px; } .rf-banner.pere p { font-size: 17px; margin-top: 2px; }
+    .tabid, .riba { width: calc(100% - 400px); } .tabid button { font-size: 16px; }
+    #v-nimekiri:not(.peidus) { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 28px; align-items: start; }
+    #v-nimekiri > .vasak, #v-nimekiri > .parem { display: block; }
+    #v-nimekiri > .parem { position: sticky; top: calc(84px + var(--rf-riba)); }
+    #ostaKaart { padding: 14px 18px 14px 26px; } #ostaKaart .suur { font-size: 33px; } #ostaKaart .nupp { flex-basis: 260px; }
+    #teavitusKaart { margin-top: 0; }
+    #lisariba { padding: 14px 24px; } #lisariba .sees { max-width: calc(1340px - 48px - 400px); width: calc(100% - 400px); }
+    #v-varu:not(.peidus), #v-sook:not(.peidus) { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 0 26px; align-items: start; }
+    #v-varu > div { display: block; } #varuLisaKaart { margin-top: 0; } #v-sook > * { grid-column: 2; }
+    #v-sook > .kaart:nth-child(1) { grid-column: 1; grid-row: 1 / span 9; } .kat-ruudud { grid-template-columns: repeat(6, 1fr); }
+    #kate { align-items: center; } #leht { border-radius: 18px; }
+    #toast { bottom: 100px; left: calc(50% + 136px); }
+    body.poes .rida { cursor: pointer; }
+  }
+  @media (min-width: 1000px) and (max-width: 1239px) {
+    #v-nimekiri:not(.peidus) { grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; } .tabid, .riba, #lisariba .sees { width: calc(100% - 298px); } .kat-ruudud { grid-template-columns: repeat(4, 1fr); }
+    #v-sook:not(.peidus), #v-varu:not(.peidus) { grid-template-columns: 330px minmax(0, 1fr); gap: 0 18px; } .tabid button { font-size: 14.5px; }
+  }
 </style>
-<script src="/avakuva-nupp.js" data-moodul="pere" data-konto="1"></script>
+<script src="/avakuva-nupp.js" data-moodul="pere" data-konto="1" data-riba="ei"></script>
+<script src="/royalco-family.js"></script>
 </head>
-<body>
-<div class="ylal">
-  <a class="tagasi" id="tagasiLink" href="/tootaja">‹ Royal</a>
-  <h1>🛒 Pere köök<small id="pereNimi"></small></h1>
-  <button class="ikoon-nupp" id="pereNupp" title="Pere ja kutse" aria-label="Pere ja kutse">👪</button>
-</div>
+<body class="rf rf-keha" data-rf="pere">
+<header class="rf-pais moodul">
+  <a class="rf-tagasi" id="tagasiLink" href="/tootaja" data-kodu aria-label="Eraelu avaleht"><svg class="rf-ik" aria-hidden="true"><use href="/royalco-family.svg#tagasi"/></svg><span>Eraelu</span></a>
+  <svg class="rf-ik" aria-hidden="true"><use href="/royalco-family.svg#pere"/></svg>
+  <div class="rf-pais-nimi"><b>Pere köök</b><small class="pereNimi"></small></div>
+  <div class="rf-pais-parem">
+    <button type="button" class="rf-nupp" data-avakuva><svg class="rf-ik" aria-hidden="true"><use href="/royalco-family.svg#avakuva"/></svg>Lisa avakuvale</button>
+    <button type="button" class="rf-ruut" id="pereNupp" title="Pere ja kutse" aria-label="Menüü" aria-haspopup="menu"><svg class="rf-ik" aria-hidden="true"><use href="/royalco-family.svg#rohkem"/></svg><span class="rf-tapp" id="taotlusTapp" hidden></span></button>
+    <a class="rf-ava" hidden></a>
+  </div>
+</header>
+<div class="sees-leht">
+<section class="rf-banner rf-pind pere"><svg class="rf-ik" aria-hidden="true"><use href="/royalco-family.svg#pere"/></svg><div><h1>Pere köök</h1><p class="pereNimi"></p></div></section>
 
 <div id="algus" class="kaart tsentris"><div class="abi">Laadin…</div></div>
 
@@ -185,26 +232,27 @@
 
   <!-- 1. POENIMEKIRI -->
   <section id="v-nimekiri">
-    <div class="kaart">
-      <div class="pea">
+    <div class="vasak">
+      <div class="kaart" id="ostaKaart"><div class="pea">
         <div class="suur" id="ostaVeel">Osta veel <span>0</span></div>
-        <button class="ikoon-nupp" id="jagaNupp" aria-label="Jaga">↗</button>
-      </div>
-      <button class="nupp lai" id="poodiNupp">🛒 Poodi</button>
-      <button class="nupp lai hall peidus" id="valmisNupp">✓ Valmis — tagasi nimekirja</button>
-      <button class="link" id="teavitusNupp" style="margin-top:6px">🔕 Teavita mind, kui keegi lisab</button>
+        <button class="nupp" id="poodiNupp"><svg class="rf-ik" aria-hidden="true"><use href="/royalco-family.svg#korv"/></svg>Poodi</button>
+        <button class="nupp hall peidus" id="valmisNupp">✓ Valmis</button>
+      </div></div>
+      <div id="nimekiri"></div>
+      <div id="ostetudKast"></div>
     </div>
-    <div id="tavalisedKast" class="kaart">
-      <div class="pea" style="margin-bottom:8px"><b style="flex:1;font-size:13px">Meie tavalised</b><button class="link" id="tavMuuda">Muuda</button></div>
-      <div class="kiibid" id="tavalised"></div>
+    <div class="parem">
+      <details id="tavalisedKast" class="kaart">
+        <summary><span aria-hidden="true">⭐</span>Meie tavalised<svg class="rf-ik" aria-hidden="true"><use href="/royalco-family.svg#alla"/></svg></summary>
+        <div class="tav-sisu"><div class="kiibid" id="tavalised"></div><button class="link" id="tavMuuda">Muuda</button></div>
+      </details>
+      <div class="kaart" id="teavitusKaart"><button type="button" id="teavitusNupp" role="switch" aria-checked="false"><svg class="rf-ik" aria-hidden="true"><use href="/royalco-family.svg#kell2"/></svg><span>Teavita mind, kui keegi lisab</span><i></i></button></div>
     </div>
-    <div id="nimekiri"></div>
-    <div id="ostetudKast"></div>
   </section>
 
   <!-- 2. KODUS OLEMAS -->
   <section id="v-varu" class="peidus">
-    <div class="kaart">
+    <div class="vasak"><div class="kaart">
       <div class="pea">
         <div style="flex:1"><h2 style="margin:0">Kodus olemas</h2><div class="abi">Abimees, mitte täpne ladu. Muuda olekut ühe puudutusega.</div></div>
       </div>
@@ -213,6 +261,14 @@
       </label>
       <div id="tsekkTeade" class="abi" style="margin-top:8px"></div>
     </div>
+    <div class="kaart" id="varuLisaKaart">
+      <div style="display:flex;gap:8px">
+        <input class="vali" id="varuUus" placeholder="Lisa toode käsitsi, nt hapukoor" enterkeyhint="done">
+        <button class="nupp" id="varuLisa">Lisa</button>
+      </div>
+    </div>
+    </div>
+    <div class="parem">
     <div id="tellimused"></div>
     <div class="kiibid" id="varuFilter" style="margin-bottom:8px">
       <button class="kiip on" data-f="koik">Kõik</button>
@@ -220,11 +276,6 @@
       <button class="kiip" data-f="otsas">Otsas</button>
     </div>
     <div id="varu"></div>
-    <div class="kaart">
-      <div style="display:flex;gap:8px">
-        <input class="vali" id="varuUus" placeholder="Lisa toode käsitsi, nt hapukoor" enterkeyhint="done">
-        <button class="nupp" id="varuLisa">Lisa</button>
-      </div>
     </div>
   </section>
 
@@ -256,6 +307,7 @@
     <div id="soovitused"></div>
   </section>
 </div>
+</div>
 
 <div id="lisariba" class="peidus">
   <form class="sees" id="lisaVorm" autocomplete="off">
@@ -272,7 +324,6 @@
 <script>
 (function () {
   'use strict';
-  if (localStorage.getItem('teema') === 'hele') document.body.classList.add('hele');
 
   // ── Abid ──────────────────────────────────────────────────────────────
   var $ = function (id) { return document.getElementById(id); };
@@ -535,7 +586,8 @@
       sisselogimisVorm(''); return;
     }
     mina = r;
-    $('tagasiLink').href = r.konto.kasutaja === 'admin' ? '/admin' : '/tootaja';
+    // Vasakmenüü (arvuti) ja tagasi-link: admin või Royali konto; lingiga liikmel (kerge) teisi mooduleid pole
+    RF.algus({ moodul: 'pere', konto: r.konto.kerge ? null : (r.konto.kasutaja === 'admin' ? 'admin' : 'tootaja'), nimi: r.konto.nimi });
     $('tagasiLink').classList.toggle('peidus', !!r.konto.kerge);   // lingiga liikmel Royali tööosa pole
     localStorage.setItem('pere_viimane', r.konto.kasutaja);
     if (KUTSE) return naitaKutse();
@@ -629,20 +681,21 @@
     if (!mina || !mina.liige || mina.liige.roll !== 'omanik') return;
     var r = await api('/taotlused'); if (!r.ok) return;
     taotlusi = r.taotlused.length;
-    $('pereNupp').textContent = taotlusi ? '🙋' : '👪';
+    $('taotlusTapp').hidden = !taotlusi;
     $('pereNupp').title = taotlusi ? taotlusi + ' liitumissoovi' : 'Pere ja kutse';
   }
 
   async function laadiMina() {
     var r = await api('/mina');
-    if (r.ok && r.liige) { mina = r; $('pereNimi').textContent = r.leibkond.nimi; salvestaVahemalu(); }
+    if (r.ok && r.liige) { mina = r; seaPereNimi(r.leibkond.nimi); salvestaVahemalu(); }
     else if (r.ok && !r.liige) naitaPoleLiige();
   }
+  function seaPereNimi(n) { document.querySelectorAll('.pereNimi').forEach(function (e) { e.textContent = n; }); }
   function avaApp() {
     $('algus').classList.add('peidus');
     $('app').classList.remove('peidus');
     $('pereNupp').classList.remove('peidus');
-    $('pereNimi').textContent = mina.leibkond ? mina.leibkond.nimi : '';
+    seaPereNimi(mina.leibkond ? mina.leibkond.nimi : '');
     joonistaNimekiri();
     joonistaSunk();
     var p = new URLSearchParams(location.search);
@@ -659,7 +712,7 @@
   // ── Vaated ──
   var aktiivne = 'nimekiri';
   function valiVaade(v) {
-    aktiivne = v;
+    aktiivne = v; document.body.dataset.vaade = v;
     Array.prototype.forEach.call(document.querySelectorAll('#tabid button'), function (b) { b.classList.toggle('on', b.dataset.v === v); });
     ['nimekiri', 'varu', 'sook'].forEach(function (x) { $('v-' + x).classList.toggle('peidus', x !== v); });
     $('lisariba').classList.toggle('peidus', v !== 'nimekiri' || document.body.classList.contains('poes'));
@@ -667,6 +720,7 @@
     if (v === 'sook') { joonistaSojad(); laadiMaitsed(); }
     window.scrollTo(0, 0);
   }
+  if (RF.arvuti()) $('tavalisedKast').open = true;   // arvutis on ruumi — tavalised kohe lahti
   $('tabid').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) valiVaade(b.dataset.v); });
 
   // ═══ 1. POENIMEKIRI ═══
@@ -687,11 +741,11 @@
     var kog = kgt(r.kogus, r.yhik);
     var lisa = [r.markus, r.ostetud && r.ostetud_kes ? 'ostis ' + r.ostetud_kes : ''].filter(Boolean).join(' · ');
     return '<div class="rida' + (r.ostetud ? ' ostetud' : '') + '" data-id="' + esc(r.id) + '">'
-      + '<button class="linnuke" data-ost="' + esc(r.id) + '" aria-label="' + (r.ostetud ? 'Märgi ostmata' : 'Märgi ostetuks') + '">' + (r.ostetud ? '✓' : '') + '</button>'
+      + '<button class="linnuke" data-ost="' + esc(r.id) + '" aria-label="' + (r.ostetud ? 'Märgi ostmata' : 'Märgi ostetuks') + '">' + (r.ostetud ? '<span>✓</span>' : '') + '</button>'
       + '<div class="sisu" data-muuda="' + esc(r.id) + '"><div class="nimi">' + esc(r.nimi) + (ootel[r.id] ? '<span class="ootel-silt">⏳ ootab saatmist</span>' : '') + '</div>'
       + (lisa ? '<div class="lisa">' + esc(lisa) + '</div>' : '') + '</div>'
       + (kog ? '<div class="kogus" data-muuda="' + esc(r.id) + '">' + esc(kog) + '</div>' : '')
-      + '<button class="kust" data-kust="' + esc(r.id) + '" aria-label="Kustuta ' + esc(r.nimi) + '">🗑</button></div>';
+      + '<button class="kust" data-kust="' + esc(r.id) + '" aria-label="Kustuta ' + esc(r.nimi) + '">' + RF.ikoon('prygi') + '</button></div>';
   }
   // Kustutamine alati kinnitusega (rida kaob kõigi pereliikmete nimekirjast)
   function kinnita(pealkiri, selgitus, nupuTekst, tee) {
@@ -864,7 +918,7 @@
   function nimekiriTekstina() {
     return nahtavad().filter(function (r) { return !r.ostetud; }).map(function (r) { return '• ' + r.nimi + (r.kogus != null || r.yhik ? ' ' + kgt(r.kogus, r.yhik) : '') + (r.markus ? ' (' + r.markus + ')' : ''); }).join('\n');
   }
-  $('jagaNupp').onclick = function () {
+  function jagaNimekirja() {
     var omanik = mina.liige && mina.liige.roll === 'omanik';
     leht('<h3>Jaga</h3>'
       + (omanik ? '<button class="nupp lai" id="jKutse">👪 Kutsu pereliige (kutselink)</button>' : '')
@@ -931,7 +985,14 @@
       };
     });
   }
-  $('pereNupp').onclick = function () { if (mina && mina.liige) perekond(); };
+  $('pereNupp').onclick = function () {
+    if (!mina || !mina.liige) return;
+    RF.menyy(this, [
+      { tekst: 'Pere ja kutse' + (taotlusi ? ' (' + taotlusi + ' ootab)' : ''), ikoon: 'inimesed', tee: perekond },
+      { tekst: 'Jaga nimekirja', ikoon: 'yles', tee: jagaNimekirja },
+      RF.saabAvakuvale() && { tekst: 'Lisa avakuvale', ikoon: 'avakuva', tee: RF.avakuvale }
+    ]);
+  };
   // Admin: kes võivad luua oma köögi + köökide nimekiri (ainult nimi, omanik, liikmete arv — sisu admin ei näe)
   async function adminOsa() {
     var [l, k] = await Promise.all([api('/admin/lubatud'), api('/admin/koogid')]);
@@ -952,8 +1013,7 @@
   function onIos() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
   function onAvakuvalt() { return window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches); }
   function joonistaTeavitus() {
-    $('teavitusNupp').textContent = teavitusSees ? '🔔 Teavitused sees — saad teate, kui keegi lisab' : '🔕 Teavita mind, kui keegi lisab';
-    $('teavitusNupp').style.color = teavitusSees ? 'var(--roheline)' : '';
+    $('teavitusNupp').setAttribute('aria-checked', teavitusSees ? 'true' : 'false');
   }
   async function pereReg() {
     if (!('serviceWorker' in navigator)) return null;

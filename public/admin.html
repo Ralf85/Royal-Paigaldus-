@@ -19,6 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@400..900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/admin.css">
   <link rel="stylesheet" href="/admin-paike.css">
+  <link rel="stylesheet" href="/royalco-family.css">
 </head>
 <body class="teema-tume">
 <div class="app-layout">
@@ -156,19 +157,13 @@
         </div>
       </div>
     </div>
-    <!-- ERAELU vaade: tööandmeid (kokkuvõte, finantsid) siin ei kuvata — ainult eraelu moodulite kaardid -->
-    <div class="eraelu-avaleht" id="eraelu-avaleht" hidden>
-      <div class="eraelu-pealkiri">Eraelu</div>
-      <div class="eraelu-kaardid">
-        <a class="eraelu-kaart" href="/padel-admin" style="--c:#4ADE80"><span class="ek-ikoon">🎾</span><span class="ek-nimi">Padel</span><span class="ek-alam">Mängud, paarid ja maksed</span></a>
-        <a class="eraelu-kaart" href="/pokker" style="--c:#C9A84C"><span class="ek-ikoon">♠</span><span class="ek-nimi">Pokkerikell</span><span class="ek-alam">Turniirikell ja blindid</span></a>
-        <a class="eraelu-kaart" href="/reis-admin" style="--c:#2DD4BF"><span class="ek-ikoon">🌴</span><span class="ek-nimi">Reisiplaan</span><span class="ek-alam">Reisi planeerimine, eelarve ja kulud</span></a>
-        <a class="eraelu-kaart" href="/kulujagaja-admin" style="--c:#2F6B4F"><span class="ek-ikoon">€</span><span class="ek-nimi">Kulujagaja</span><span class="ek-alam">Ühiste kulude jagamine</span></a>
-        <a class="eraelu-kaart" href="/viktoriin?kui=admin" style="--c:#FECA00"><span class="ek-ikoon">?</span><span class="ek-nimi">Viktoriin</span><span class="ek-alam">Koosta ja mängi</span></a>
-        <a class="eraelu-kaart" href="/pere" style="--c:#4ADE80"><span class="ek-ikoon">🛒</span><span class="ek-nimi">Pere köök</span><span class="ek-alam">Ostunimekirjad, koduvarud, menüüd ja retseptid</span></a>
-        <a class="eraelu-kaart" href="/jouluvana-admin" style="--c:#E2434F"><span class="ek-ikoon">🎅</span><span class="ek-nimi">Salajane jõuluvana</span><span class="ek-alam">Kingiloos</span></a>
-      </div>
-    </div>
+    <!-- ERAELU vaade (RoyalCo Family): tööandmeid siin ei kuvata. Päis telefonile ja arvutile; plaadid joonistab royalco-family.js -->
+    <header class="rf-pais kodune rf" data-rf="kodu" id="rf-admin-pais" hidden>
+      <span style="width:14px;flex:none" class="rf-telefonis"></span>
+      <div class="rf-pais-nimi"><b id="rf-admin-pealkiri">Eraelu</b></div>
+      <div class="rf-pais-parem"><button type="button" class="rf-ava" id="rf-admin-ava" aria-haspopup="menu" aria-label="Konto menüü">R</button></div>
+    </header>
+    <div class="eraelu-avaleht rf-kodu rf" id="eraelu-avaleht" hidden></div>
     <!-- INIMESED JA ÕIGUSED — eraldi admini menüüpunkt (Eraelu → Haldus); Eraelu avaleht jääb moodulite jaoks -->
     <div class="inimesed-vaade" id="inimesed-vaade" hidden>
       <div class="eraelu-pealkiri">Inimesed ja õigused</div>
@@ -1666,6 +1661,7 @@
   </div>
 </div>
 <script src="/aipilt.js"></script>
+<script src="/royalco-family.js"></script>
 <script src="/admin-pohi.js"></script>
 <script src="/admin-paike.js"></script>
 <script src="/admin-moodulid.js"></script>

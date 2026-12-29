@@ -2,6 +2,7 @@
 //   <script src="/avakuva-nupp.js" data-moodul="kulujagaja" data-konto="1"></script>
 //   data-moodul: pere | kulujagaja | reis | kell | viktoriin | padel   (vt avakuva.js serveris)
 //   data-konto="1": leht vajab Royal kontot — iPhone'i avakuva äpp küsib esimesel avamisel korra PIN-i.
+//   data-riba="ei": ülemist riba ei joonistata — leht näitab nuppu ise (kutsub window.avakuvaleLisa()); juhis töötab edasi.
 //   data-kui="kjKui": sessionStorage võti, mis ütleb, et leht on avatud töötaja/pereliikme kontoga (lisab ?kui=tootaja).
 //
 //  * Moodul saab oma manifesti (nimi, ikoon, avaleht) — Android/Chrome paigaldab selle eraldi äpina.
@@ -19,6 +20,7 @@
   var nimi = NIMED[moodul];
   var konto = skript.getAttribute('data-konto') === '1';
   var kuiVoti = skript.getAttribute('data-kui');
+  var ilmaRibata = skript.getAttribute('data-riba') === 'ei';
 
   // ── AVAKUVA VÕTI: ikooni aadressis ?avakuva=<võti> → logib selle konto kohe sisse (iPhone'i avakuva äpil on Safarist
   // eraldi mälu, ilma selleta küsitaks PIN-i). Sünkroonne, et lehe enda skript näeks sisselogimist kohe.
@@ -193,6 +195,7 @@
     if (sunni) { lisa(); }
     var vaike = peidetiNyyd || avakuval || (!sunni && Date.now() - peidus < 30 * 864e5);   // avakuva äpi sees alati väike   // peidetud riba = väike nupp (ligipääs jääb alles)
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    if (ilmaRibata) return;
     if (vaike) {
       var v = document.createElement('div'); v.id = 'avakuva-riba'; v.className = 'vaike';
       v.innerHTML = '<button type="button" class="lisa">📲 ' + (avakuval ? 'Oma ikoon avakuvale' : 'Lisa avakuvale') + '</button>';

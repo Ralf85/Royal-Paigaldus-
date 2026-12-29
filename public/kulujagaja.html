@@ -1,33 +1,36 @@
 <!DOCTYPE html>
-<html lang="et">
+<html lang="et" class="rf-leht">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#1F4D3A">
+<meta name="theme-color" content="#04211f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Kulujagaja</title>
+<link rel="stylesheet" href="/royalco-family.css">
 <style>
   * { box-sizing:border-box; margin:0; padding:0; }
+  /* RoyalCo Family tume alus. --p = nupu/pinna värv (valge tekst peal), --pt = pehme pind, --ph = tekst ja ikoonid tumedal.
+     Ürituse värviteema (mets/meri/liiv/oo) muudab ainult rõhuvärvi, alus on kõigil sama. */
   :root {
-    --p:#1F4D3A; --p2:#2C6A50; --pt:#E8F0EA; --aktsent:#B08D57; --aktsent2:#D9BE8C;
-    --bg:#FBF8F1; --kaart:#FFFFFF; --tekst:#1E2521; --hall:#6A716C; --piir:#E7E1D4; --hele:#F4EFE4;
-    --pluss:#2C6A50; --miinus:#9C3D2E; --r:18px;
+    --p:#0b7c5d; --p2:#139a75; --pt:#11352f; --ph:#7fe3c0; --k1:#04211f; --k2:#1b8a79; --aktsent:#a9803f; --aktsent2:#e3c284;
+    --bg:#0a0f15; --kaart:#111920; --valja:#18222a; --tekst:#eef2f1; --hall:#a5b0b7; --piir:rgba(255,255,255,.11); --hele:#1a252d;
+    --pluss:#6fe0b4; --miinus:#ff9c8f; --r:16px;
   }
-  body[data-teema="meri"] { --p:#1D4E6B; --p2:#2A6F96; --pt:#E6F0F6; --aktsent:#D08C4F; --aktsent2:#EFC39A; --bg:#F7FAFB; --hele:#EAF2F5; }
-  body[data-teema="liiv"] { --p:#7A4E2D; --p2:#9C6A42; --pt:#F5ECE2; --aktsent:#2F7A78; --aktsent2:#8CC9C4; --bg:#FCF7F0; --hele:#F5EADC; }
-  body[data-teema="oo"] { --p:#2B2F4E; --p2:#454B7A; --pt:#ECEDF6; --aktsent:#C6A14B; --aktsent2:#E5CF8F; --bg:#F8F7FB; --hele:#EDECF4; }
+  body[data-teema="meri"] { --p:#1f6f9f; --p2:#2c8ac2; --pt:#12303f; --ph:#9fdcfa; --k1:#06223a; --k2:#1a78b2; --m:#9fdcfa; --mb:#1f6f9f; }
+  body[data-teema="liiv"] { --p:#955c2e; --p2:#b6743d; --pt:#33261b; --ph:#f4c08d; --k1:#2a1a10; --k2:#9b6233; --aktsent:#23807d; --aktsent2:#8cc9c4; --m:#f4c08d; --mb:#955c2e; }
+  body[data-teema="oo"] { --p:#5359a5; --p2:#6d74c9; --pt:#22264a; --ph:#b9bffc; --k1:#14172e; --k2:#434a93; --aktsent:#9c7a2e; --aktsent2:#e5cf8f; --m:#b9bffc; --mb:#5359a5; }
   html { -webkit-text-size-adjust:100%; }
-  body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--tekst); line-height:1.45; min-height:100vh; padding-bottom:calc(84px + env(safe-area-inset-bottom)); }
+  body { font-family:var(--rf-kiri); background:var(--bg); color:var(--tekst); line-height:1.45; min-height:100vh; padding-bottom:calc(84px + env(safe-area-inset-bottom)); }
   button, input, select, textarea { font:inherit; color:inherit; }
   button { cursor:pointer; }
   [hidden] { display:none !important; }
   .lai { max-width:1040px; margin:0 auto; padding:0 16px; }
 
   /* Kaanepilt */
-  .kaas { position:relative; height:210px; background:var(--p); background-size:cover; background-position:center; color:#fff; overflow:hidden; }
-  .kaas.muster { background-image:radial-gradient(circle at 18% 120%, rgba(255,255,255,.10) 0 90px, transparent 91px), radial-gradient(circle at 85% -20%, rgba(255,255,255,.08) 0 140px, transparent 141px), linear-gradient(135deg, var(--p) 0%, var(--p2) 100%); }
+  .kaas { position:relative; height:178px; background:var(--k1); background-size:cover; background-position:center; color:#fff; overflow:hidden; }
+  .kaas.muster { background-image:radial-gradient(90% 150% at 80% -30%, var(--k2) 0%, transparent 70%), linear-gradient(var(--k1), var(--k1)); }
   .kaas::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.05) 30%, rgba(0,0,0,.55) 100%); }
   /* Pildiga kaas: kõrgem, et pilt (nt talu) mahuks ära; tume ainult ülaserv (nupud) ja alaserv (nimi) */
   .kaas.foto { height:clamp(210px, 58vw, 260px); }
@@ -38,15 +41,16 @@
   .kaas .sisu { position:absolute; left:0; right:0; bottom:0; z-index:1; padding:0 16px 34px; max-width:1040px; margin:0 auto; }
   .kaas .ylal { position:absolute; top:calc(12px + env(safe-area-inset-top)); left:16px; right:16px; z-index:3; display:flex; justify-content:space-between; gap:8px; }
   .kaas label.kiip { cursor:pointer; }
-  .kaas h1 { font-size:28px; line-height:1.1; letter-spacing:-.5px; font-family:Georgia,"Times New Roman",serif; font-weight:700; }
+  .kaas h1 { font-size:28px; line-height:1.1; letter-spacing:-.5px; font-family:var(--rf-serif); font-weight:700; }
   .kaas .meta { margin-top:6px; font-size:14px; opacity:.92; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .kaas .ylal .kiip { min-height:44px; padding:0 14px; font-size:14px; background:rgba(6,16,20,.5); }
   .kiip { display:inline-flex; align-items:center; gap:5px; border-radius:999px; padding:3px 10px; font-size:12px; font-weight:700; background:rgba(255,255,255,.18); backdrop-filter:blur(6px); color:#fff; border:1px solid rgba(255,255,255,.25); }
   .kiip.kuld { background:var(--aktsent); border-color:var(--aktsent); }
   .kaas a.kiip { text-decoration:none; }
   .ornament { position:absolute; right:-10px; top:30px; z-index:0; opacity:.16; font-size:150px; line-height:1; color:#fff; pointer-events:none; }
 
   /* Saldokaart */
-  .saldo { margin-top:-22px; position:relative; z-index:2; background:var(--kaart); border-radius:20px; padding:14px 16px; box-shadow:0 10px 30px rgba(30,37,33,.10); border:1px solid var(--piir); }
+  .saldo { margin-top:-22px; position:relative; z-index:2; background:var(--kaart); border-radius:20px; padding:14px 16px; box-shadow:0 10px 30px rgba(0,0,0,.35); border:1px solid var(--piir); }
   .saldo .silt { font-size:12px; font-weight:700; color:var(--hall); text-transform:uppercase; letter-spacing:.5px; display:flex; align-items:center; gap:8px; }
   .saldo .tulemus { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-top:6px; }
   .saldo .suund { font-size:19px; font-weight:800; }
@@ -59,7 +63,7 @@
 
   .vahelehed { display:grid; gap:4px; margin:14px 0 12px; background:var(--hele); border-radius:14px; padding:4px; }
   .vahelehed button { min-width:0; border:none; background:transparent; border-radius:11px; padding:10px 4px; font-weight:800; font-size:15px; color:var(--hall); white-space:nowrap; display:flex; align-items:center; justify-content:center; gap:5px; min-height:44px; }
-  .vahelehed button.aktiivne { background:var(--kaart); color:var(--p); box-shadow:0 1px 4px rgba(30,37,33,.12); }
+  .vahelehed button.aktiivne { background:var(--pt); color:#fff; box-shadow:0 1px 4px rgba(0,0,0,.4); }
   .vahelehed button .arv { display:inline-block; background:var(--aktsent); color:#fff; border-radius:99px; font-size:11px; padding:1px 6px; line-height:1.4; }
 
   .ruudustik { display:grid; grid-template-columns:1fr; gap:16px; }
@@ -72,8 +76,8 @@
     .kaas.foto + .lai .saldo { margin-top:-30px; }
   }
   .sektsioon { margin-bottom:16px; }
-  .sektsioon > h2 { font-size:18px; margin:4px 2px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
-  .sektsioon > h2 small { font-size:13px; font-weight:600; color:var(--hall); }
+  .sektsioon > h2 { font-family:var(--rf-serif); font-weight:650; color:var(--rf-kreem); font-size:21px; margin:4px 2px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .sektsioon > h2 small { font-family:var(--rf-kiri); font-size:14px; font-weight:600; color:var(--hall); }
   .kaart { background:var(--kaart); border:1px solid var(--piir); border-radius:var(--r); padding:16px; }
   .kaart + .kaart { margin-top:10px; }
   .hall { color:var(--hall); font-size:13px; }
@@ -92,7 +96,7 @@
   .iban { margin-top:6px; font-size:13px; background:var(--hele); border-radius:10px; padding:8px 10px; display:flex; justify-content:space-between; gap:8px; align-items:center; }
   .iban code { font-family:ui-monospace,Menlo,monospace; font-size:13px; letter-spacing:.3px; word-break:break-all; }
   .silt-olek { display:inline-block; font-size:11px; font-weight:800; padding:2px 8px; border-radius:99px; background:var(--hele); color:var(--hall); }
-  .silt-olek.roh { background:#E3F0E7; color:var(--pluss); } .silt-olek.kuld { background:#F6EEDD; color:#80632F; }
+  .silt-olek.roh { background:rgba(111,224,180,.14); color:var(--pluss); } .silt-olek.kuld { background:rgba(227,194,132,.15); color:#f0cf95; }
 
   /* Kulud */
   .paev { font-size:12px; font-weight:800; color:var(--hall); text-transform:uppercase; letter-spacing:.6px; margin:14px 4px 6px; }
@@ -107,7 +111,7 @@
   .ava { width:40px; height:40px; border-radius:50%; flex:0 0 40px; display:inline-flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:14px; background:var(--c, var(--p)); box-shadow:inset 0 0 0 2px rgba(255,255,255,.35); }
   .ava.pilt { background-size:cover; background-position:center; color:transparent; }
   .rk .ava.muuda { cursor:pointer; position:relative; }
-  .rk .ava.muuda::after { content:'📷'; position:absolute; right:-4px; bottom:-4px; font-size:13px; background:#fff; border-radius:50%; width:20px; height:20px; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,.25); color:initial; }
+  .rk .ava.muuda::after { content:'📷'; position:absolute; right:-4px; bottom:-4px; font-size:13px; background:var(--valja); border-radius:50%; width:20px; height:20px; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,.25); color:initial; }
   .rk .ava { width:48px; height:48px; flex-basis:48px; font-size:16px; }
   .ava[data-suur] { cursor:zoom-in; }
   .laud-asi { display:flex; gap:12px; align-items:flex-start; padding:12px 0; border-top:1px solid var(--hele); }
@@ -116,15 +120,15 @@
   .laud-asi .info { flex:1; min-width:0; }
   .laud-asi .nm { font-weight:700; font-size:16px; }
   .laud-asi .toojad { display:flex; gap:5px; flex-wrap:wrap; margin-top:5px; }
-  .laud-asi .tooja { display:inline-flex; align-items:center; gap:5px; background:var(--pt); color:var(--p); border-radius:999px; padding:3px 10px 3px 3px; font-size:13px; font-weight:700; }
+  .laud-asi .tooja { display:inline-flex; align-items:center; gap:5px; background:var(--pt); color:var(--ph); border-radius:999px; padding:3px 10px 3px 3px; font-size:13px; font-weight:700; }
   .laud-asi .tooja.mina { background:var(--p); color:#fff; }
-  .laud-asi .vaja { display:inline-block; margin-top:5px; font-size:12px; font-weight:800; color:#8A5A12; background:#FBF0D9; border-radius:99px; padding:2px 9px; }
+  .laud-asi .vaja { display:inline-block; margin-top:5px; font-size:12px; font-weight:800; color:#f0cf95; background:rgba(227,194,132,.15); border-radius:99px; padding:2px 9px; }
   .laud-asi .tegevus { display:flex; flex-direction:column; gap:5px; align-items:flex-end; }
   .laud-riba { height:10px; background:var(--hele); border-radius:99px; overflow:hidden; margin:8px 0 4px; }
   .laud-riba i { display:block; height:100%; background:linear-gradient(90deg, var(--aktsent), var(--p2)); border-radius:99px; }
   .laud-pea .lp-rida { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
   .laud-filtrid { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
-  .laud-filtrid button { border:1.5px solid var(--piir); background:#fff; border-radius:999px; padding:7px 12px; font-size:14px; font-weight:700; color:var(--hall); min-height:38px; }
+  .laud-filtrid button { border:1.5px solid var(--piir); background:var(--valja); border-radius:999px; padding:7px 12px; font-size:14px; font-weight:700; color:var(--hall); min-height:44px; }
   .laud-filtrid button span { opacity:.65; font-weight:800; }
   .laud-filtrid button.valitud { background:var(--p); border-color:var(--p); color:#fff; }
   .laud-filtrid button.valitud span { opacity:.85; }
@@ -136,27 +140,27 @@
   .lr .info { flex:1; min-width:0; }
   .lr .nm { font-weight:700; font-size:15px; line-height:1.3; }
   .lr .ol { font-size:13px; color:var(--hall); line-height:1.35; margin-top:1px; }
-  .lr .vaja-t { color:#8A5A12; font-weight:700; }
+  .lr .vaja-t { color:#f0cf95; font-weight:700; }
   .lr .tg { display:flex; gap:6px; align-items:center; flex:0 0 auto; }
-  .lr .tg .nupp { min-height:38px; }
+  .lr .tg .nupp { min-height:44px; }
   .lr .lisa-tg { padding:6px 10px; font-size:18px; line-height:1; }
-  .rea-nupp { width:100%; display:flex; align-items:center; gap:10px; border:1.5px solid var(--piir); background:#fff; border-radius:12px; padding:11px 12px; margin-top:8px; text-align:left; min-height:48px; }
+  .rea-nupp { width:100%; display:flex; align-items:center; gap:10px; border:1.5px solid var(--piir); background:var(--valja); border-radius:12px; padding:11px 12px; margin-top:8px; text-align:left; min-height:48px; }
   .rea-nupp .rn-silt { font-size:13px; font-weight:800; color:var(--hall); flex:0 0 auto; }
   .rea-nupp .rn-tekst { flex:1; min-width:0; font-weight:700; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .rea-nupp .rn-nool { font-size:13px; font-weight:700; color:var(--p); flex:0 0 auto; }
-  .markus a { color:var(--p); font-weight:700; }
-  .kv-det { margin-top:12px; border:1.5px solid var(--piir); border-radius:12px; padding:0 12px; background:#fff; }
-  .kv-det > summary { padding:12px 0; font-weight:800; cursor:pointer; list-style:none; font-size:14px; }
+  .rea-nupp .rn-nool { font-size:13px; font-weight:700; color:var(--ph); flex:0 0 auto; }
+  .markus a { color:var(--ph); font-weight:700; }
+  .kv-det { margin-top:12px; border:1.5px solid var(--piir); border-radius:12px; padding:0 12px; background:var(--valja); }
+  .kv-det > summary { padding:14px 0; font-weight:800; cursor:pointer; list-style:none; font-size:14px; }
   .kv-det > summary::-webkit-details-marker { display:none; }
   .kv-det > summary::after { content:' ▾'; color:var(--hall); }
   .kv-det[open] > summary::after { content:' ▴'; }
-  .kp-nupp { position:relative; display:flex; justify-content:space-between; align-items:center; border:1.5px solid var(--piir); border-radius:12px; padding:12px; font-size:16px; font-weight:700; background:#fff; cursor:pointer; }
+  .kp-nupp { position:relative; display:flex; justify-content:space-between; align-items:center; border:1.5px solid var(--piir); border-radius:12px; padding:12px; font-size:16px; font-weight:700; background:var(--valja); cursor:pointer; }
   .kp-nupp input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; border:none; padding:0; }
   .ajalugu .a > div:first-child { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
   .katid { display:flex; gap:6px; flex-wrap:wrap; }
-  .katid button { border:1.5px solid var(--piir); background:#fff; border-radius:999px; padding:7px 11px; font-size:14px; font-weight:700; color:var(--hall); }
+  .katid button { border:1.5px solid var(--piir); background:var(--valja); border-radius:999px; padding:7px 11px; font-size:14px; font-weight:700; color:var(--hall); }
   .katid button.valitud { border-color:var(--p); background:var(--p); color:#fff; }
-  .katid button.arvatud { border-style:dashed; border-color:var(--p2); color:var(--p); }
+  .katid button.arvatud { border-style:dashed; border-color:var(--ph); color:var(--ph); }
   .kokkuvote .kr { display:grid; grid-template-columns:28px 1fr auto; gap:4px 10px; align-items:center; padding:6px 0; }
   .kokkuvote .kr .ik { font-size:20px; text-align:center; }
   .kokkuvote .kr .nm { font-weight:700; font-size:14px; }
@@ -182,55 +186,55 @@
   .pluss { color:var(--pluss); } .miinus { color:var(--miinus); }
 
   /* Nupud */
-  .nupp { border:1.5px solid var(--piir); background:var(--kaart); border-radius:12px; padding:10px 14px; font-weight:700; font-size:14px; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:42px; text-decoration:none; color:var(--tekst); }
+  .nupp { border:1.5px solid var(--piir); background:var(--kaart); border-radius:12px; padding:10px 14px; font-weight:700; font-size:15px; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:46px; text-decoration:none; color:var(--tekst); }
   .nupp.pea { background:var(--p); border-color:var(--p); color:#fff; }
   .nupp.kuld { background:var(--aktsent); border-color:var(--aktsent); color:#fff; }
-  .nupp.ohtlik { color:var(--miinus); border-color:#EBCFC9; }
-  .nupp.vaike { min-height:34px; padding:6px 10px; font-size:13px; border-radius:10px; }
+  .nupp.ohtlik { color:var(--miinus); border-color:rgba(255,156,143,.4); }
+  .nupp.vaike { min-height:44px; padding:6px 12px; font-size:14px; border-radius:10px; }
   .nupp.lai { width:100%; }
   .nupp:disabled { opacity:.45; cursor:not-allowed; }
-  .fab { position:fixed; z-index:30; right:16px; bottom:calc(14px + env(safe-area-inset-bottom)); background:var(--p); color:#fff; border:1.5px solid rgba(255,255,255,.35); border-radius:999px; padding:0 22px; height:50px; font-size:16px; font-weight:800; box-shadow:0 4px 14px rgba(31,77,58,.28); display:flex; align-items:center; gap:8px; }
+  .fab { position:fixed; z-index:30; right:16px; bottom:calc(14px + env(safe-area-inset-bottom)); background:var(--p); color:#fff; border:1.5px solid rgba(255,255,255,.35); border-radius:999px; padding:0 22px; height:50px; font-size:16px; font-weight:800; box-shadow:0 4px 14px rgba(0,0,0,.45); display:flex; align-items:center; gap:8px; }
   @media (max-width:520px) { .fab { left:16px; right:16px; justify-content:center; } }
   @media (max-width:899px) { body:not([data-vl="kulud"]) .fab { display:none; } }
 
   /* Lehed (sheet) */
-  .kate { position:fixed; inset:0; background:rgba(20,26,22,.48); z-index:50; display:flex; align-items:flex-end; justify-content:center; animation:tule .15s ease; }
+  .kate { position:fixed; inset:0; background:rgba(2,6,9,.62); z-index:50; display:flex; align-items:flex-end; justify-content:center; animation:tule .15s ease; }
   @keyframes tule { from { opacity:0; } }
-  .leht { background:var(--bg); width:100%; max-width:620px; max-height:94vh; overflow-y:auto; border-radius:24px 24px 0 0; padding:18px 18px calc(18px + env(safe-area-inset-bottom)); animation:yles .2s ease; -webkit-overflow-scrolling:touch; }
+  .leht { background:#121b22; width:100%; max-width:620px; max-height:94vh; max-height:94dvh; overflow-y:auto; border-radius:24px 24px 0 0; padding:18px 18px calc(18px + env(safe-area-inset-bottom)); animation:yles .2s ease; -webkit-overflow-scrolling:touch; }
   @keyframes yles { from { transform:translateY(30px); } }
   @media (min-width:700px) { .kate { align-items:center; } .leht { border-radius:24px; max-height:90vh; } }
   .leht .pea-rida { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px; }
-  .leht h3 { font-size:20px; }
-  .sulge { border:none; background:var(--hele); width:36px; height:36px; border-radius:50%; font-size:18px; flex:0 0 36px; }
+  .leht h3 { font-size:21px; font-family:var(--rf-serif); font-weight:650; color:var(--rf-kreem); }
+  .sulge { border:none; background:var(--hele); width:44px; height:44px; border-radius:50%; font-size:18px; flex:0 0 44px; }
   .vali { margin-bottom:12px; }
   .vali > label { display:block; font-size:13px; font-weight:700; color:var(--hall); margin-bottom:5px; }
-  .vali input, .vali select, .vali textarea { width:100%; border:1.5px solid var(--piir); border-radius:12px; padding:12px; font-size:16px; background:#fff; outline:none; }
-  .vali input:focus, .vali select:focus { border-color:var(--p2); }
+  .vali input, .vali select, .vali textarea { width:100%; border:1.5px solid var(--piir); border-radius:12px; padding:12px; font-size:16px; background:var(--valja); outline:none; }
+  .vali input:focus, .vali select:focus { border-color:var(--ph); }
   .vali.suur input { font-size:30px; font-weight:800; padding:10px 12px; font-variant-numeric:tabular-nums; }
   .kaks { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .markus { font-size:13px; color:var(--hall); margin-top:4px; }
   .markus b { color:var(--tekst); }
-  .viga { background:#FBECE9; color:var(--miinus); border-radius:12px; padding:10px 12px; font-size:14px; font-weight:600; margin:8px 0; }
-  .hoiatus { background:#FBF3E2; color:#7A5A22; border-radius:12px; padding:10px 12px; font-size:14px; margin:8px 0; }
-  .ok { background:#E6F2EA; color:var(--pluss); border-radius:12px; padding:10px 12px; font-size:14px; font-weight:600; margin:8px 0; }
-  .suurnupp { width:100%; border:2px solid var(--piir); background:#fff; border-radius:16px; padding:14px; font-size:16px; font-weight:800; text-align:left; display:flex; gap:10px; align-items:center; }
-  .suurnupp.valitud { border-color:var(--p); background:var(--pt); color:var(--p); }
+  .viga { background:rgba(255,130,115,.13); color:var(--miinus); border-radius:12px; padding:10px 12px; font-size:14px; font-weight:600; margin:8px 0; }
+  .hoiatus { background:rgba(227,194,132,.13); color:#f0cf95; border-radius:12px; padding:10px 12px; font-size:14px; margin:8px 0; }
+  .ok { background:rgba(111,224,180,.13); color:var(--pluss); border-radius:12px; padding:10px 12px; font-size:14px; font-weight:600; margin:8px 0; }
+  .suurnupp { width:100%; border:2px solid var(--piir); background:var(--valja); border-radius:16px; padding:14px; font-size:16px; font-weight:800; text-align:left; display:flex; gap:10px; align-items:center; }
+  .suurnupp.valitud { border-color:var(--p); background:var(--pt); color:var(--ph); }
   .suurnupp .lk { font-size:22px; }
   .viisid { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
-  .viisid button { border:1.5px solid var(--piir); background:#fff; border-radius:999px; padding:8px 12px; font-size:13px; font-weight:700; color:var(--hall); }
+  .viisid button { border:1.5px solid var(--piir); background:var(--valja); border-radius:999px; padding:8px 12px; font-size:14px; min-height:44px; font-weight:700; color:var(--hall); }
   .viisid button.valitud { border-color:var(--p); background:var(--p); color:#fff; }
   .kiibid { display:flex; gap:6px; flex-wrap:wrap; }
-  .kiibid button { border:1.5px solid var(--piir); background:#fff; border-radius:999px; padding:7px 12px 7px 7px; font-size:14px; font-weight:700; display:inline-flex; gap:7px; align-items:center; color:var(--hall); }
-  .kiibid button.valitud { border-color:var(--p); color:var(--p); background:var(--pt); }
+  .kiibid button { border:1.5px solid var(--piir); background:var(--valja); border-radius:999px; padding:7px 12px 7px 7px; font-size:14px; font-weight:700; display:inline-flex; gap:7px; align-items:center; color:var(--hall); }
+  .kiibid button.valitud { border-color:var(--p); color:var(--ph); background:var(--pt); }
   .kiibid button .ava.v { opacity:.45; } .kiibid button.valitud .ava.v { opacity:1; }
   .osarida { display:flex; align-items:center; gap:10px; padding:6px 0; }
   .osarida .n { flex:1; font-weight:700; display:flex; align-items:center; gap:8px; min-width:0; }
   .osarida input { width:110px; border:1.5px solid var(--piir); border-radius:10px; padding:9px; font-size:16px; text-align:right; }
-  .eelvaade { background:#fff; border:1px solid var(--piir); border-radius:14px; padding:10px 12px; margin:10px 0; }
+  .eelvaade { background:var(--valja); border:1px solid var(--piir); border-radius:14px; padding:10px 12px; margin:10px 0; }
   .eelvaade .r { display:flex; justify-content:space-between; gap:8px; padding:4px 0; font-size:14px; }
   .eelvaade .r b { font-variant-numeric:tabular-nums; }
   .eelvaade .k { border-top:1px dashed var(--piir); margin-top:4px; padding-top:6px; font-weight:800; }
-  .rahakotti { background:var(--pt); color:var(--p); border-radius:12px; padding:9px 12px; font-size:14px; font-weight:600; margin-top:6px; display:flex; gap:8px; align-items:center; }
+  .rahakotti { background:var(--pt); color:var(--ph); border-radius:12px; padding:9px 12px; font-size:14px; font-weight:600; margin-top:6px; display:flex; gap:8px; align-items:center; }
   .tsekk { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .tsekk img { width:56px; height:56px; object-fit:cover; border-radius:10px; border:1px solid var(--piir); }
   input.lukus { background:rgba(127,127,127,.08); }
@@ -244,7 +248,7 @@
   .toode.maha .tn, .toode.maha .ts { opacity:.5; }
   .tooted .kokku-r { display:flex; justify-content:space-between; gap:8px; border-top:2px solid var(--piir); padding-top:8px; margin-top:4px; font-weight:800; }
   .tooted-avalik .detail-r span:first-child { color:var(--tekst); }
-  .salvesta { position:sticky; bottom:calc(-18px - env(safe-area-inset-bottom)); background:var(--bg); padding:10px 0 calc(8px + env(safe-area-inset-bottom)); margin-top:10px; box-shadow:0 -8px 12px -8px rgba(30,37,33,.12); z-index:2; }
+  .salvesta { position:sticky; bottom:calc(-18px - env(safe-area-inset-bottom)); background:#121b22; padding:10px 0 calc(8px + env(safe-area-inset-bottom)); margin-top:10px; box-shadow:0 -8px 12px -8px rgba(0,0,0,.4); z-index:2; }
   .salvesta .nupp { min-height:52px; font-size:17px; }
   .detail-r { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--hele); font-size:15px; }
   .detail-r:first-child { border-top:none; }
@@ -252,9 +256,9 @@
   .ajalugu { font-size:13px; }
   .ajalugu .a { padding:8px 0; border-top:1px solid var(--hele); }
   .ajalugu .a .aeg { color:var(--hall); font-size:12px; }
-  .teade { background:linear-gradient(135deg, #FFF9EC, #F6EEDD); border:1px solid #EAD9B5; border-radius:16px; padding:14px; margin-top:12px; }
+  .teade { background:rgba(227,194,132,.10); border:1px solid rgba(227,194,132,.35); border-radius:16px; padding:14px; margin-top:12px; }
   .teade pre { white-space:pre-wrap; font:inherit; font-size:14px; margin-top:6px; }
-  .ootel { background:#FFF7E8; border:1px solid #F0DDB4; border-radius:16px; padding:12px 14px; margin-top:12px; }
+  .ootel { background:rgba(227,194,132,.10); border:1px solid rgba(227,194,132,.35); border-radius:16px; padding:12px 14px; margin-top:12px; }
   .ootel .r { display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:6px 0; }
 
   /* Haldus */
@@ -267,7 +271,7 @@
   .inim .r1 { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .inim .r1 .n { font-weight:700; flex:1; min-width:120px; }
   .inim .r2 { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
-  .inim select { border:1.5px solid var(--piir); border-radius:10px; padding:6px 8px; font-size:14px; background:#fff; max-width:200px; }
+  .inim select { border:1.5px solid var(--piir); border-radius:10px; padding:6px 8px; font-size:14px; background:var(--valja); max-width:200px; }
 
   /* Sissepääs */
   .sisse { min-height:100vh; display:flex; flex-direction:column; }
@@ -276,14 +280,30 @@
   .laadib { display:flex; align-items:center; justify-content:center; min-height:60vh; color:var(--hall); gap:10px; }
   .keerleja { width:22px; height:22px; border:3px solid var(--piir); border-top-color:var(--p); border-radius:50%; animation:keer .8s linear infinite; }
   @keyframes keer { to { transform:rotate(360deg); } }
-  #toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(92px + env(safe-area-inset-bottom)); background:#1E2521; color:#fff; padding:11px 18px; border-radius:12px; font-weight:600; z-index:90; max-width:92vw; text-align:center; }
+  #toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(92px + env(safe-area-inset-bottom)); background:#25323b; color:#fff; padding:11px 18px; border-radius:12px; font-weight:600; z-index:90; max-width:92vw; text-align:center; }
   .nimekiri .e { display:flex; align-items:center; gap:12px; padding:14px; background:var(--kaart); border:1px solid var(--piir); border-radius:16px; margin-bottom:10px; text-decoration:none; color:inherit; }
-  .nimekiri .e .pilt { width:62px; height:62px; border-radius:14px; background:linear-gradient(135deg,var(--p),var(--p2)); background-size:cover; background-position:center; flex:0 0 62px; }
+  .nimekiri .e .pilt { width:62px; height:62px; border-radius:14px; background:radial-gradient(90% 130% at 80% -10%, var(--k2), transparent 75%), var(--k1); background-size:cover; background-position:center; flex:0 0 62px; }
+
+  /* ── RoyalCo Family: ürituste loend ── */
+  body.nimekiri { padding-bottom:0; }
+  .nimekiri .e { min-height:76px; box-sizing:border-box; padding:10px 14px 10px 10px; } .nimekiri .e .pilt { width:56px; height:56px; flex-basis:56px; display:flex; align-items:center; justify-content:center; color:var(--ph); }
+  .nimekiri .e b { font-family:var(--rf-serif); font-weight:650; font-size:19px; color:var(--rf-kreem); }
+  #uusKast { display:none; }
+  .kj-uus-pea { display:none; }
+  .fab { background:var(--p); left:14px; right:14px; justify-content:center; height:54px; border-radius:14px; border-color:transparent; }
+  @media (min-width:1000px) {
+    body.rf-koos .fab { left:auto; right:28px; bottom:24px; padding:0 28px; }
+    .kj-ruut { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.08fr); gap:26px; align-items:start; }
+    #uusKast { display:block; } #uusNuppAll { display:none; }
+    .nimekiri-lai { max-width:1340px; }
+    .kaas { height:220px; }
+  }
 </style>
 <!-- avakuva-nupp.js enne lehe skripti: avakuvaNupp() vajab window.avakuvaOmaApp -->
-<script src="/avakuva-nupp.js" data-moodul="kulujagaja" data-konto="1" data-kui="kjKui"></script>
+<script src="/avakuva-nupp.js" data-moodul="kulujagaja" data-konto="1" data-kui="kjKui" data-riba="ei"></script>
+<script src="/royalco-family.js"></script>
 </head>
-<body data-teema="mets">
+<body class="rf rf-keha" data-rf="kulujagaja" data-teema="mets">
 <div id="app"><div class="laadib"><div class="keerleja"></div>Laadin…</div></div>
 <div id="toast" hidden></div>
 <script src="/kulujagaja-arvutus.js"></script>
@@ -387,42 +407,58 @@ function laeTsekkYles(kuluId, fail) {
 }
 
 // ══ ADMIN: ÜRITUSTE NIMEKIRI ═══════════════════════════════════════════════
+var kontoNimi = '';
 function nimekiri() {
   document.title = 'Kulujagaja';
   api('/admin/yritused').then(function (d) {
     if (!d.ok) { app.innerHTML = '<div class="lai"><div class="viga" style="margin-top:20px">' + esc(d.veateade) + '</div></div>'; return; }
-    var h = '<div class="kaas muster" style="height:170px"><div class="ylal"><a class="kiip" href="' + (KUI_TOOTAJA ? '/tootaja' : '/admin') + '">← ' + (KUI_TOOTAJA ? 'Avaleht' : 'Admin') + '</a></div><div class="ornament">❦</div><div class="sisu"><h1>Kulujagaja</h1><div class="meta">Jõulud, reisid ja sõprade ühised kulud</div></div></div>';
-    h += '<div class="lai" style="margin-top:18px"><div class="ruudustik"><div>';
-    h += '<div class="sektsioon"><h2>Üritused</h2><div class="nimekiri">';
-    if (!d.yritused.length) h += '<div class="kaart tyhi"><span class="ik">🎄</span>Ühtegi üritust veel pole. Loo esimene allpool.</div>';
+    document.body.classList.add('nimekiri');
+    var ik = RF.ikoon, avatud = d.yritused.length;
+    var h = '<header class="rf-pais moodul"><a class="rf-tagasi" data-kodu href="' + (KUI_TOOTAJA ? '/tootaja' : '/admin') + '" aria-label="Eraelu avaleht">' + ik('tagasi') + '<span>Eraelu</span></a>' + ik('kulujagaja')
+      + '<div class="rf-pais-nimi"><b>Kulujagaja</b></div><div class="rf-pais-parem"><button type="button" class="rf-nupp" data-avakuva>' + ik('avakuva') + 'Lisa avakuvale</button>'
+      + (RF.saabAvakuvale() ? '<button type="button" class="rf-ruut rf-ainult-telefon" id="kj-menyy" aria-label="Menüü" aria-haspopup="menu">' + ik('rohkem') + '</button>' : '') + '<a class="rf-ava" hidden></a></div></header>';
+    h += '<main class="rf-sisu nimekiri-lai"><section class="rf-banner rf-pind"><div><h1>Kulujagaja</h1><p>Ühised kulud</p></div><span class="rf-vahe"></span><button type="button" class="rf-nupp pea" data-uus>' + ik('pluss') + 'Uus üritus</button></section>';
+    h += '<div class="kj-ruut"><section><h2 class="rf-h2">Üritused</h2><div class="nimekiri">';
+    if (!avatud) h += '<div class="rf-kaart rf-tyhi">' + ik('rahakott') + '<b>Ühtegi aktiivset üritust pole</b>Loo uus üritus, et jagada kulusid osalejatega.</div>';
     d.yritused.forEach(function (y) {
-      h += '<a class="e" href="/kulujagaja/' + y.id + '"><div class="pilt" style="' + (y.kaas_url ? 'background-image:url(' + esc(y.kaas_url) + ')' : '') + '"></div><div style="flex:1;min-width:0"><b style="font-size:17px">' + esc(y.nimi) + '</b><div class="hall">' +
-        esc((y.algus ? lyhikp(y.algus) + (y.lopp ? ' – ' + lyhikp(y.lopp) : '') + ' · ' : '') + y.inimesi + ' osalejat · ' + eur(y.kokku)) + '</div></div><span class="silt-olek ' + (y.olek === 'avatud' ? 'roh' : 'kuld') + '">' + (y.olek === 'avatud' ? 'Avatud' : 'Lõpetatud') + '</span></a>';
+      h += '<a class="e" href="/kulujagaja/' + y.id + '"><div class="pilt" style="' + (y.kaas_url ? 'background-image:url(' + esc(cl(y.kaas_url, 'c_fill,g_auto,w_160,h_160,q_auto,f_auto')) + ')' : '') + '">' + (y.kaas_url ? '' : ik('kulujagaja')) + '</div><div style="flex:1;min-width:0"><b>' + esc(y.nimi) + '</b><div class="hall" style="font-size:14px">' +
+        esc((y.algus ? lyhikp(y.algus) + (y.lopp ? ' – ' + lyhikp(y.lopp) : '') + ' · ' : '') + y.inimesi + ' osalejat · ' + eur(y.kokku)) + '</div></div>' + (y.olek === 'avatud' ? '' : '<span class="silt-olek kuld">Lõpetatud</span>') + ik('edasi') + '</a>';
     });
+    h += '</div>';
     if (d.ajalugu && d.ajalugu.length) {
-      h += '<details class="haldus" style="margin-top:6px"><summary>🗄 Ajalugu (' + d.ajalugu.length + ')</summary><div class="sisu">';
+      h += '<details class="rf-voldik"><summary>' + ik('ajalugu') + 'Ajalugu (' + d.ajalugu.length + ')' + ik('alla') + '</summary><div>';
       d.ajalugu.forEach(function (y) {
         h += '<div class="inim"><div class="r1"><a class="n" href="/kulujagaja/' + y.id + '" style="color:inherit">' + esc(y.nimi) + '</a><span class="hall">' + esc((y.algus ? lyhikp(y.algus) + ' · ' : '') + eur(y.kokku)) + '</span>'
           + '<button class="nupp vaike" data-ajaloost="' + y.id + '">Too tagasi</button></div></div>';
       });
-      h += '<div class="hall" style="margin-top:6px">Ajaloos olevaid üritusi osalejad oma lingilt enam ei näe. Sina saad neid avada ja tagasi tuua.</div></div></details>';
+      h += '<div class="hall" style="margin-top:6px">Osalejad ajaloos olevaid üritusi oma lingilt ei näe.</div></div></details>';
     }
     if (d.kustutatud && d.kustutatud.length) {
-      h += '<details class="haldus" style="margin-top:6px"><summary>Kustutatud üritused (' + d.kustutatud.length + ')</summary><div class="sisu">';
+      h += '<details class="rf-voldik"><summary>' + ik('prygi') + 'Kustutatud üritused (' + d.kustutatud.length + ')' + ik('alla') + '</summary><div>';
       d.kustutatud.forEach(function (y) { h += '<div class="inim"><div class="r1"><span class="n">' + esc(y.nimi) + '</span><span class="hall">' + esc(aegTekst(y.kustutatud)) + '</span><button class="nupp vaike" data-taasta="' + y.id + '">Taasta</button></div></div>'; });
       h += '</div></details>';
     }
-    h += '<div style="margin-top:12px">' + avakuvaNupp() + '</div>';   // püsiv „Lisa avakuvale“ (avakuvalt avatuna ✓)
-    h += '</div></div></div><div><div class="sektsioon"><h2>Uus üritus</h2><div class="kaart"><form id="uus">' +
-      '<div class="vali"><label>Nimi</label><input name="nimi" required maxlength="80" placeholder="nt Jõulud 26"></div>' +
-      '<div class="kaks"><div class="vali"><label>Algus (soovi korral)</label><input type="date" name="algus"></div><div class="vali"><label>Lõpp</label><input type="date" name="lopp"></div></div>' +
-      '<div class="vali"><label>Rahakotid</label><select name="reziim"><option value="eraldi">Ainult eraldi — igal osalejal oma rahakott</option><option value="segatud">Ühised ja eraldi rahakotid — pered saavad jagada üht rahakotti</option></select></div>' +
-      '<label class="hall" style="display:flex;gap:8px;align-items:flex-start;margin:-4px 0 12px"><input type="checkbox" name="lase_valida" style="width:auto;margin-top:3px"> Ühiste rahakottidega: las inimesed valivad kutset avades ise, kas oma rahakott või liituda perega (muidu saab igaüks kohe oma rahakoti)</label>' +
-      '<div class="vali"><label>Sinu nimi (sina oled ka osaleja)</label><input name="mina" maxlength="60" placeholder="nt Ralf"></div>' +
-      '<div class="vali"><label>Teised osalejad (iga nimi eraldi real)</label><textarea name="nimed" rows="4" placeholder="Annika&#10;Raido"></textarea><div class="markus">Inimesi saab ka hiljem lisada. Ühiseid rahakotte saad luua ürituse seadetes.</div></div>' +
-      '<div class="vali"><label>Värviteema</label><select name="teema"><option value="mets">Metsaroheline ja messing (jõulud)</option><option value="meri">Meresinine</option><option value="liiv">Liiv ja türkiis</option><option value="oo">Öösinine ja kuld</option></select></div>' +
-      '<div id="uus-viga"></div><button class="nupp pea lai" type="submit">Loo üritus</button></form></div></div></div></div></div>';
+    // Uue ürituse vorm: arvutis loendi kõrval, telefonis eraldi täisvaates (sama vorm, sama saatmine)
+    h += '</section><section id="uusKast"><h2 class="rf-h2">Uus üritus</h2><div class="rf-kaart" style="padding:20px" id="uusKoht"><form id="uus">' +
+      '<label class="rf-vali">Nimi<input name="nimi" required maxlength="80" placeholder="nt Jõulud 26" autocomplete="off"></label>' +
+      '<div class="rf-kaks"><label class="rf-vali">Algus<input type="date" name="algus"></label><label class="rf-vali">Lõpp<input type="date" name="lopp"></label></div>' +
+      '<label class="rf-vali">Rahakotid<select name="reziim"><option value="eraldi">Ainult eraldi — igal osalejal oma rahakott</option><option value="segatud">Ühised ja eraldi — pered saavad jagada üht rahakotti</option></select></label>' +
+      '<label class="hall" id="lase-rida" style="display:flex;gap:12px;align-items:center;min-height:48px;margin:-4px 0 12px;font-size:14.5px;color:var(--tekst)" hidden><input type="checkbox" name="lase_valida" style="width:24px;height:24px;flex:none;accent-color:var(--p)"> Osaleja valib ise: oma rahakott või liitub perega</label>' +
+      '<label class="rf-vali">Sinu nimi<input name="mina" maxlength="60" placeholder="nt Ralf"></label>' +
+      '<label class="rf-vali">Teised osalejad (iga nimi eraldi real)<textarea name="nimed" rows="3" placeholder="Annika&#10;Raido"></textarea></label>' +
+      '<label class="rf-vali">Värviteema<select name="teema"><option value="mets">Metsaroheline ja messing (jõulud)</option><option value="meri">Meresinine</option><option value="liiv">Liiv ja türkiis</option><option value="oo">Öösinine ja kuld</option></select></label>' +
+      '<div id="uus-viga"></div><button class="rf-nupp pea lai" style="min-height:52px;font-size:17px" type="submit">Loo üritus</button></form></div></section></div></main>' +
+      '<div class="rf-alariba" id="uusNuppAll"><button type="button" class="rf-nupp pea" data-uus>' + ik('pluss') + 'Uus üritus</button></div>';
     app.innerHTML = h;
+    RF.algus({ moodul: 'kulujagaja', konto: KUI_TOOTAJA ? 'tootaja' : 'admin', nimi: kontoNimi });
+    if (KUI_TOOTAJA && !kontoNimi) fetch('/api/auth/sessioon', { headers: { 'x-session-token': korraldajaToken() } }).then(function (r) { return r.json(); }).then(function (x) { kontoNimi = x.nimi || ''; RF.algus({ moodul: 'kulujagaja', konto: 'tootaja', nimi: kontoNimi }); }).catch(function () {});
+    var vormEl = $('#uus');
+    vormEl.reziim.onchange = function () { $('#lase-rida', vormEl).hidden = vormEl.reziim.value !== 'segatud'; };
+    $$('[data-uus]').forEach(function (b) { b.onclick = function () {
+      if (RF.arvuti()) { vormEl.nimi.scrollIntoView({ block: 'center', behavior: 'smooth' }); vormEl.nimi.focus({ preventScroll: true }); }
+      else RF.aken('Uus üritus', vormEl, 'kulujagaja');
+    }; });
+    if ($('#kj-menyy')) $('#kj-menyy').onclick = function () { RF.menyy(this, [{ tekst: 'Lisa avakuvale', ikoon: 'avakuva', tee: RF.avakuvale }]); };
     $$('[data-ajaloost]').forEach(function (b) { b.onclick = function () { b.disabled = true; api('/admin/yritused/' + b.dataset.ajaloost + '/ajalugu', { json: { arhiiv: false } }).then(function () { toast('Üritus toodi ajaloost tagasi'); nimekiri(); }); }; });
     $$('[data-taasta]').forEach(function (b) { b.onclick = function () { b.disabled = true; api('/admin/yritused/' + b.dataset.taasta + '/taasta', { json: {} }).then(function () { toast('Üritus taastatud'); nimekiri(); }); }; });
     $('#uus').onsubmit = function (e) {
@@ -448,7 +484,7 @@ function sissepaas() {
     var kaas = kaasHtml(k.yritus, '');
     var h = '<div class="sisse">' + kaas + '<div class="keha"><div class="kaart" style="box-shadow:0 10px 30px rgba(30,37,33,.10)">';
     if (k.tyyp === 'isik') {
-      h += '<h2 style="font-family:Georgia,serif;font-size:24px">Tere, ' + esc(k.nimi) + '!</h2><p class="hall" style="margin:6px 0 14px;font-size:15px">Sind kutsuti ühiseid kulusid jagama. Siin näed, kes mida ostis ja kes kellele maksab.</p>';
+      h += '<h2 style="font-family:var(--rf-serif);font-size:24px">Tere, ' + esc(k.nimi) + '!</h2><p class="hall" style="margin:6px 0 14px;font-size:15px">Sind kutsuti ühiseid kulusid jagama. Siin näed, kes mida ostis ja kes kellele maksab.</p>';
       if (k.vali_rahakott) {
         if (k.vali_rahakott.ootel) h += '<div class="hoiatus">Sinu liitumise taotlus ootab kinnitust. Võid vahepeal ka oma rahakoti valida.</div>';
         h += '<p style="font-weight:700;margin-bottom:8px">Kelle rahakotti sinu kulud lähevad?</p>';
@@ -462,7 +498,7 @@ function sissepaas() {
       }
       h += '<p class="hall" style="margin-top:12px">See link on isiklik — ära jaga seda teistega.</p>' + avakuvaNupp();
     } else {
-      h += '<h2 style="font-family:Georgia,serif;font-size:24px">' + esc(k.rahakott) + '</h2><p class="hall" style="margin:6px 0 14px;font-size:15px">See on pere ühine kutselink. Vali oma nimi. Ligipääsu saad pärast seda, kui korraldaja või sinu pereliige on kinnitanud, et see oled sina.</p>';
+      h += '<h2 style="font-family:var(--rf-serif);font-size:24px">' + esc(k.rahakott) + '</h2><p class="hall" style="margin:6px 0 14px;font-size:15px">See on pere ühine kutselink. Vali oma nimi. Ligipääsu saad pärast seda, kui korraldaja või sinu pereliige on kinnitanud, et see oled sina.</p>';
       if (!k.liikmed.length) h += '<div class="hoiatus">Selles rahakotis pole veel kedagi. Palu korraldajal sind lisada.</div>';
       k.liikmed.forEach(function (i) { h += '<button class="suurnupp" data-inimene="' + i.id + '" style="margin-bottom:8px"><span class="ava" style="--c:var(--p)">' + esc(initsiaalid(i.nimi)) + '</span>' + esc(i.nimi) + '</button>'; });
     }
@@ -596,6 +632,7 @@ function joonista() {
   if (y.olek === 'avatud' && (mr || d.admin)) h += '<button class="fab" id="fab"><span style="font-size:22px;line-height:1">+</span> Lisa kulu</button>';
   app.innerHTML = h;
   window.scrollTo(0, scroll);
+  if (ADMIN && !document.querySelector('.rf-kylg')) RF.algus({ moodul: 'kulujagaja', konto: KUI_TOOTAJA ? 'tootaja' : 'admin' });   // osalejal (kutselink) vasakmenüüd pole
   seo();
 }
 function sektsioon(osa, sisu) {
@@ -627,7 +664,7 @@ function maksedHtml() {
     if (i === minu.length && minu.length && teised.length) h += '<div class="hall" style="font-weight:800;text-transform:uppercase;letter-spacing:.5px;font-size:12px;margin:14px 0 2px">Teised</div>';
     var a = rk(r.kellelt), b = rk(r.kellele), mitu = a.liikmed.length > 1;
     h += '<div class="makse' + (r.minu ? ' minu' : '') + '"><div class="kes"><div class="rid">' + ava(a, true) + esc(a.nimi) + '<span class="nool">→</span>' + ava(b, true) + esc(b.nimi) + '</div>';
-    if (r.minu) h += '<div class="hall" style="font-weight:700;color:var(--p)">' + (r.minu === 'maksan' ? (mitu ? 'Teie maksate — üks makse kogu rahakoti eest' : 'Sina maksad') : 'Sina saad') + '</div>';
+    if (r.minu) h += '<div class="hall" style="font-weight:700;color:var(--ph)">' + (r.minu === 'maksan' ? (mitu ? 'Teie maksate — üks makse kogu rahakoti eest' : 'Sina maksad') : 'Sina saad') + '</div>';
     else if (mitu) h += '<div class="hall">Üks makse ühise rahakoti eest</div>';
     if (r.kinnitatud) h += '<div class="hall">Kinnitatud ' + eur(r.kinnitatud) + (r.jaak ? ' · jääk ' + eur(r.jaak) : ' · <b class="pluss">tasutud ✓</b>') + '</div>';
     r.ootel.forEach(function (o) { h += '<div style="margin-top:4px"><span class="silt-olek kuld">Kandsin üle ' + eur(o.summa) + ' · ootab saaja kinnitust</span></div>'; });

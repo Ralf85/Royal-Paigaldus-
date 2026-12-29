@@ -1,9 +1,11 @@
 // pere-sw.js — „Mis meil puudu on?“ lehe võrguta avamine. Kehtib AINULT aadressidel /pere...
 // (ülejäänud Royali rakendust see ei puuduta). Nimekirja andmed ja saatmata muudatused hoiab leht ise
 // telefoni mälus (localStorage); siin hoitakse ainult lehte ennast, et see avaneks ka ilma levita.
-const VARU = 'pere-v2';
+const VARU = 'pere-v3';
 const LEHT = '/pere';
-const FAILID = ['/pere-loogika.js', '/aipilt.js', '/icons/pere-192.png', '/icons/pere-180.png', '/pere-manifest.json'];
+const FAILID = ['/pere-loogika.js', '/aipilt.js', '/icons/pere-192.png', '/icons/pere-180.png', '/pere-manifest.json',
+  '/royalco-family.css', '/royalco-family.js', '/royalco-family.svg', '/avakuva-nupp.js',
+  '/vendor/source-serif/source-serif-4-latin-wght-normal.woff2', '/vendor/source-serif/source-serif-4-latin-ext-wght-normal.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VARU).then(c => c.addAll(FAILID.concat([LEHT]))).then(() => self.skipWaiting()).catch(() => self.skipWaiting()));

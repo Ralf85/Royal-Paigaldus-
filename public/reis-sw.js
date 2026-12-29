@@ -1,8 +1,8 @@
 // reis-sw.js — Reisi lehe võrguta töö ja õhtune teavitus. Kehtib AINULT aadressidel /reis/...
 // (ülejäänud Royali rakendust see ei puuduta, seal on endiselt sw.js).
-const VARU = 'reis-v3';
+const VARU = 'reis-v4';
 const LEHT = '/reis/leht';
-const FAILID = ['/aipilt.js', '/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css', '/icons/reis-192.png', '/vendor/geist/geist-latin-wght-normal.woff2', '/vendor/geist/geist-latin-ext-wght-normal.woff2', '/vendor/fraunces/fraunces-latin-opsz-normal.woff2', '/vendor/fraunces/fraunces-latin-opsz-italic.woff2', '/vendor/fraunces/fraunces-latin-ext-opsz-normal.woff2'];
+const FAILID = ['/aipilt.js', '/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css', '/icons/reis-192.png', '/vendor/geist/geist-latin-wght-normal.woff2', '/vendor/geist/geist-latin-ext-wght-normal.woff2', '/vendor/source-serif/source-serif-4-latin-wght-normal.woff2', '/vendor/source-serif/source-serif-4-latin-ext-wght-normal.woff2', '/royalco-family.css', '/royalco-family.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VARU).then(c => c.addAll(FAILID)).then(() => self.skipWaiting()));
@@ -26,6 +26,15 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   if (e.request.mode === 'navigate' && /^\/reis\/[a-f0-9]{32}$/.test(u.pathname)) return e.respondWith(avaLeht(e.request));
+  // Kujundusfailid muutuvad: vastame kohe mälust ja uuendame taustal (järgmisel avamisel on uus versioon)
+  if (/^\/royalco-family\./.test(u.pathname)) {
+    return e.respondWith(caches.open(VARU).then(async c => {
+      const varu = await c.match(u.pathname);
+      const vorgust = fetch(e.request).then(r => { if (r.ok) c.put(u.pathname, r.clone()); return r; });
+      if (varu) { vorgust.catch(() => {}); return varu; }
+      return vorgust;
+    }));
+  }
   if (FAILID.includes(u.pathname)) e.respondWith(caches.match(u.pathname).then(r => r || fetch(e.request)));
 });
 self.addEventListener('push', e => {

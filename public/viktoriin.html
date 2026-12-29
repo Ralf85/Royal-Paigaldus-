@@ -1,25 +1,19 @@
 <!DOCTYPE html>
-<html lang="et">
+<html lang="et" class="rf-leht">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#1c1432">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex">
 <title>Viktoriin — Royal</title>
 <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/royalco-family.css">
 <link rel="stylesheet" href="/viktoriin.css">
 <style>
-  .pea-riba { background: var(--vk-must); color: #fff; padding: 12px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; position: sticky; top: 0; z-index: 10; }
-  .pea-riba .konto { margin-left: auto; font-size: 13px; font-weight: 700; color: #DADADF; background: #2A2A30; border-radius: 99px; padding: 4px 11px; }
-  .pea-riba .konto:empty { display: none; }
-  .pea-riba a.tagasi { color: #DADADF; text-decoration: none; font-weight: 700; font-size: 14px; }
-  .logo { font-weight: 900; font-size: 18px; letter-spacing: -.02em; }
-  .logo b { color: var(--vk-kollane); }
-  .leht { max-width: 1240px; margin: 0 auto; padding: 20px; }
-  h1 { font-size: 28px; font-weight: 900; letter-spacing: -.02em; margin: 6px 0 4px; }
-  h2 { font-size: 18px; font-weight: 800; margin: 0 0 12px; }
+  .leht { max-width: 1340px; padding: 14px 14px calc(96px + var(--rf-all)); }
+  h1 { font-size: 26px; margin: 0; }
+  h2 { font-size: 20px; margin: 0 0 12px; }
   .hall { color: var(--vk-tekst2); font-size: 14px; }
   .kaart { background: var(--vk-valge); border: 1px solid var(--vk-piir); border-radius: 16px; padding: 18px; margin-bottom: 16px; }
   .rida { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -29,8 +23,8 @@
   .vruut { background: var(--vk-valge); border: 1px solid var(--vk-piir); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
   .vruut h3 { margin: 0; font-size: 17px; font-weight: 800; overflow-wrap: anywhere; }
   .vruut .nupud { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 8px; }
-  .silt { display: inline-block; font-size: 12px; font-weight: 800; border-radius: 999px; padding: 2px 9px; background: #F1EFE8; color: #6B5B2E; }
-  .silt.kollane { background: var(--vk-kollane); color: var(--vk-must); }
+  .silt { display: inline-block; font-size: 12px; font-weight: 800; border-radius: 999px; padding: 2px 9px; background: rgba(207,162,247,.16); color: #dcbcf8; }
+  .silt.kollane { background: var(--vk-kollane); color: #1c1432; }
   .kaimas { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--vk-piir); flex-wrap: wrap; }
   .kaimas:first-of-type { border-top: 0; }
   .kaimas b.pin { font-size: 20px; letter-spacing: .05em; }
@@ -39,10 +33,10 @@
   /* toimetaja */
   .t-riba { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
   .t-riba input.nimi { font: inherit; font-size: 22px; font-weight: 900; border: 1.5px solid transparent; border-radius: 10px; padding: 6px 10px; background: transparent; min-width: 240px; flex: 1; }
-  .t-riba input.nimi:hover, .t-riba input.nimi:focus { border-color: var(--vk-piir); background: #fff; outline: none; }
+  .t-riba input.nimi:hover, .t-riba input.nimi:focus { border-color: var(--vk-piir); background: var(--vk-valge); outline: none; }
   .salv-olek { font-size: 13px; font-weight: 700; color: var(--vk-tekst2); white-space: nowrap; }
   .salv-olek.ok { color: var(--vk-roheline); }
-  .salv-olek.ootel { color: #9A6B00; }
+  .salv-olek.ootel { color: #f3c678; }
   .salv-olek.viga { color: var(--vk-punane); }
   .toimetaja { display: grid; grid-template-columns: 280px minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
   @media (max-width: 1080px) { .toimetaja { grid-template-columns: 250px minmax(0, 1fr); } .eelvaade-veerg { grid-column: 1 / -1; } }
@@ -58,45 +52,45 @@
   .klist li.lohistan button.k { box-shadow: 0 10px 24px rgba(0,0,0,.18); border-color: var(--vk-must); }
   .lohista { flex: none; width: 26px; display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; user-select: none;
     color: #A3A3AC; font-size: 18px; border-radius: 8px; }
-  .lohista:hover { background: #EEEDE7; color: var(--vk-must); }
+  .lohista:hover { background: #1d2831; color: var(--vk-must); }
   .lohistan .lohista { cursor: grabbing; }
   .klist li.lohistan button.k { cursor: grabbing; }
   .klist li.liigutatud button.k { animation: liigutatud 1.4s ease-out; }
-  @keyframes liigutatud { 0% { background: #FFF2B0; } 100% { background: #fff; } }
-  .klist li button.k { width: 100%; text-align: left; border: 1.5px solid var(--vk-piir); background: #fff; border-radius: 12px; padding: 10px 12px; cursor: pointer; display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+  @keyframes liigutatud { 0% { background: #4b2f66; } 100% { background: var(--vk-valge); } }
+  .klist li button.k { width: 100%; text-align: left; border: 1.5px solid var(--vk-piir); background: var(--vk-valge); border-radius: 12px; padding: 10px 12px; cursor: pointer; display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
   .klist li button.k.ak { border-color: var(--vk-must); box-shadow: 0 0 0 1px var(--vk-must); }
   .klist .nr { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--vk-must); color: #fff; font-weight: 800; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
   .klist .kt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-weight: 600; }
-  .klist .kpisi { flex: none; width: 34px; height: 34px; border-radius: 7px; object-fit: cover; border: 1px solid var(--vk-piir); align-self: center; background: #EEEDE7; }
-  .klist .hoiatus { color: #B56A00; font-weight: 900; }
+  .klist .kpisi { flex: none; width: 34px; height: 34px; border-radius: 7px; object-fit: cover; border: 1px solid var(--vk-piir); align-self: center; background: #1d2831; }
+  .klist .hoiatus { color: #f3c678; font-weight: 900; }
   .lisa-nupud { display: grid; gap: 6px; margin-top: 10px; }
   .lisa-nupud .vk-nupp { justify-content: center; }
   label.v { display: block; font-size: 13px; font-weight: 800; color: var(--vk-tekst2); margin: 14px 0 6px; }
-  textarea, input[type=text], select { font: inherit; font-size: 16px; width: 100%; border: 1.5px solid var(--vk-piir); border-radius: 10px; padding: 10px 12px; background: #fff; color: var(--vk-tekst); }
+  textarea, input[type=text], select { font: inherit; font-size: 16px; width: 100%; border: 1.5px solid var(--vk-piir); border-radius: 10px; padding: 10px 12px; background: var(--vk-valge); color: var(--vk-tekst); }
   textarea.kysimus { font-size: 20px; font-weight: 700; resize: vertical; min-height: 84px; }
-  .tyyp { display: inline-flex; background: #EEEDE7; border-radius: 10px; padding: 3px; }
+  .tyyp { display: inline-flex; background: #1d2831; border-radius: 10px; padding: 3px; }
   .tyyp button { border: 0; background: none; padding: 8px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; color: var(--vk-tekst2); }
-  .tyyp button.ak { background: #fff; color: var(--vk-tekst); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .tyyp button.ak { background: var(--vk-valge); color: var(--vk-tekst); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   .vrida { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
   .vrida .vk-mark { width: 34px; height: 34px; flex: none; font-size: 15px; }
   .vrida input[type=text] { flex: 1; }
   .vrida input.taidetud-puudu { border-color: #E9B44C; }
   .oige-valik { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--vk-tekst2); cursor: pointer; white-space: nowrap; padding: 6px 10px; border-radius: 8px; border: 1.5px solid var(--vk-piir); }
   .oige-valik input { accent-color: var(--vk-roheline); width: 17px; height: 17px; margin: 0; }
-  .oige-valik.sees { border-color: var(--vk-roheline); color: var(--vk-roheline); background: #E6F4EC; }
+  .oige-valik.sees { border-color: var(--vk-roheline); color: var(--vk-roheline); background: rgba(99,219,162,.14); }
   .x { border: 0; background: none; color: #A3A3AC; font-size: 18px; cursor: pointer; padding: 4px 8px; border-radius: 8px; }
-  .x:hover { color: var(--vk-punane); background: #FDECEA; }
+  .x:hover { color: var(--vk-punane); background: rgba(255,130,115,.16); }
   .seaded-rida { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
   .seaded-rida > div { min-width: 160px; }
   .pilt-eelvaade { max-width: 100%; max-height: 180px; border-radius: 10px; display: block; margin-bottom: 8px; border: 1px solid var(--vk-piir); }
-  .probleemid { background: #FFF6E0; border: 1px solid #F2D58A; border-radius: 12px; padding: 12px 14px; font-size: 14px; }
+  .probleemid { background: rgba(243,198,120,.12); border: 1px solid rgba(243,198,120,.4); border-radius: 12px; padding: 12px 14px; font-size: 14px; }
   .probleemid ul { margin: 6px 0 0; padding-left: 18px; }
   .probleemid a { color: inherit; font-weight: 700; }
   /* telefoni eelvaade */
   .telefon { width: 270px; margin: 0 auto; border-radius: 34px; background: #000; padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
-  .ekraan { background: var(--vk-must); color: #fff; border-radius: 24px; min-height: 480px; padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .ekraan { background: #17171A; color: #fff; border-radius: 24px; min-height: 480px; padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; }
   .ekraan .tp { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: #B9B9C2; }
-  .ekraan .tp .aeg { width: 34px; height: 34px; border-radius: 50%; background: var(--vk-kollane); color: var(--vk-must); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900; }
+  .ekraan .tp .aeg { width: 34px; height: 34px; border-radius: 50%; background: var(--vk-kollane); color: #1c1432; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900; }
   .ekraan .kt { font-size: 15px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; min-height: 1em; }
   .ekraan img { width: 100%; max-height: 110px; object-fit: contain; border-radius: 8px; }
   .ekraan .ev { display: flex; align-items: center; gap: 8px; border-radius: 12px; padding: 10px; min-height: 48px; font-size: 13px; font-weight: 800; overflow-wrap: anywhere; }
@@ -114,40 +108,92 @@
   .k-veerg .kat-filter .kat-chip .knimi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .k-veerg .kat-filter .kat-chip i { width: 8px; height: 8px; }
   .k-veerg .jrk-nupud .vk-nupp { font-size: 13px; padding: 6px 10px; }
-  .kat-chip { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--vk-piir); background: #fff; border-radius: 999px; padding: 4px 11px; font-size: 13px; font-weight: 700; cursor: pointer; color: var(--vk-tekst); }
+  .kat-chip { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--vk-piir); background: var(--vk-valge); border-radius: 999px; padding: 4px 11px; font-size: 13px; font-weight: 700; cursor: pointer; color: var(--vk-tekst); }
   .kat-chip i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
   .kat-chip.ak { border-color: var(--vk-must); background: var(--vk-must); color: #fff; }
   .kat-chip.valitud { color: #fff; border-color: transparent; }
-  .kat-chip.valitud i { background: #fff !important; }
+  .kat-chip.valitud i { background: var(--vk-valge) !important; }
   .kat-chip .arv { opacity: .6; font-weight: 600; }
   .klist .kat-silt { display: block; font-size: 11px; font-weight: 800; margin-top: 3px; letter-spacing: .02em; }
   .kat-rida { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .kat-uus { margin-top: 8px; padding: 10px; border: 1.5px dashed var(--vk-piir); border-radius: 12px; display: grid; gap: 8px; }
   .swatchid { display: flex; flex-wrap: wrap; gap: 6px; }
   .swatch { width: 26px; height: 26px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; padding: 0; }
-  .swatch.ak { border-color: var(--vk-must); box-shadow: 0 0 0 2px #fff inset; }
+  .swatch.ak { border-color: #fff; box-shadow: 0 0 0 2px #111920 inset; }
   .kat-halda { margin-top: 8px; font-size: 13px; }
   .kat-halda summary { cursor: pointer; font-weight: 700; color: var(--vk-tekst2); }
   .kat-halda .hrida { display: flex; gap: 6px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
   .kat-halda .hrida input { flex: 1; min-width: 120px; padding: 6px 9px; font-size: 14px; }
   .ev-kat { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 9px; color: #fff; align-self: flex-start; }
   /* Exceli import */
-  .import-paneel { border: 2px solid var(--vk-kollane); }
+  .import-paneel { border: 1px solid var(--vk-kollane); }
   .import-tabel { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
-  .import-tabel th { text-align: left; font-size: 12px; color: var(--vk-tekst2); padding: 6px; border-bottom: 1.5px solid var(--vk-piir); position: sticky; top: 0; background: #fff; }
+  .import-tabel th { text-align: left; font-size: 12px; color: var(--vk-tekst2); padding: 6px; border-bottom: 1.5px solid var(--vk-piir); position: sticky; top: 0; background: var(--vk-valge); }
   .import-tabel td { padding: 6px; border-bottom: 1px solid var(--vk-piir); vertical-align: top; }
   .import-tabel .v-oige { color: var(--vk-roheline); font-weight: 800; }
   .import-tabel .v-vale { color: var(--vk-tekst2); }
-  .import-tabel tr.puudulik td { background: #FFF6E0; }
+  .import-tabel tr.puudulik td { background: rgba(243,198,120,.12); }
   .import-keri { max-height: 52vh; overflow: auto; border: 1px solid var(--vk-piir); border-radius: 10px; }
-  .hoiatused { background: #FFF6E0; border: 1px solid #F2D58A; border-radius: 10px; padding: 8px 12px; font-size: 13px; margin-top: 10px; max-height: 140px; overflow: auto; }
+  .hoiatused { background: rgba(243,198,120,.12); border: 1px solid rgba(243,198,120,.4); border-radius: 10px; padding: 8px 12px; font-size: 13px; margin-top: 10px; max-height: 140px; overflow: auto; }
   .jrk-nupud { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-  .lugemiseks { background: #EEF4FF; border: 1px solid #C9D9FB; color: #1E3E8A; border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+  .lugemiseks { background: rgba(207,162,247,.12); border: 1px solid rgba(207,162,247,.35); color: #e2cbf8; border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+
+  /* ── RoyalCo Family: loend ── */
+  .vpea-rida { display: none; }
+  .vruudud { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .vruut { border-color: rgba(207,162,247,.24); border-radius: 16px; padding: 14px 14px 14px 16px; gap: 0; background: radial-gradient(70% 90% at 70% -20%, rgba(111,64,170,.55), transparent 70%), #131824; }
+  .vruut .v-yl { display: flex; align-items: flex-start; gap: 12px; } .vruut .v-yl > .rf-ik { width: 36px; height: 36px; color: var(--m); margin-top: 3px; } .vruut .v-yl > div { flex: 1; min-width: 0; padding-top: 2px; }
+  .vruut h3 { font-family: var(--rf-serif); font-weight: 650; font-size: 21px; line-height: 1.2; color: var(--rf-kreem); }
+  .vruut .rf-ruut { margin: -4px -4px 0 0; } .vruut .meta { font-size: 14.5px; color: #c3cad0; margin-top: 3px; line-height: 1.45; } .vruut .meta small { display: none; font-size: 14px; color: var(--rf-hall); }
+  .vruut .nupud { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 14px; }
+  details.rf-voldik.ligipaas { background: linear-gradient(90deg, #2a1a36, #171b26); border-color: rgba(207,162,247,.24); }
+  .kaimas { gap: 8px 12px; } .kaimas .vk-nupp { width: 100%; }
+  .lyliti-rida { min-height: 48px; } .lyliti-rida input { width: 24px; height: 24px; }
+  /* ── Toimetaja: telefonis küsimuste loend ja üks küsimus on eraldi vaated ── */
+  .kaart { padding: 16px 14px; }
+  .t-riba { gap: 4px 10px; margin-bottom: 12px; } .t-riba > a { display: none; }
+  .t-riba input.nimi { font-family: var(--rf-serif); font-weight: 650; font-size: 23px; color: var(--rf-kreem); padding: 8px 10px; margin-left: -10px; min-width: 0; flex: 1 1 100%; }
+  .t-riba input.nimi:hover, .t-riba input.nimi:focus { background: #18222a; }
+  .t-lisa { display: none; }
+  .klist li button.k { min-height: 52px; font-size: 16px; color: var(--vk-tekst); } .klist li button.k.ak { border-color: var(--vk-piir); box-shadow: none; } .klist .lohista { width: 34px; }
+  .kat-chip { min-height: 44px; background: #18222a; } .k-veerg .kat-filter .kat-chip { font-size: 13.5px; padding: 6px 12px; }
+  .tyyp { background: #1d2831; } .tyyp button { min-height: 44px; } .tyyp button.ak { background: #8d4cb3; color: #fff; }
+  .oige-valik { min-height: 44px; } .x { min-width: 44px; min-height: 44px; }
+  textarea, input[type=text], select { background: #18222a; min-height: 48px; }
+  .kys-tagasi { display: none; }
+  @media (max-width: 999px) {
+    .toimetaja { grid-template-columns: minmax(0, 1fr); } .k-veerg, #kmuuda, .eelvaade-veerg { position: static; max-height: none; overflow: visible; }
+    body:not(.k-lahti) #kmuuda, body:not(.k-lahti) .eelvaade-veerg { display: none; }
+    body.k-lahti .k-veerg, body.k-lahti #mangudKaart, body.k-lahti .t-riba, body.k-lahti #importAla, body.k-lahti .rf-alariba { display: none; }
+    #kmuuda > .rida:first-child > :first-child { flex: 1 1 100%; } body.k-lahti .leht { padding-bottom: calc(28px + var(--rf-all)); }
+    body.k-lahti .kys-tagasi { display: flex; gap: 10px; margin-bottom: 12px; } .kys-tagasi .rf-nupp:first-child { flex: 1; justify-content: flex-start; }
+    .vrida { gap: 6px; } .vrida input[type=text] { min-width: 0; } .vrida .oige-valik { font-size: 0; gap: 0; width: 46px; height: 46px; justify-content: center; padding: 0; } .vrida .oige-valik input { width: 22px; height: 22px; } .vrida .x { min-width: 34px; padding: 0; }
+  }
+  @media (min-width: 1000px) {
+    .leht { padding: 28px 24px 48px; }
+    .vpea-rida { display: flex; align-items: center; gap: 14px; margin-bottom: 30px; flex-wrap: wrap; } .vpea-rida h1 { font-size: 44px; flex: 1; white-space: nowrap; }
+    .vruudud { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 20px; margin-bottom: 30px; }
+    .vruut { padding: 22px 22px 24px 26px; } .vruut .v-yl { flex-wrap: wrap; } .vruut .v-yl > .rf-ik { width: 52px; height: 52px; } .vruut .v-yl > .rf-ruut { order: 1; margin-left: auto; border-color: var(--rf-joon2); } .vruut .v-yl > div { order: 2; flex: 1 1 100%; }
+    .vruut h3 { font-size: 26px; } .vruut .meta { font-size: 17px; } .vruut .meta small { display: block; } .vruut .nupud { display: flex; padding-top: 22px; } .vruut .nupud .vk-nupp { padding: 0 26px; min-height: 48px; font-size: 16px; }
+    .kaimas .vk-nupp { width: auto; } .kaart { padding: 18px; }
+    .t-riba input.nimi { flex: 1 1 240px; margin-left: 0; font-size: 26px; } .t-lisa { display: contents; } #impordiNupp, #ekspordiNupp, #kopeeri, #kustuta { display: none; }   /* harvad toimingud: päise ⋯-menüü */
+    .klist li button.k { font-size: 14.5px; } .klist li button.k.ak { border-color: #b77fe0; box-shadow: 0 0 0 1px #b77fe0; background: #221a30; }
+    .k-veerg, #kmuuda, .eelvaade-veerg { top: calc(80px + var(--rf-riba)); max-height: calc(100vh - 92px - var(--rf-riba)); }
+    .toimetaja { grid-template-columns: 270px minmax(0, 1fr) 290px; }
+  }
+  @media (min-width: 1000px) and (max-width: 1359px) { .toimetaja { grid-template-columns: 250px minmax(0, 1fr); } .eelvaade-veerg { grid-column: 2; position: static; max-height: none; } }
 </style>
-<script src="/avakuva-nupp.js" data-moodul="viktoriin" data-konto="1" data-kui="vkKui"></script>
+<script src="/avakuva-nupp.js" data-moodul="viktoriin" data-konto="1" data-kui="vkKui" data-riba="ei"></script>
+<script src="/royalco-family.js"></script>
 </head>
-<body>
-<div class="pea-riba"><a class="tagasi" id="tagasiLink" href="/admin">← Royal</a><div class="logo">Royal <b>Viktoriin</b></div><span class="konto" id="kontoSilt"></span></div>
+<body class="rf rf-keha vk-pime" data-rf="viktoriin">
+<header class="rf-pais moodul">
+  <a class="rf-tagasi" id="tagasiLink" href="/admin" aria-label="Tagasi"><svg class="rf-ik" aria-hidden="true"><use href="/royalco-family.svg#tagasi"/></svg><span id="tagasiTekst">Eraelu</span></a>
+  <svg class="rf-ik" aria-hidden="true"><use href="/royalco-family.svg#viktoriin"/></svg>
+  <div class="rf-pais-nimi"><b id="paisNimi">Viktoriin</b><small id="kontoSilt"></small></div>
+  <div class="rf-pais-parem"><button type="button" class="rf-nupp" data-avakuva><svg class="rf-ik" aria-hidden="true"><use href="/royalco-family.svg#avakuva"/></svg>Lisa avakuvale</button>
+    <button type="button" class="rf-ruut rf-ainult-telefon" id="menyy" aria-label="Menüü" aria-haspopup="menu" hidden><svg class="rf-ik" aria-hidden="true"><use href="/royalco-family.svg#rohkem"/></svg></button><a class="rf-ava" hidden></a></div>
+</header>
 <div class="leht" id="leht"><p class="hall">Laen…</p></div>
 
 <script src="/viktoriin-yld.js"></script>
@@ -168,13 +214,39 @@
     var k = await VK.leiaKoostaja();
     if (!k) { VK.keelatud(leht); return; }
     TOKEN = k.token; SEADED = k.seaded;
-    var tl = document.getElementById('tagasiLink');
-    if (SEADED.admin) { tl.href = '/admin'; tl.textContent = '← Admin'; } else { tl.href = '/tootaja'; tl.textContent = '← Avaleht'; }
-    // Näha, kelle kontoga ollakse (oluline, kui samas brauseris on nii admin kui töötaja)
-    document.getElementById('kontoSilt').textContent = SEADED.admin ? '👤 Admin' : '👤 ' + (SEADED.nimi || 'Töötaja');
+    // Näha, kelle kontoga ollakse (oluline, kui samas brauseris on nii admin kui töötaja): päise täht + nimi
+    RF.algus({ moodul: 'viktoriin', konto: SEADED.admin ? 'admin' : 'tootaja', nimi: SEADED.nimi || 'Töötaja' });
     window.addEventListener('hashchange', marsruut);
     marsruut();
   })();
+
+  // Päis: loendis viib nool Eraellu, toimetajas viktoriinide loendisse
+  function seaPais(toimetaja) {
+    var t = document.getElementById('tagasiLink'), kodu = SEADED.admin ? '/admin' : '/tootaja';
+    t.href = toimetaja ? '#/' : kodu; document.getElementById('tagasiTekst').textContent = toimetaja ? 'Minu viktoriinid' : 'Eraelu';
+    t.onclick = toimetaja ? null : function () { try { localStorage.setItem(SEADED.admin ? 'navVaade' : 'tootajaVaade', 'eraelu'); } catch (e) {} };
+    document.getElementById('kontoSilt').textContent = toimetaja ? '' : (SEADED.admin ? 'Admin' : SEADED.nimi || '');
+    document.body.classList.remove('k-lahti');
+    var m = document.getElementById('menyy');
+    m.classList.toggle('rf-ainult-telefon', !toimetaja);   // toimetajas on ⋯-menüü ka arvutis (Excel, koopia, kustutamine)
+    m.hidden = !toimetaja && !RF.saabAvakuvale();
+    m.onclick = function () {
+      function nupp(id, tekst, ikoon, ohtlik) { var n = document.getElementById(id); return n && { tekst: tekst, ikoon: ikoon, ohtlik: ohtlik, tee: function () { n.click(); } }; }
+      RF.menyy(m, toimetaja ? [nupp('salvesta', 'Salvesta kohe', 'ajalugu'), nupp('impordiNupp', 'Impordi Excelist', 'yles'), nupp('ekspordiNupp', 'Lae alla Excelina', 'lae'), nupp('kopeeri', 'Kopeeri', 'pluss'), nupp('kustuta', 'Kustuta', 'prygi', true)]
+        : [{ tekst: 'Lisa avakuvale', ikoon: 'avakuva', tee: RF.avakuvale }]);
+    };
+  }
+  // Telefon: valitud küsimus avaneb eraldi vaates; telefoni „tagasi“ viib küsimuste loendisse
+  function avaKysimusVaade() {
+    if (RF.arvuti() || document.body.classList.contains('k-lahti')) return;
+    history.pushState({ kLahti: 1 }, '', location.href); document.body.classList.add('k-lahti'); window.scrollTo(0, 0);
+  }
+  function suleKysimusVaade() { if (history.state && history.state.kLahti) history.back(); else document.body.classList.remove('k-lahti'); }
+  window.addEventListener('popstate', function () {
+    if (!document.body.classList.contains('k-lahti') || (history.state && history.state.kLahti)) return;
+    document.body.classList.remove('k-lahti');
+    var ak = document.querySelector('#klist button.k.ak'); if (ak) ak.scrollIntoView({ block: 'center' });
+  });
 
   async function marsruut() {
     var m = location.hash.match(/^#\/muuda\/(\d+)/);
@@ -189,10 +261,12 @@
     V = null; document.title = 'Viktoriin — Royal';
     var j = await api('/viktoriinid');
     if (!j.ok) { leht.innerHTML = '<div class="vk-teade viga">' + esc(j.veateade) + '</div>'; return; }
-    var html = '<div class="rida" style="margin-bottom:16px"><div class="vahe"><h1>Minu viktoriinid</h1>'
-      + '<div class="hall">Koosta küsimused, ava mäng suurel ekraanil ja lase osalejatel telefonist vastata.</div></div>'
-      + '<button class="vk-nupp" id="pohiNupp" title="Tühi Exceli fail koos juhendiga — täida küsimused ja laadi üles „Uus viktoriin Excelist“ kaudu">⬇ Exceli põhi</button>'
-      + '<button class="vk-nupp" id="uusExcel">📥 Uus viktoriin Excelist</button><button class="vk-nupp pea" id="uus">+ Uus viktoriin</button></div>';
+    seaPais(false);
+    var ik = RF.ikoon;
+    var html = '<div class="vpea-rida"><h1>Minu viktoriinid</h1>'
+      + '<button class="vk-nupp" id="pohiNupp" title="Tühi Exceli fail koos juhendiga — täida küsimused ja laadi üles „Uus viktoriin Excelist“ kaudu">' + ik('lae') + 'Exceli põhi</button>'
+      + '<button class="vk-nupp" id="uusExcel">' + ik('yles') + 'Uus viktoriin Excelist</button><button class="vk-nupp pea" id="uus">' + ik('pluss') + 'Uus viktoriin</button></div>'
+      + '<div class="rf-alariba"><button type="button" class="rf-nupp pea" id="uusT">' + ik('pluss') + 'Uus viktoriin</button><button type="button" class="rf-nupp" id="excelT" aria-haspopup="menu">' + ik('lae') + 'Excel</button></div>';
     if (j.kaimas.length) {
       html += '<div class="kaart" style="border-color:var(--vk-kollane)"><h2>▶ Käimasolevad mängud</h2>' + j.kaimas.map(function (m) {
         return '<div class="kaimas"><span class="silt kollane">' + ({ ootel: 'Ooteruum', kysimus: 'Küsimus käib', tulemus: 'Vastused', edetabel: 'Edetabel' }[m.olek] || m.olek) + '</span>'
@@ -201,19 +275,31 @@
       }).join('') + '</div>';
     }
     html += '<div class="vruudud">' + (j.viktoriinid.length ? j.viktoriinid.map(function (v) {
-      return '<div class="vruut">' + (v.naidis ? '<div><span class="silt">Näidis</span></div>' : '')
-        + '<h3>' + esc(v.nimi) + '</h3>'
-        + '<div class="hall">' + v.kysimusi + ' küsimust · ' + (v.mange ? v.mange + ' mängu' : 'pole veel mängitud')
-        + (SEADED.admin && v.omanik_nimi ? ' · ' + esc(v.omanik_nimi) : '') + '<br>Muudetud ' + kp(v.muudetud) + '</div>'
-        + '<div class="nupud"><a class="vk-nupp vaike" href="#/muuda/' + v.id + '">' + (v.naidis && !SEADED.admin ? 'Vaata' : 'Ava') + '</a>'
-        + '<button class="vk-nupp vaike" data-kopeeri="' + v.id + '">Kopeeri</button>'
-        + '<button class="vk-nupp vaike pea" data-mangi="' + v.id + '">▶ Mängi</button>'
-        + (SEADED.admin || !v.naidis ? '<button class="vk-nupp vaike ohtlik" data-kustuta="' + v.id + '" data-nimi="' + esc(v.nimi) + '" title="Kustuta viktoriin">Kustuta</button>' : '')
-        + '</div></div>';
-    }).join('') : '<p class="hall">Viktoriine veel pole.</p>') + '</div>';
-    if (SEADED.admin) html += '<div class="kaart" style="margin-top:24px" id="lubatudKaart"><h2>Kes saavad viktoriine teha?</h2><p class="hall">Admin näeb kõiki viktoriine. Siin lubatud töötaja (nt Liis) logib sisse oma PIN-iga, näeb avalehel „Viktoriin“ plaati ja ainult oma viktoriine. Teistele Royal moodulitele see ligipääsu ei anna.</p><div id="lubatud" class="hall">Laen…</div></div>';
+      var kustub = SEADED.admin || !v.naidis;
+      return '<div class="vruut"><div class="v-yl">' + ik('viktoriin') + '<div><h3>' + esc(v.nimi) + '</h3>'
+        + '<div class="meta">' + v.kysimusi + (v.kysimusi === 1 ? ' küsimus' : ' küsimust') + (v.naidis ? ' · näidis' : '') + (v.mange ? ' · ' + v.mange + (v.mange === 1 ? ' mäng' : ' mängu') : '')
+        + (SEADED.admin && v.omanik_nimi ? ' · ' + esc(v.omanik_nimi) : '') + '<small>Muudetud ' + kp(v.muudetud) + '</small></div></div>'
+        + '<button type="button" class="rf-ruut" data-vmenyy="' + v.id + '" aria-label="' + esc(v.nimi) + ': veel toiminguid" aria-haspopup="menu">' + ik('rohkem') + '</button></div>'
+        + '<button hidden data-kopeeri="' + v.id + '"></button>' + (kustub ? '<button hidden data-kustuta="' + v.id + '" data-nimi="' + esc(v.nimi) + '"></button>' : '')
+        + '<div class="nupud"><a class="vk-nupp" href="#/muuda/' + v.id + '">' + (v.naidis && !SEADED.admin ? 'Vaata' : 'Ava') + '</a>'
+        + '<button class="vk-nupp pea" data-mangi="' + v.id + '">' + ik('mangi') + 'Mängi</button></div></div>';
+    }).join('') : '<div class="rf-kaart rf-tyhi">' + ik('viktoriin') + '<b>Viktoriine veel pole</b>Loo esimene viktoriin.</div>') + '</div>';
+    if (SEADED.admin) html += '<details class="rf-voldik ligipaas" id="lubatudKaart"><summary>' + ik('inimesed') + '<span class="rf-serif" style="font-size:19px">Ligipääsud</span>' + ik('alla') + '</summary><div><p class="hall">Lubatud inimene koostab oma viktoriine ja näeb ainult neid. Admin näeb kõiki.</p><div id="lubatud" class="hall">Laen…</div></div></details>';
     html += '<div id="teade"></div>';
     leht.innerHTML = html;
+    leht.querySelectorAll('[data-vmenyy]').forEach(function (b) {
+      b.onclick = function () {
+        var k = b.closest('.vruut'), kust = k.querySelector('[data-kustuta]');
+        RF.menyy(b, [{ tekst: 'Kopeeri', ikoon: 'ajalugu', tee: function () { k.querySelector('[data-kopeeri]').click(); } },
+          { tekst: 'Lae alla Excelina', ikoon: 'lae', tee: function () { laeAlla('/viktoriinid/' + b.dataset.vmenyy + '/eksport', (k.querySelector('h3').textContent || 'viktoriin') + '.xlsx'); } },
+          kust && { tekst: 'Kustuta', ikoon: 'prygi', ohtlik: true, tee: function () { kust.click(); } }], k.querySelector('h3').textContent);
+      };
+    });
+    document.getElementById('uusT').onclick = function () { document.getElementById('uus').click(); };
+    document.getElementById('excelT').onclick = function () {
+      RF.menyy(this, [{ tekst: 'Uus viktoriin Excelist', ikoon: 'yles', tee: function () { document.getElementById('uusExcel').click(); } },
+        { tekst: 'Lae alla Exceli põhi', ikoon: 'lae', tee: function () { document.getElementById('pohiNupp').click(); } }]);
+    };
     document.getElementById('pohiNupp').onclick = function () { laeAlla('/import-naidis', 'viktoriini-pohi.xlsx'); };
     document.getElementById('uusExcel').onclick = async function () {
       var r = await api('/viktoriinid', { keha: { nimi: 'Imporditud viktoriin' } });
@@ -270,28 +356,34 @@
     V = j; valitud = 0; muudetud = false; salvViga = ''; eelmineJrk = null; katFilter = null;
     document.title = V.nimi + ' — Viktoriin';
     var lugeda = !V.saab_muuta;
+    seaPais(true);
     leht.innerHTML = '<div class="t-riba"><a class="vk-nupp vaike" href="#/">← Kõik</a>'
       + '<input class="nimi" id="vnimi" maxlength="120" aria-label="Viktoriini nimi" value="' + esc(V.nimi) + '"' + (lugeda ? ' disabled' : '') + '>'
       + '<span class="salv-olek" id="salvOlek" aria-live="polite"></span>'
-      + (lugeda ? '' : '<button class="vk-nupp vaike" id="salvesta">Salvesta</button>')
-      + (lugeda ? '' : '<button class="vk-nupp vaike" id="impordiNupp">📥 Impordi Excelist</button>')
-      + '<button class="vk-nupp vaike" id="ekspordiNupp" title="Lae viktoriin alla Excelina — saad Excelis täiendada ja uuesti üles laadida">📤 Lae alla Excelina</button>'
+      + '<span class="t-lisa">' + (lugeda ? '' : '<button class="vk-nupp vaike" id="salvesta">Salvesta</button>')
+      + (lugeda ? '' : '<button class="vk-nupp vaike" id="impordiNupp">Impordi Excelist</button>')
+      + '<button class="vk-nupp vaike" id="ekspordiNupp" title="Lae viktoriin alla Excelina — saad Excelis täiendada ja uuesti üles laadida">Lae alla Excelina</button>'
       + '<button class="vk-nupp vaike" id="kopeeri">Kopeeri</button>'
       + (lugeda ? '' : '<button class="vk-nupp vaike ohtlik" id="kustuta">Kustuta</button>')
-      + '<button class="vk-nupp pea" id="alusta">▶ Alusta mängu</button></div>'
+      + '<button class="vk-nupp pea" id="alusta">' + RF.ikoon('mangi') + 'Alusta mängu</button></span></div>'
+      + '<div class="kys-tagasi"><button type="button" class="rf-nupp" id="kysTagasi">' + RF.ikoon('tagasi') + 'Küsimused</button><button type="button" class="rf-nupp" id="kysJargmine">Järgmine' + RF.ikoon('edasi') + '</button></div>'
+      + '<div class="rf-alariba"><button type="button" class="rf-nupp pea" id="alustaT">' + RF.ikoon('mangi') + 'Alusta mängu</button></div>'
       + (lugeda ? '<div class="lugemiseks">See on näidisviktoriin — seda saab mängida, aga muutmiseks tee koopia (nupp „Kopeeri“).</div>' : '')
       + '<div id="importAla"></div><div id="probleemid"></div>'
       + '<div class="toimetaja"><div class="k-veerg" id="kVeerg">' + (lugeda ? '' : '<div class="jrk-nupud" id="jrkNupud"></div>') + '<div class="kat-filter" id="katFilter"></div><ul class="klist" id="klist"></ul>'
       + (lugeda ? '' : '<div class="lisa-nupud"><button class="vk-nupp" id="lisaValik">+ Küsimus</button><button class="vk-nupp" id="lisaOV">+ Õige / vale</button></div>')
       + '</div><div class="kaart" id="kmuuda" style="margin:0"></div>'
       + '<div class="eelvaade-veerg"><div class="hall" style="text-align:center;margin-bottom:8px;font-weight:700">Eelvaade: mängija telefon</div><div class="telefon"><div class="ekraan" id="eelvaade"></div></div></div></div>'
-      + '<div class="kaart" style="margin-top:20px"><h2>Mängud ja tulemused</h2><div id="mangud" class="hall">Laen…</div></div>';
+      + '<div class="kaart" id="mangudKaart" style="margin-top:20px"><h2>Mängud ja tulemused</h2><div id="mangud" class="hall">Laen…</div></div>';
+    document.getElementById('alustaT').onclick = function () { document.getElementById('alusta').click(); };
+    document.getElementById('kysTagasi').onclick = suleKysimusVaade;
+    document.getElementById('kysJargmine').onclick = function () { if (valitud < V.kysimused.length - 1) { valitud++; joonistaKoik(); window.scrollTo(0, 0); } else suleKysimusVaade(); };
     document.getElementById('vnimi').oninput = function (e) { V.nimi = e.target.value; muuda(); };
     if (!lugeda) {
       document.getElementById('salvesta').onclick = function () { salvesta(); };
       document.getElementById('kustuta').onclick = kustuta;
-      document.getElementById('lisaValik').onclick = function () { lisaKysimus('valik'); };
-      document.getElementById('lisaOV').onclick = function () { lisaKysimus('oigevale'); };
+      document.getElementById('lisaValik').onclick = function () { avaKysimusVaade(); lisaKysimus('valik'); };
+      document.getElementById('lisaOV').onclick = function () { avaKysimusVaade(); lisaKysimus('oigevale'); };
     }
     if (!lugeda) document.getElementById('impordiNupp').onclick = avaImport;
     document.getElementById('ekspordiNupp').onclick = async function () {
@@ -369,7 +461,7 @@
           var halb = k.oige === null || k.vastused.filter(Boolean).length < 2;
           return '<tr class="' + (halb ? 'puudulik' : '') + '"><td>' + (i + 1) + '</td><td>' + esc(k.valdkond || '—') + '</td><td>' + esc(k.tekst) + '</td><td>'
             + k.vastused.map(function (v, j) { return '<span class="' + (j === k.oige ? 'v-oige' : 'v-vale') + '">' + VK.TAHED[j] + ') ' + esc(v || '—') + (j === k.oige ? ' ✓' : '') + '</span>'; }).join('<br>')
-            + (k.oige === null ? '<br><b style="color:#B56A00">õige märkimata</b>' : '') + '</td><td>' + k.aeg + ' s</td></tr>';
+            + (k.oige === null ? '<br><b style="color:#f3c678">õige märkimata</b>' : '') + '</td><td>' + k.aeg + ' s</td></tr>';
         }).join('') + '</tbody></table></div>'
       + '<div class="nupud" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'
       + '<button class="vk-nupp pea" id="impLisa">' + (ainultTyhi ? 'Lisa ' + r.kysimused.length + ' küsimust' : '+ Lisa ' + r.kysimused.length + ' küsimust lõppu') + '</button>'
@@ -471,7 +563,7 @@
     el.dataset.naita = '1';
     el.innerHTML = '<div class="probleemid" role="alert"><b>Mängu ei saa veel alustada.</b> Paranda need kohad:<ul>'
       + v.map(function (x) { return '<li>' + (x.i >= 0 ? '<a href="#" data-i="' + x.i + '">' + esc(x.t) + '</a>' : esc(x.t)) + '</li>'; }).join('') + '</ul></div>';
-    el.querySelectorAll('a[data-i]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); valitud = Number(a.dataset.i); joonistaKoik(); }; });
+    el.querySelectorAll('a[data-i]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); valitud = Number(a.dataset.i); joonistaKoik(); avaKysimusVaade(); }; });
   }
 
   // Valdkonna filter küsimuste nimekirja kohal: Kõik / iga kasutusel valdkond / Ilma valdkonnata
@@ -508,7 +600,7 @@
         + (k.pilt ? '<img class="kpisi" src="' + esc(pisipilt(k.pilt)) + '" alt="Pilt" title="Küsimusel on pilt" loading="lazy">' : '')
         + (vead.length ? '<span class="hoiatus" aria-label="Puudulik">!</span>' : '') + '</button></li>';
     }).join('') || '<li class="hall">Küsimusi pole</li>';
-    document.querySelectorAll('#klist button.k').forEach(function (b) { b.onclick = function () { if (lohistati) return; valitud = Number(b.dataset.i); joonistaKoik(); }; });
+    document.querySelectorAll('#klist button.k').forEach(function (b) { b.onclick = function () { if (lohistati) return; valitud = Number(b.dataset.i); joonistaKoik(); avaKysimusVaade(); }; });
     lubaLohistamine();
     var ak = document.querySelector('#klist button.k.ak');
     var kv = document.getElementById('kVeerg');

@@ -3008,12 +3008,38 @@ function seaNavVaade(v) {
   }
   if (v === 'eraelu' && typeof suljeMobiiliMenuu === 'function' && window.innerWidth <= 860) { try { suljeMobiiliMenuu(); } catch (e) {} }
   try { localStorage.setItem('navVaade', v); } catch (e) {}
+  rfAdminVaade(v);
+}
+// RoyalCo Family raam (royalco-family.js): Eraelu vaates oma vasakmenüü, päis ja avaleht; Töö vaade jääb puutumata.
+function rfAdminVaade(v) {
+  if (!window.RF) return;
+  var era = v === 'eraelu', p = document.getElementById('rf-admin-pais');
+  document.body.classList.toggle('rf-eraelu', era);
+  if (p) p.hidden = !era;
+  if (!era) { document.body.classList.remove('rf-koos'); var k = document.querySelector('.rf-kylg'); if (k) k.remove(); return; }
+  rfAdminKylg('kodu');
+  RF.avaleht(document.getElementById('eraelu-avaleht'), { nimi: 'Ralf', konto: 'admin', lubatud: RF.koikKoodid(), too: true, vaade: seaNavVaade });
+  document.getElementById('rf-admin-ava').onclick = function () {
+    function vajuta(id) { var n = document.getElementById(id); return n ? function () { n.click(); } : null; }
+    RF.menyy(this, [
+      { tekst: 'Inimesed ja õigused', ikoon: 'inimesed', tee: avaInimesed },
+      { tekst: 'Vaheta roll', ikoon: 'edasi', tee: function () { vrAvaModal(); } },
+      { tekst: 'Logi välja', ikoon: 'sulge', ohtlik: true, tee: function () { välju(); } }
+    ], 'Ralf · admin');
+  };
+}
+function rfAdminKylg(aktiivne) {
+  if (!window.RF || !document.body.classList.contains('rf-eraelu')) return;
+  RF.kylg({ konto: 'admin', moodul: aktiivne, lubatud: RF.koikKoodid(), too: true, vaade: seaNavVaade, inimesed: avaInimesed });
+  var t = document.getElementById('rf-admin-pealkiri'); if (t) t.textContent = aktiivne === 'inimesed' ? 'Inimesed ja õigused' : 'Eraelu';
 }
 (function () {
   var v = 'too';
   try { v = localStorage.getItem('navVaade') || 'too'; } catch (e) {}
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { seaNavVaade(v); });
-  else seaNavVaade(v);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', algus);
+  else algus();
+  // /admin#inimesed — moodulite vasakmenüüst otse „Inimesed ja õigused“ vaatesse
+  function algus() { if (location.hash === '#inimesed') { history.replaceState(null, '', location.pathname + location.search); seaNavVaade('eraelu'); avaInimesed(); } else seaNavVaade(v); }
 })();
 
 
@@ -3086,6 +3112,7 @@ function avaInimesed() {
   var pk = document.getElementById('topbar-title');
   if (pk) { if (!pk.dataset.enneInimesi) pk.dataset.enneInimesi = pk.textContent; pk.textContent = 'Inimesed ja õigused'; }
   if (typeof suljeMobiiliMenuu === 'function') { try { suljeMobiiliMenuu(); } catch (e) {} }
+  rfAdminKylg('inimesed');
   ioLaadi();
 }
 function suleInimesed(vaikselt) {
