@@ -21,7 +21,7 @@
     --bg: #0a0f15; --bg2: #111920; --bg3: #18222a; --piir: rgba(255,255,255,0.10);
     --tekst: #eef2f1; --tekst2: #c6cfd2; --tekst3: #a0abb2;
     --kuld: #e3b265; --roheline: #4be283; --oranz: #ffb068; --punane: #ff8f86; --sinine: #8fd9b0;
-    --ohutsoon: env(safe-area-inset-bottom, 0px);
+    --ohutsoon: max(0px, calc(env(safe-area-inset-bottom, 0px) - 14px));
   }
   html { -webkit-text-size-adjust: 100%; }
   body { background: var(--bg); color: var(--tekst); font-family: var(--rf-kiri); min-height: 100vh; }
@@ -201,6 +201,28 @@
   @media (min-width: 1000px) and (max-width: 1239px) {
     #v-nimekiri:not(.peidus) { grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; } .tabid, .riba, #lisariba .sees { width: calc(100% - 298px); } .kat-ruudud { grid-template-columns: repeat(4, 1fr); }
     #v-sook:not(.peidus), #v-varu:not(.peidus) { grid-template-columns: 330px minmax(0, 1fr); gap: 0 18px; } .tabid button { font-size: 14.5px; }
+  }
+
+  /* ── Telefon: tihe mõõt (vt royalco-family.css lõpp) ── */
+  @media (max-width: 999px) {
+    .sees-leht { padding: 9px 12px calc(76px + var(--ohutsoon)); }
+    .tabid { margin-bottom: 8px; padding: 2px; border-radius: 11px; } .tabid button { font-size: 13.5px; min-height: 38px; border-radius: 9px; position: relative; } .tabid button::after { content: ''; position: absolute; inset: -4px 0; }
+    .kaart { padding: 12px; border-radius: 14px; margin-bottom: 8px; } .kaart h2 { font-size: 17px; margin-bottom: 5px; }
+    .pea .suur { font-size: 20px; } .abi, .riba { font-size: 12.5px; }
+    .nupp { min-height: 44px; padding: 8px 14px; font-size: 14.5px; border-radius: 11px; } .nupp .rf-ik { width: 18px; height: 18px; vertical-align: -4px; } .nupp.sinine { line-height: 26px; }
+    #ostaKaart { padding: 6px 7px 6px 14px; } #ostaKaart .nupp { flex-basis: 130px; min-height: 42px; font-size: 15px; }
+    #tavalisedKast summary { min-height: 42px; font-size: 14.5px; padding: 0 14px; } #tavalisedKast summary .rf-ik { width: 17px; height: 17px; }
+    .kiip { min-height: 36px; padding: 5px 12px; font-size: 13.5px; } .link { font-size: 13.5px; min-height: 40px; }
+    .grupp { margin-bottom: 4px; } .grupp-pea { font-size: 11px; letter-spacing: .8px; margin: 10px 3px 4px; }
+    .rida { min-height: 44px; margin-bottom: 4px; border-radius: 11px; } .rida .linnuke { width: 46px; min-height: 44px; font-size: 14px; } .rida .linnuke::before { width: 22px; height: 22px; border-width: 1.8px; }
+    .rida .sisu { padding: 5px 0; } .rida .nimi { font-size: 15.5px; } .rida .kogus { font-size: 13.5px; padding: 10px 2px 10px 8px; } .rida .kust { width: 42px; height: 42px; } .rida .kust .rf-ik { width: 18px; height: 18px; }
+    body.poes .rida { min-height: 52px; } body.poes .rida .linnuke { width: 54px; font-size: 17px; } body.poes .rida .linnuke::before { width: 28px; height: 28px; } body.poes .rida .nimi { font-size: 17px; }
+    #teavitusKaart { padding: 0 14px; margin-top: 8px; } #teavitusNupp { min-height: 44px; font-size: 14.5px; } #teavitusNupp i { width: 42px; height: 25px; } #teavitusNupp i::after { width: 19px; height: 19px; } #teavitusNupp[aria-checked="true"] i::after { transform: translateX(17px); }
+    #lisariba { padding: 7px 12px calc(7px + var(--ohutsoon)); } #lisariba .sees { gap: 8px; } #lisariba input { min-height: 44px; border-radius: 11px; padding: 0 13px; } #lisariba button { padding: 0 18px; }
+    .varu-rida { padding: 8px 10px; margin-bottom: 5px; } .varu-rida .nimi { font-size: 14.5px; } .olekud { margin-top: 5px; } .olekud button { min-height: 38px; font-size: 13.5px; }
+    .samm button { width: 40px; height: 40px; } .kat-ruudud button { font-size: 12px; padding: 7px 2px 6px; } .kat-ruudud button span { font-size: 19px; margin-bottom: 1px; } .nupud .nupp { font-size: 14px; }
+    .roog { padding: 10px 12px; } .roog .nimi { font-size: 15.5px; } #leht h3 { font-size: 18px; } label.silt { font-size: 13px; margin: 9px 0 3px; } .vali { min-height: 44px; padding: 9px 12px; }
+    #toast { bottom: calc(70px + var(--ohutsoon)); font-size: 13.5px; }
   }
 </style>
 <script src="/avakuva-nupp.js" data-moodul="pere" data-konto="1" data-riba="ei"></script>

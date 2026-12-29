@@ -298,6 +298,22 @@
     .nimekiri-lai { max-width:1340px; }
     .kaas { height:220px; }
   }
+
+  /* ── Telefon: tihe mõõt ── */
+  @media (max-width:999px) {
+    .lai { padding:0 12px; } .kaas { height:146px; } .kaas.foto { height:clamp(170px, 46vw, 215px); } .kaas h1 { font-size:23px; } .kaas .meta { font-size:13px; margin-top:3px; } .kaas .sisu { padding:0 14px 28px; }
+    .kaas .ylal { top:calc(6px + env(safe-area-inset-top)); left:12px; right:12px; } .kaas .ylal .kiip { min-height:38px; padding:0 12px; font-size:13px; } .ornament { font-size:110px; }
+    .saldo { padding:10px 14px; border-radius:15px; } .saldo .silt { font-size:11px; } .saldo .suund { font-size:16px; } .saldo .summa { font-size:26px; } .saldo .tulemus { margin-top:3px; } .saldo .lisa { font-size:12.5px; margin-top:3px; }
+    .vahelehed { margin:9px 0 8px; padding:3px; border-radius:12px; } .vahelehed button { min-height:38px; font-size:14px; padding:6px 4px; border-radius:9px; }
+    .sektsioon > h2 { font-size:17.5px; margin:2px 2px 7px; } .sektsioon > h2 small { font-size:13px; }
+    .kaart { padding:12px; border-radius:14px; } .kulu { padding:8px 12px; margin-bottom:5px; border-radius:12px; min-height:52px; } .kulu .nimi, .kulu .s { font-size:15px; } .kulu .alam { font-size:12.5px; } .ava { width:34px; height:34px; flex-basis:34px; font-size:12.5px; } .rk .ava { width:40px; height:40px; flex-basis:40px; } .ava.v { width:24px; height:24px; flex-basis:24px; font-size:10.5px; }
+    .paev { font-size:11px; margin:10px 4px 4px; } .lr { min-height:46px; padding:5px 0; } .lr .nm { font-size:14.5px; } .makse .summa { font-size:16px; }
+    .nupp { min-height:44px; font-size:14px; } .nupp.vaike, .lr .tg .nupp { min-height:38px; font-size:13.5px; } .laud-filtrid button, .viisid button { min-height:38px; font-size:13.5px; }
+    .fab { height:46px; font-size:15.5px; border-radius:12px; left:12px; right:12px; bottom:calc(8px + var(--rf-all)); } body { padding-bottom:calc(70px + var(--rf-all)); }
+    .leht { padding:14px 14px calc(14px + var(--rf-all)); } .leht h3 { font-size:18px; } .vali { margin-bottom:9px; } .vali input, .vali select, .vali textarea { padding:9px 12px; } .vali.suur input { font-size:24px; padding:7px 12px; } .salvesta .nupp { min-height:46px; font-size:15.5px; } .suurnupp { padding:11px; font-size:15px; }
+    .nimekiri .e { min-height:58px; padding:7px 12px 7px 8px; margin-bottom:7px; border-radius:13px; } .nimekiri .e .pilt { width:44px; height:44px; flex-basis:44px; border-radius:10px; } .nimekiri .e b { font-size:16.5px; } .nimekiri .e .hall { font-size:12.5px !important; } .nimekiri .e > .rf-ik { width:17px; height:17px; }
+    .rf-aken [type=submit] { min-height:46px !important; font-size:15.5px !important; }
+  }
 </style>
 <!-- avakuva-nupp.js enne lehe skripti: avakuvaNupp() vajab window.avakuvaOmaApp -->
 <script src="/avakuva-nupp.js" data-moodul="kulujagaja" data-konto="1" data-kui="kjKui" data-riba="ei"></script>
@@ -327,7 +343,7 @@ var $$ = function (s, el) { return Array.prototype.slice.call((el || document).q
 var app = $('#app');
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-var eur = function (s) { return KJ.eur(s) + ' €'; };
+var eur = function (s) { return KJ.eur(s) + '\u00a0€'; };
 function salv(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
 function seanss() { return salv('kj:' + S.voti); }
 // Püsiv „Lisa avakuvale“ nupp (avakuva-nupp.js) — ka siis, kui ülemine riba on peidetud. Avakuvalt avatuna nuppu pole.

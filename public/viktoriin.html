@@ -182,6 +182,17 @@
     .toimetaja { grid-template-columns: 270px minmax(0, 1fr) 290px; }
   }
   @media (min-width: 1000px) and (max-width: 1359px) { .toimetaja { grid-template-columns: 250px minmax(0, 1fr); } .eelvaade-veerg { grid-column: 2; position: static; max-height: none; } }
+
+  /* ── Telefon: tihe mõõt ── */
+  @media (max-width: 999px) {
+    .leht { padding: 10px 12px calc(76px + var(--rf-all)); } .vruudud { gap: 8px; } .vruut { padding: 9px 11px 11px 13px; border-radius: 14px; }
+    .vruut .v-yl { gap: 10px; } .vruut .v-yl > .rf-ik { width: 27px; height: 27px; } .vruut h3 { font-size: 17px; } .vruut .meta { font-size: 13px; margin-top: 1px; } .vruut .nupud { padding-top: 8px; gap: 8px; }
+    body.vk-pime .vruut .nupud .vk-nupp { min-height: 40px; padding: 4px 12px; font-size: 14.5px; } .vruut .nupud .rf-ik { width: 16px; height: 16px; }
+    body.vk-pime .vk-nupp { font-size: 14.5px; min-height: 44px; } body.vk-pime .vk-nupp.vaike { min-height: 38px; font-size: 13.5px; padding: 4px 12px; }
+    #lubatudKaart summary .rf-serif { font-size: 16px !important; } .kaart { padding: 12px; border-radius: 14px; } h2 { font-size: 17.5px; }
+    .t-riba { margin-bottom: 7px; } .t-riba input.nimi { font-size: 19px; padding: 4px 10px; min-height: 42px; } .klist { gap: 4px; } .klist li button.k { min-height: 44px; font-size: 14.5px; padding: 8px 11px; } .klist .nr { width: 22px; height: 22px; font-size: 11.5px; } .klist .lohista { width: 28px; }
+    .kat-chip { min-height: 38px; font-size: 13px; } textarea.kysimus { font-size: 17px; min-height: 66px; } label.v { margin: 10px 0 4px; } textarea, input[type=text], select { min-height: 44px; padding: 8px 12px; } .vrida { margin-bottom: 6px; } .vrida .oige-valik { width: 44px; height: 44px; } .tyyp button { min-height: 38px; font-size: 14px; }
+  }
 </style>
 <script src="/avakuva-nupp.js" data-moodul="viktoriin" data-konto="1" data-kui="vkKui" data-riba="ei"></script>
 <script src="/royalco-family.js"></script>

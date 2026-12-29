@@ -250,6 +250,25 @@
   .logo { display:flex; align-items:center; gap:8px; } .logo > svg { width:26px; height:26px; color:#9fdcfa; } .logo b { font-weight:650; color:#f7eedb; }
   header { background:radial-gradient(90% 190% at 78% -60%, #1a78b2 0%, transparent 70%), #06223a; } #nav { background:#0b151e; border-top:1px solid var(--joon); } #kulg { background:#06223a; }
   .rida b, .kulurida b { color:var(--ink); }
+
+  /* ── Telefon: tihe mõõt ── */
+  @media (max-width:859px) {
+    :root { --ab:max(0px, calc(env(safe-area-inset-bottom, 0px) - 14px)); }
+    header { padding:calc(var(--at) + 3px) 6px 3px 16px; } .logo { font-size:17px; } .logo > svg { width:21px; height:21px; } .kes { font-size:13px; } .kes .ic { width:17px; height:17px; }
+    .hero, .hero.vaike { min-height:0; } .hero-sisu { padding:14px 16px 14px; } .eel { font-size:13px; } .hero h1 { font-size:clamp(25px,7.4vw,31px); margin:2px 0 5px; } .loendur { font-size:14.5px; gap:7px; } .loendur .ic { width:16px; height:16px; }
+    .hero:not(.vaike) { min-height:250px; }
+    .hnupud { flex-direction:row; gap:8px; padding-top:18px; } .hnupud button { flex:1; min-height:46px; padding:8px 10px; font-size:15.5px; gap:8px; border-radius:12px; } .hnupud .ic { width:19px; height:19px; }
+    .kaasnupp { top:8px; right:10px; padding:7px 11px; font-size:12px; } .kaasnupp .ic { width:14px; height:14px; }
+    .reis-all { padding:10px 12px 22px; } .kulurida { padding:9px 14px; gap:11px; min-height:48px; border-radius:13px; } .kulurida > span { font-size:16px; } .kulurida b { font-size:18px; } .kulurida .ic { width:20px; height:20px; }
+    .reis-all h2 { font-size:18px; padding:15px 2px 7px; } .hgrid { gap:8px; } .filmkaart { padding:9px; } .filmkaart span { font-size:16px; } .filmkaart .ic { width:22px; height:22px; } .tyhjus { font-size:13px; gap:5px; }
+    #nav button { padding:6px 0 5px; font-size:11px; gap:2px; min-height:46px; } #nav .ic { width:20px; height:20px; }
+    .rida { padding:7px 16px; } .rida .e { width:36px; height:36px; border-radius:11px; } .rida .e .ic { width:19px; height:19px; } .rida .k b, .rida .r { font-size:15px; } .rida small { font-size:12.5px; } .paevapea { padding:10px 16px 6px; font-size:14px; }
+    .peanupp, .korvalnupp { padding:11px; font-size:15.5px; border-radius:13px; } .seg button { min-height:38px; padding:6px 13px; } #aken h3 { font-size:18px; margin-bottom:10px; } .v { margin-bottom:9px; } .v input, .v select { min-height:44px; padding:9px 12px; }
+    .mvalik label { min-height:100px; } .vpea b { font-size:17.5px; } .hpaev { font-size:17px; padding:14px 16px 6px; } .suur > b { font-size:36px; }
+  }
+  /* Avakuva äpp (iPhone): 100% jääb olekuriba jagu lühikeseks ja alla tekkis tühi riba; 100vh on kogu ekraan */
+  @media (display-mode:standalone) { html, body { height:100vh; } header { padding-top:calc(var(--at) + 8px); } }
+  html, body { background:#0b151e; }
 </style>
 </head>
 <body class="rf" data-rf="reis">
