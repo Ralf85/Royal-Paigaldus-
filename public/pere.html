@@ -76,6 +76,9 @@
   .rida .nimi { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
   .rida .lisa { font-size: 12.5px; color: var(--tekst3); margin-top: 2px; }
   .rida .kogus { font-size: 14px; color: var(--tekst2); font-weight: 700; white-space: nowrap; }
+  .rida .kust { flex: 0 0 auto; width: 36px; height: 36px; margin: -6px -6px -6px 0; border: 0; border-radius: 10px; background: none; color: var(--tekst3); font-size: 17px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .rida .kust:active { background: rgba(239,68,68,0.15); }
+  body.poes .rida .kust { display: none; }   /* poes kustutamist pole — et midagi kogemata ära ei kaoks */
   .rida.ostetud .nimi { text-decoration: line-through; color: var(--tekst3); }
   .ootel-silt { display: inline-block; font-size: 11px; color: var(--oranz); font-weight: 700; margin-left: 6px; }
   body.poes .rida { min-height: 64px; padding: 12px 14px; }
@@ -687,7 +690,22 @@
       + '<button class="linnuke" data-ost="' + esc(r.id) + '" aria-label="' + (r.ostetud ? 'Märgi ostmata' : 'Märgi ostetuks') + '">' + (r.ostetud ? '✓' : '') + '</button>'
       + '<div class="sisu" data-muuda="' + esc(r.id) + '"><div class="nimi">' + esc(r.nimi) + (ootel[r.id] ? '<span class="ootel-silt">⏳ ootab saatmist</span>' : '') + '</div>'
       + (lisa ? '<div class="lisa">' + esc(lisa) + '</div>' : '') + '</div>'
-      + (kog ? '<div class="kogus" data-muuda="' + esc(r.id) + '">' + esc(kog) + '</div>' : '') + '</div>';
+      + (kog ? '<div class="kogus" data-muuda="' + esc(r.id) + '">' + esc(kog) + '</div>' : '')
+      + '<button class="kust" data-kust="' + esc(r.id) + '" aria-label="Kustuta ' + esc(r.nimi) + '">🗑</button></div>';
+  }
+  // Kustutamine alati kinnitusega (rida kaob kõigi pereliikmete nimekirjast)
+  function kinnita(pealkiri, selgitus, nupuTekst, tee) {
+    leht('<h3>' + pealkiri + '</h3><p class="abi">' + selgitus + '</p>'
+      + '<div class="nupud"><button class="nupp hall" id="kTyhista">Tühista</button><button class="nupp punane" id="kJah">' + esc(nupuTekst) + '</button></div>');
+    $('kTyhista').onclick = sulgeLeht;
+    $('kJah').onclick = function () { sulgeLeht(); tee(); };
+  }
+  function kustutaRida(id) {
+    var r = olek.read[id]; if (!r) return;
+    kinnita('Kustutan „' + esc(r.nimi) + '“?', 'Rida kaob kõigi pereliikmete poenimekirjast.', 'Kustuta', function () {
+      lisaToiming({ tyyp: 'kustuta', id: id });
+      toast(r.nimi + ' kustutatud');
+    });
   }
   function joonistaNimekiri() {
     if (!mina || !mina.liige) return;
@@ -715,8 +733,10 @@
     if (e.target.id === 'ostetudLyliti') { ostetudLahti = !ostetudLahti; joonistaNimekiri(); }
     if (e.target.id === 'eemaldaOstetud') {
       var ids = nahtavad().filter(function (r) { return r.ostetud; }).map(function (r) { return r.id; });
-      lisaToiming({ tyyp: 'eemalda_ostetud', ids: ids });
-      toast('Ostetud read eemaldatud. Ostmata read jäid alles.');
+      return kinnita('Eemaldan ' + ids.length + ' ostetud rida?', 'Ostetud read kaovad kõigi pereliikmete nimekirjast. Ostmata read jäävad alles.', 'Eemalda', function () {
+        lisaToiming({ tyyp: 'eemalda_ostetud', ids: ids });
+        toast('Ostetud read eemaldatud. Ostmata read jäid alles.');
+      });
     }
   });
   function margiOstetuks(id) {
@@ -727,6 +747,7 @@
     if (uus) toast(r.nimi + ' ostetud', 'Võta tagasi', function () { lisaToiming({ tyyp: 'ostetud', id: id, ostetud: false }); });
   }
   document.addEventListener('click', function (e) {
+    var k = e.target.closest('[data-kust]'); if (k) return kustutaRida(k.dataset.kust);
     var o = e.target.closest('[data-ost]'); if (o) return margiOstetuks(o.dataset.ost);
     var m = e.target.closest('[data-muuda]'); if (m && !document.body.classList.contains('poes')) return muudaRida(m.dataset.muuda);
     if (m && document.body.classList.contains('poes')) return margiOstetuks(m.dataset.muuda);
@@ -806,10 +827,7 @@
       if (Object.keys(v).length) lisaToiming({ tyyp: 'muuda', id: id, valjad: v });   // ainult muudetud väljad
       sulgeLeht();
     };
-    $('mKust').onclick = function () {
-      lisaToiming({ tyyp: 'kustuta', id: id }); sulgeLeht();
-      toast(r.nimi + ' kustutatud');
-    };
+    $('mKust').onclick = function () { kustutaRida(id); };
     $('mTav').onclick = async function () {
       var x = await api('/tavalised', { method: 'POST', json: { nimi: r.nimi, kogus: r.kogus, yhik: r.yhik, kategooria: r.kategooria } });
       if (!x.ok) return toast(x._vork ? 'Tavaliste muutmine vajab võrku' : (x.veateade || 'Ei õnnestunud'));
