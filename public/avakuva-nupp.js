@@ -136,7 +136,7 @@
     + '#avakuva-riba.vaike{background:none;border:0;padding:0 10px;justify-content:flex-end;margin:6px auto 2px}'
     + '#avakuva-riba.vaike .lisa{background:rgba(127,127,127,0.14);color:inherit;border:1px solid rgba(127,127,127,0.3);padding:5px 10px;font-size:12.5px}'
     + '#avakuva-leht{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}'
-    + '#avakuva-leht .k{background:#fff;color:#111;width:100%;max-width:460px;border-radius:20px 20px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));font:15px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif}'
+    + '#avakuva-leht .k{background:#fff;color:#111;width:100%;max-width:460px;border-radius:20px 20px 0 0;padding:20px 20px calc(20px + var(--serv-bottom, env(safe-area-inset-bottom, 0px)));font:15px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif}'
     + '#avakuva-leht h3{font-size:18px;margin:0 0 4px;display:flex;align-items:center;gap:10px}#avakuva-leht h3 img{width:40px;height:40px;border-radius:10px}'
     + '#avakuva-leht ol{margin:12px 0 0 20px;padding:0}#avakuva-leht li{margin:6px 0}#avakuva-leht .m{color:#555;font-size:13px;margin-top:10px}'
     + '#avakuva-leht button{margin-top:16px;width:100%;font:600 16px -apple-system,"Segoe UI",Roboto,sans-serif;background:#111;color:#fff;border:0;border-radius:12px;padding:12px;cursor:pointer}'

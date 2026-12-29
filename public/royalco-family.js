@@ -6,6 +6,34 @@
 (function () {
   'use strict';
   var RF = window.RF = {};
+
+  // ── iPhone'i avakuva äpp: ekraani servad (kellariba üleval, koduriba all) ──
+  // iOS annab avakuva äpis vahel env(safe-area-inset-*) väärtuseks 0, kuigi leht ulatub kella alla — päis jäi siis kella taha peitu.
+  // Kontrollime üle: kui leht katab kogu ekraani, aga serv on 0, paneme selle telefonimudeli serva ise (--serv-top / --serv-bottom).
+  // Kui iOS annab õige väärtuse, kasutatakse alati seda.
+  (function () {
+    if (navigator.standalone !== true) return;
+    var vp = document.querySelector('meta[name="viewport"]');
+    if (!vp || !/viewport-fit=cover/.test(vp.content)) return;
+    var html = document.documentElement;
+    var YLAL = { 812: 50, 844: 47, 852: 59, 874: 62, 896: 48, 912: 68, 926: 47, 932: 59, 956: 62 };
+    function kontrolli() {
+      var p = document.createElement('div');
+      p.style.cssText = 'position:fixed;left:0;top:0;width:0;height:100vh;visibility:hidden;pointer-events:none;box-sizing:content-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
+      html.appendChild(p);
+      var st = getComputedStyle(p), yl = parseFloat(st.paddingTop) || 0, al = parseFloat(st.paddingBottom) || 0, k = Math.max(parseFloat(st.height) || 0, innerHeight);
+      p.remove();
+      var pysti = innerWidth < innerHeight || innerWidth <= 480, ekraan = Math.max(screen.width, screen.height);
+      // Alla 812 pt kõrgused iPhone'id on kodunupuga: seal on kellariba 20 pt ja koduriba pole
+      var vaja = pysti && innerWidth <= 480 && yl < 1 && k >= ekraan - 5;
+      if (vaja) { html.style.setProperty('--serv-top', (ekraan < 812 ? 20 : YLAL[ekraan] || 59) + 'px'); if (al < 1 && ekraan >= 812) html.style.setProperty('--serv-bottom', '34px'); }
+      else if (yl >= 1 || !pysti) { html.style.removeProperty('--serv-top'); html.style.removeProperty('--serv-bottom'); }
+    }
+    kontrolli();
+    [300, 1200].forEach(function (ms) { setTimeout(kontrolli, ms); });
+    ['pageshow', 'orientationchange', 'resize'].forEach(function (s) { window.addEventListener(s, kontrolli); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(kontrolli, 200); });
+  })();
   var MOODULID = RF.moodulid = [
     { kood: 'pere', nimi: 'Pere köök', alam: 'Ostunimekiri, menüüd ja retseptid', grupp: 'iga', admin: '/pere', konto: '/pere', kontroll: '/api/pere/kontroll' },
     { kood: 'kulujagaja', nimi: 'Kulujagaja', alam: 'Jaga ühiseid kulusid', grupp: 'iga', admin: '/kulujagaja-admin', konto: '/kulujagaja-admin?kui=tootaja', kontroll: '/api/kulujagaja/kontroll' },

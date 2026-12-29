@@ -1,8 +1,8 @@
 // reis-sw.js — Reisi lehe võrguta töö ja õhtune teavitus. Kehtib AINULT aadressidel /reis/...
 // (ülejäänud Royali rakendust see ei puuduta, seal on endiselt sw.js).
-const VARU = 'reis-v4';
+const VARU = 'reis-v5';
 const LEHT = '/reis/leht';
-const FAILID = ['/aipilt.js', '/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css', '/icons/reis-192.png', '/vendor/geist/geist-latin-wght-normal.woff2', '/vendor/geist/geist-latin-ext-wght-normal.woff2', '/vendor/source-serif/source-serif-4-latin-wght-normal.woff2', '/vendor/source-serif/source-serif-4-latin-ext-wght-normal.woff2', '/royalco-family.css', '/royalco-family.svg'];
+const FAILID = ['/aipilt.js', '/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css', '/icons/reis-192.png', '/vendor/geist/geist-latin-wght-normal.woff2', '/vendor/geist/geist-latin-ext-wght-normal.woff2', '/vendor/source-serif/source-serif-4-latin-wght-normal.woff2', '/vendor/source-serif/source-serif-4-latin-ext-wght-normal.woff2', '/royalco-family.css', '/royalco-family.js', '/royalco-family.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VARU).then(c => c.addAll(FAILID)).then(() => self.skipWaiting()));

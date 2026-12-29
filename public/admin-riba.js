@@ -34,7 +34,7 @@
 
   var KORGUS = 38;
   var CSS = '#admin-riba{position:fixed;top:0;left:0;right:0;height:' + KORGUS + 'px;z-index:2147482000;display:flex;align-items:center;gap:6px;'
-    + 'padding:0 8px 0 10px;padding-top:env(safe-area-inset-top);box-sizing:content-box;background:#14161B;color:#E8EAED;border-bottom:1px solid #FECA00;'
+    + 'padding:0 8px 0 10px;padding-top:var(--serv-top, env(safe-area-inset-top, 0px));box-sizing:content-box;background:#14161B;color:#E8EAED;border-bottom:1px solid #FECA00;'
     + 'font:600 13px/1 -apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}'
     + '#admin-riba .silt{background:#FECA00;color:#111;font-weight:800;font-size:11px;letter-spacing:1px;padding:4px 7px;border-radius:6px;flex:none}'
     + '#admin-riba a,#admin-riba button{font:inherit;color:#E8EAED;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:8px;'
@@ -43,7 +43,7 @@
     + '#admin-riba .kes{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#FECA00;font-weight:600;padding-left:4px}'
     + '#admin-riba .kes span{color:#9AA0A6;font-weight:500}'
     + '#admin-riba .lopeta{border-color:rgba(254,202,0,0.5);color:#FECA00}'
-    + 'html.on-admin-riba body{padding-top:calc(' + KORGUS + 'px + env(safe-area-inset-top)) !important}'
+    + 'html.on-admin-riba body{padding-top:calc(' + KORGUS + 'px + var(--serv-top, env(safe-area-inset-top, 0px))) !important}'
     + '#admin-riba .lyh{display:none}@media (max-width:420px){#admin-riba .pikk{display:none}#admin-riba .lyh{display:inline}#admin-riba a,#admin-riba button{padding:6px 7px}}';
 
   // Lehe enda ülaosas kinnitatud (fixed/sticky, top≈0) elemendid riba alla

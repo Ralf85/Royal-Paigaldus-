@@ -1,7 +1,7 @@
 // pere-sw.js — „Mis meil puudu on?“ lehe võrguta avamine. Kehtib AINULT aadressidel /pere...
 // (ülejäänud Royali rakendust see ei puuduta). Nimekirja andmed ja saatmata muudatused hoiab leht ise
 // telefoni mälus (localStorage); siin hoitakse ainult lehte ennast, et see avaneks ka ilma levita.
-const VARU = 'pere-v3';
+const VARU = 'pere-v4';
 const LEHT = '/pere';
 const FAILID = ['/pere-loogika.js', '/aipilt.js', '/icons/pere-192.png', '/icons/pere-180.png', '/pere-manifest.json',
   '/royalco-family.css', '/royalco-family.js', '/royalco-family.svg', '/avakuva-nupp.js',

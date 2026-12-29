@@ -21,7 +21,7 @@
     --bg: #0a0f15; --bg2: #111920; --bg3: #18222a; --piir: rgba(255,255,255,0.10);
     --tekst: #eef2f1; --tekst2: #c6cfd2; --tekst3: #a0abb2;
     --kuld: #e3b265; --roheline: #4be283; --oranz: #ffb068; --punane: #ff8f86; --sinine: #8fd9b0;
-    --ohutsoon: max(0px, calc(env(safe-area-inset-bottom, 0px) - 14px));
+    --ohutsoon: max(0px, calc(var(--serv-bottom, env(safe-area-inset-bottom, 0px)) - 14px));
   }
   html { -webkit-text-size-adjust: 100%; }
   body { background: var(--bg); color: var(--tekst); font-family: var(--rf-kiri); min-height: 100vh; }
@@ -179,7 +179,6 @@
   #teavitusNupp i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
   #teavitusNupp[aria-checked="true"] i { background: var(--mb); } #teavitusNupp[aria-checked="true"] i::after { transform: translateX(20px); }
   body.poes #teavitusKaart { display: none; }
-  body.klaviatuur .rf-pais { position: static; }
 
   @media (min-width: 1000px) {
     .sees-leht { max-width: 1340px; padding: 18px 24px 120px; }
@@ -1084,7 +1083,10 @@
   (function klaviatuuriParandus() {
     var vv = window.visualViewport; if (!vv) return;
     function seadista() {
-      var alt = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      // Ainult siis, kui päriselt kirjutatakse: lehte alla tõmmates (kummiefekt) annab iPhone samuti nihke ja riba jäi keset ekraani
+      var a = document.activeElement, kirjutan = !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+      var alt = kirjutan ? Math.max(0, window.innerHeight - vv.height - Math.max(0, vv.offsetTop)) : 0;
+      if (alt < 80) alt = 0;   // klaviatuur on alati kõrgem
       $('lisariba').style.transform = alt > 0 ? 'translateY(-' + alt + 'px)' : '';
       document.body.classList.toggle('klaviatuur', alt > 80);
       $('toast').style.bottom = alt > 0 ? (alt + 80) + 'px' : '';

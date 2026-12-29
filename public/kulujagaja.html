@@ -22,7 +22,7 @@
   body[data-teema="liiv"] { --p:#955c2e; --p2:#b6743d; --pt:#33261b; --ph:#f4c08d; --k1:#2a1a10; --k2:#9b6233; --aktsent:#23807d; --aktsent2:#8cc9c4; --m:#f4c08d; --mb:#955c2e; }
   body[data-teema="oo"] { --p:#5359a5; --p2:#6d74c9; --pt:#22264a; --ph:#b9bffc; --k1:#14172e; --k2:#434a93; --aktsent:#9c7a2e; --aktsent2:#e5cf8f; --m:#b9bffc; --mb:#5359a5; }
   html { -webkit-text-size-adjust:100%; }
-  body { font-family:var(--rf-kiri); background:var(--bg); color:var(--tekst); line-height:1.45; min-height:100vh; padding-bottom:calc(84px + env(safe-area-inset-bottom)); }
+  body { font-family:var(--rf-kiri); background:var(--bg); color:var(--tekst); line-height:1.45; min-height:100vh; padding-bottom:calc(84px + var(--serv-bottom, env(safe-area-inset-bottom, 0px))); }
   button, input, select, textarea { font:inherit; color:inherit; }
   button { cursor:pointer; }
   [hidden] { display:none !important; }
@@ -39,7 +39,7 @@
   .kaas.foto .meta span:not(.kiip) { text-shadow:0 1px 3px rgba(0,0,0,.6); }
   .kaas.foto + .lai .saldo { margin-top:-18px; }
   .kaas .sisu { position:absolute; left:0; right:0; bottom:0; z-index:1; padding:0 16px 34px; max-width:1040px; margin:0 auto; }
-  .kaas .ylal { position:absolute; top:calc(12px + env(safe-area-inset-top)); left:16px; right:16px; z-index:3; display:flex; justify-content:space-between; gap:8px; }
+  .kaas .ylal { position:absolute; top:calc(12px + var(--serv-top, env(safe-area-inset-top, 0px))); left:16px; right:16px; z-index:3; display:flex; justify-content:space-between; gap:8px; }
   .kaas label.kiip { cursor:pointer; }
   .kaas h1 { font-size:28px; line-height:1.1; letter-spacing:-.5px; font-family:var(--rf-serif); font-weight:700; }
   .kaas .meta { margin-top:6px; font-size:14px; opacity:.92; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
@@ -167,10 +167,10 @@
   .kokkuvote .kr .sm { font-weight:800; font-variant-numeric:tabular-nums; text-align:right; font-size:14px; }
   .kokkuvote .kr .riba { grid-column:2 / 4; height:8px; background:var(--hele); border-radius:99px; overflow:hidden; }
   .kokkuvote .kr .riba i { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg, var(--p), var(--p2)); }
-  .suurpilt { position:fixed; inset:0; z-index:95; background:rgba(10,12,11,.92); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); animation:tule .15s ease; cursor:zoom-out; }
+  .suurpilt { position:fixed; inset:0; z-index:95; background:rgba(10,12,11,.92); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:calc(16px + var(--serv-top, env(safe-area-inset-top, 0px))) 16px calc(16px + var(--serv-bottom, env(safe-area-inset-bottom, 0px))); animation:tule .15s ease; cursor:zoom-out; }
   .suurpilt img { max-width:100%; max-height:calc(100% - 50px); object-fit:contain; border-radius:16px; box-shadow:0 20px 60px rgba(0,0,0,.5); }
   .suurpilt .allkiri { color:#fff; font-weight:700; font-size:17px; margin-top:14px; text-align:center; }
-  .suurpilt .x { position:absolute; top:calc(14px + env(safe-area-inset-top)); right:16px; width:40px; height:40px; border-radius:50%; border:none; background:rgba(255,255,255,.15); color:#fff; font-size:20px; }
+  .suurpilt .x { position:absolute; top:calc(14px + var(--serv-top, env(safe-area-inset-top, 0px))); right:16px; width:40px; height:40px; border-radius:50%; border:none; background:rgba(255,255,255,.15); color:#fff; font-size:20px; }
   .ava.v { width:26px; height:26px; flex-basis:26px; font-size:11px; }
   .ikoon { font-size:12px; color:var(--aktsent); }
 
@@ -193,14 +193,14 @@
   .nupp.vaike { min-height:44px; padding:6px 12px; font-size:14px; border-radius:10px; }
   .nupp.lai { width:100%; }
   .nupp:disabled { opacity:.45; cursor:not-allowed; }
-  .fab { position:fixed; z-index:30; right:16px; bottom:calc(14px + env(safe-area-inset-bottom)); background:var(--p); color:#fff; border:1.5px solid rgba(255,255,255,.35); border-radius:999px; padding:0 22px; height:50px; font-size:16px; font-weight:800; box-shadow:0 4px 14px rgba(0,0,0,.45); display:flex; align-items:center; gap:8px; }
+  .fab { position:fixed; z-index:30; right:16px; bottom:calc(14px + var(--serv-bottom, env(safe-area-inset-bottom, 0px))); background:var(--p); color:#fff; border:1.5px solid rgba(255,255,255,.35); border-radius:999px; padding:0 22px; height:50px; font-size:16px; font-weight:800; box-shadow:0 4px 14px rgba(0,0,0,.45); display:flex; align-items:center; gap:8px; }
   @media (max-width:520px) { .fab { left:16px; right:16px; justify-content:center; } }
   @media (max-width:899px) { body:not([data-vl="kulud"]) .fab { display:none; } }
 
   /* Lehed (sheet) */
   .kate { position:fixed; inset:0; background:rgba(2,6,9,.62); z-index:50; display:flex; align-items:flex-end; justify-content:center; animation:tule .15s ease; }
   @keyframes tule { from { opacity:0; } }
-  .leht { background:#121b22; width:100%; max-width:620px; max-height:94vh; max-height:94dvh; overflow-y:auto; border-radius:24px 24px 0 0; padding:18px 18px calc(18px + env(safe-area-inset-bottom)); animation:yles .2s ease; -webkit-overflow-scrolling:touch; }
+  .leht { background:#121b22; width:100%; max-width:620px; max-height:94vh; max-height:94dvh; overflow-y:auto; border-radius:24px 24px 0 0; padding:18px 18px calc(18px + var(--serv-bottom, env(safe-area-inset-bottom, 0px))); animation:yles .2s ease; -webkit-overflow-scrolling:touch; }
   @keyframes yles { from { transform:translateY(30px); } }
   @media (min-width:700px) { .kate { align-items:center; } .leht { border-radius:24px; max-height:90vh; } }
   .leht .pea-rida { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px; }
@@ -248,7 +248,7 @@
   .toode.maha .tn, .toode.maha .ts { opacity:.5; }
   .tooted .kokku-r { display:flex; justify-content:space-between; gap:8px; border-top:2px solid var(--piir); padding-top:8px; margin-top:4px; font-weight:800; }
   .tooted-avalik .detail-r span:first-child { color:var(--tekst); }
-  .salvesta { position:sticky; bottom:calc(-18px - env(safe-area-inset-bottom)); background:#121b22; padding:10px 0 calc(8px + env(safe-area-inset-bottom)); margin-top:10px; box-shadow:0 -8px 12px -8px rgba(0,0,0,.4); z-index:2; }
+  .salvesta { position:sticky; bottom:calc(-18px - var(--serv-bottom, env(safe-area-inset-bottom, 0px))); background:#121b22; padding:10px 0 calc(8px + var(--serv-bottom, env(safe-area-inset-bottom, 0px))); margin-top:10px; box-shadow:0 -8px 12px -8px rgba(0,0,0,.4); z-index:2; }
   .salvesta .nupp { min-height:52px; font-size:17px; }
   .detail-r { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--hele); font-size:15px; }
   .detail-r:first-child { border-top:none; }
@@ -280,7 +280,7 @@
   .laadib { display:flex; align-items:center; justify-content:center; min-height:60vh; color:var(--hall); gap:10px; }
   .keerleja { width:22px; height:22px; border:3px solid var(--piir); border-top-color:var(--p); border-radius:50%; animation:keer .8s linear infinite; }
   @keyframes keer { to { transform:rotate(360deg); } }
-  #toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(92px + env(safe-area-inset-bottom)); background:#25323b; color:#fff; padding:11px 18px; border-radius:12px; font-weight:600; z-index:90; max-width:92vw; text-align:center; }
+  #toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(92px + var(--serv-bottom, env(safe-area-inset-bottom, 0px))); background:#25323b; color:#fff; padding:11px 18px; border-radius:12px; font-weight:600; z-index:90; max-width:92vw; text-align:center; }
   .nimekiri .e { display:flex; align-items:center; gap:12px; padding:14px; background:var(--kaart); border:1px solid var(--piir); border-radius:16px; margin-bottom:10px; text-decoration:none; color:inherit; }
   .nimekiri .e .pilt { width:62px; height:62px; border-radius:14px; background:radial-gradient(90% 130% at 80% -10%, var(--k2), transparent 75%), var(--k1); background-size:cover; background-position:center; flex:0 0 62px; }
 
@@ -302,7 +302,7 @@
   /* ── Telefon: tihe mõõt ── */
   @media (max-width:999px) {
     .lai { padding:0 12px; } .kaas { height:146px; } .kaas.foto { height:clamp(170px, 46vw, 215px); } .kaas h1 { font-size:23px; } .kaas .meta { font-size:13px; margin-top:3px; } .kaas .sisu { padding:0 14px 28px; }
-    .kaas .ylal { top:calc(6px + env(safe-area-inset-top)); left:12px; right:12px; } .kaas .ylal .kiip { min-height:38px; padding:0 12px; font-size:13px; } .ornament { font-size:110px; }
+    .kaas .ylal { top:calc(6px + var(--serv-top, env(safe-area-inset-top, 0px))); left:12px; right:12px; } .kaas .ylal .kiip { min-height:38px; padding:0 12px; font-size:13px; } .ornament { font-size:110px; }
     .saldo { padding:10px 14px; border-radius:15px; } .saldo .silt { font-size:11px; } .saldo .suund { font-size:16px; } .saldo .summa { font-size:26px; } .saldo .tulemus { margin-top:3px; } .saldo .lisa { font-size:12.5px; margin-top:3px; }
     .vahelehed { margin:9px 0 8px; padding:3px; border-radius:12px; } .vahelehed button { min-height:38px; font-size:14px; padding:6px 4px; border-radius:9px; }
     .sektsioon > h2 { font-size:17.5px; margin:2px 2px 7px; } .sektsioon > h2 small { font-size:13px; }

@@ -6,8 +6,8 @@
 @font-face { font-family: "Source Serif 4"; src: url(/vendor/source-serif/source-serif-4-latin-wght-normal.woff2) format("woff2"); font-weight: 200 900; font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212; }
 @font-face { font-family: "Source Serif 4"; src: url(/vendor/source-serif/source-serif-4-latin-ext-wght-normal.woff2) format("woff2"); font-weight: 200 900; font-display: swap; unicode-range: U+0100-02BA,U+1E00-1E9F; }
 
-:root { --rf-riba: 0px; --rf-ohutus: env(safe-area-inset-top, 0px); --rf-all: max(0px, calc(env(safe-area-inset-bottom, 0px) - 14px)); }   /* koduriba all piisab ~20 px, täis 34 px jätab tühja ruumi */
-html.on-admin-riba { --rf-riba: calc(38px + env(safe-area-inset-top, 0px)); --rf-ohutus: 0px; }
+:root { --rf-riba: 0px; --rf-ohutus: var(--serv-top, env(safe-area-inset-top, 0px)); --rf-all: max(0px, calc(var(--serv-bottom, env(safe-area-inset-bottom, 0px)) - 14px)); }   /* koduriba all piisab ~20 px, täis 34 px jätab tühja ruumi */
+html.on-admin-riba { --rf-riba: calc(38px + var(--serv-top, env(safe-area-inset-top, 0px))); --rf-ohutus: 0px; }
 
 .rf {
   --rf-bg: #0a0f15; --rf-pind: #111920; --rf-pind2: #18222a; --rf-valja: #0d141a;
@@ -25,6 +25,7 @@ html.on-admin-riba { --rf-riba: calc(38px + env(safe-area-inset-top, 0px)); --rf
 [data-rf="kell"]      { --m: #f9bd62; --mb: #d99534; --mbt: #221503; --mt: #4a3516; --mg1: #251d14; --mg2: #8f5f22; }
 [data-rf="jouluvana"] { --m: #ff8b92; --mb: #c9505c; --mbt: #fff; --mt: #4b2128; --mg1: #281317; --mg2: #86323d; }
 
+html.rf-leht, html.rf-leht body { overscroll-behavior-y: none; }   /* alla tõmmates ei teki päise kohale tühja ruumi */
 html.rf-leht { background: #0a0f15; color-scheme: dark; -webkit-text-size-adjust: 100%; }
 body.rf-keha { margin: 0; background: var(--rf-bg); color: var(--rf-tekst); font-family: var(--rf-kiri); -webkit-font-smoothing: antialiased; }
 .rf[hidden], .rf [hidden] { display: none !important; }
@@ -110,7 +111,7 @@ details.rf-voldik > div { padding: 2px 16px 16px; }
 .rf-menyy .ohtlik { color: var(--rf-ohtlik); }
 .rf-menyy .rf-ik { width: 21px; height: 21px; color: var(--rf-hall); } .rf-menyy .ohtlik .rf-ik { color: inherit; }
 .rf-aken { box-sizing: border-box; width: 100%; max-width: 560px; height: 100%; background: var(--rf-bg); color: var(--rf-tekst); overflow: auto; overscroll-behavior: contain; padding: 0 16px calc(24px + var(--rf-all)); }
-.rf-aken-pea { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; min-height: 54px; padding-top: env(safe-area-inset-top, 0px); margin: 0 -12px 12px; background: var(--rf-bg); border-bottom: 1px solid var(--rf-joon); }
+.rf-aken-pea { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; min-height: 54px; padding-top: var(--serv-top, env(safe-area-inset-top, 0px)); margin: 0 -12px 12px; background: var(--rf-bg); border-bottom: 1px solid var(--rf-joon); }
 .rf-aken-pea b { font-family: var(--rf-serif); font-weight: 650; font-size: 20px; color: var(--rf-kreem); }
 
 /* ── Vasakmenüü (ainult arvutis) ── */
