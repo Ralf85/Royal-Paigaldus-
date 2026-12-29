@@ -284,6 +284,7 @@ router.put('/tootajad/:id', noudaAdmin, async (req, res) => {
     if (enne.rows.length && (aktiivne === false || String(enne.rows[0].pin) !== String(pin))) {
       await pool.query('DELETE FROM worker_sessions WHERE worker_id=$1', [req.params.id]);
       await pool.query('DELETE FROM avakuva_votmed WHERE worker_id=$1', [req.params.id]).catch(() => {});   // avakuva ikoonid logivad ka välja
+      await pool.query("DELETE FROM mcp_lubad WHERE kasutaja=$1", ['w' + req.params.id]).catch(() => {});   // ChatGPT ühendus samuti
     }
     res.json({ ok: true });
   } catch (err) {
@@ -326,6 +327,7 @@ router.put('/tootajad/:id/arhiveeri', noudaAdmin, async (req, res) => {
       await pool.query('UPDATE workers SET arhiveeritud=true, aktiivne=false WHERE id=$1', [req.params.id]);
       await pool.query('DELETE FROM worker_sessions WHERE worker_id=$1', [req.params.id]);
       await pool.query('DELETE FROM avakuva_votmed WHERE worker_id=$1', [req.params.id]).catch(() => {});   // avakuva ikoonid logivad ka välja
+      await pool.query("DELETE FROM mcp_lubad WHERE kasutaja=$1", ['w' + req.params.id]).catch(() => {});   // ChatGPT ühendus samuti
     } else {
       // Taastamisel muutub töötaja kohe aktiivseks (ilmub tavalisse nimekirja ja saab sisse logida).
       // Varem jäi ta mitteaktiivseks ja "kadus": arhiivist läinud, aga aktiivsete all teda polnud.

@@ -224,6 +224,9 @@ app.get(['/v', '/v/:pin(\\d{6})'], viktoriin.lehed.mangija);
 const pere = require('./routes/pere');
 app.use('/api/pere', pere);
 app.get(['/pere', '/pere/kutse/:voti([a-f0-9]{32})'], pere.leht);
+// PERE KÖÖK ChatGPT-s (MCP): https://www.royalco.ee/mcp + OAuth (/oauth/*, /.well-known/*). Luba annab ligipääsu
+// ainult inimese enda Pere köögi poenimekirjale, vt routes/mcp-pere.js.
+app.use(require('./routes/mcp-pere'));
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/tootaja', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tootaja.html')));
 app.get('/admin-login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-login.html')));

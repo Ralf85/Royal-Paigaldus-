@@ -743,8 +743,11 @@ async function rakendaToiming(c, req, t, muutused) {
   return { ok: false, veateade: 'Tundmatu toiming' };
 }
 
-router.post('/toimingud', noudaLiige, async (req, res) => {
-  const list = Array.isArray(req.body.toimingud) ? req.body.toimingud.slice(0, 100) : [];
+// Toimingute rakendamine — ühine rakenduse (/toimingud) ja ChatGPT liidese (mcp-pere.js) jaoks, et mõlemad käiksid
+// täpselt sama tee kaudu: sama topeltkaitse (op_id + sama nimega ostmata rida), reaalajas uuendus teistele seadmetele ja teavitus.
+// req peab sisaldama: lk (leibkonna id), liige.nimi, kasutaja.kasutaja.
+async function teeToimingud(req, toimingud) {
+  const list = Array.isArray(toimingud) ? toimingud.slice(0, 100) : [];
   const tulemused = [];
   const muutused = [];
   for (const t of list) {
@@ -775,7 +778,10 @@ router.post('/toimingud', noudaLiige, async (req, res) => {
   if (muutused.length) saada(req.lk, 'read', { read: muutused, kes: req.liige.nimi });
   const uued = tulemused.filter(x => x.uus && x.rida && !x.korduv).map(x => x.rida.nimi);
   if (uued.length) kogunesTeavitus(req.lk, req.kasutaja.kasutaja, req.liige.nimi, uued);
-  res.json({ ok: true, tulemused: tulemused.map(x => { const y = Object.assign({}, x); delete y.uus; return y; }) });
+  return tulemused.map(x => { const y = Object.assign({}, x); delete y.uus; return y; });
+}
+router.post('/toimingud', noudaLiige, async (req, res) => {
+  res.json({ ok: true, tulemused: await teeToimingud(req, req.body.toimingud) });
 });
 
 // „Meie tavalised“ — püsikaubad, mida saab ühe puudutusega lisada
@@ -1481,4 +1487,4 @@ function leht(req, res) {
 }
 
 module.exports = router;
-Object.assign(module.exports, { leht, valmis, adminSeaLeibkond, adminLeibkonnad, _test: { voogudes, privaatneIp, leiaRecipe, koostisRidadest } });
+Object.assign(module.exports, { leht, valmis, adminSeaLeibkond, adminLeibkonnad, teeToimingud, liikmesus, kaupJson, _test: { voogudes, privaatneIp, leiaRecipe, koostisRidadest } });
