@@ -399,6 +399,14 @@ function nimekiri() {
       h += '<a class="e" href="/kulujagaja/' + y.id + '"><div class="pilt" style="' + (y.kaas_url ? 'background-image:url(' + esc(y.kaas_url) + ')' : '') + '"></div><div style="flex:1;min-width:0"><b style="font-size:17px">' + esc(y.nimi) + '</b><div class="hall">' +
         esc((y.algus ? lyhikp(y.algus) + (y.lopp ? ' – ' + lyhikp(y.lopp) : '') + ' · ' : '') + y.inimesi + ' osalejat · ' + eur(y.kokku)) + '</div></div><span class="silt-olek ' + (y.olek === 'avatud' ? 'roh' : 'kuld') + '">' + (y.olek === 'avatud' ? 'Avatud' : 'Lõpetatud') + '</span></a>';
     });
+    if (d.ajalugu && d.ajalugu.length) {
+      h += '<details class="haldus" style="margin-top:6px"><summary>🗄 Ajalugu (' + d.ajalugu.length + ')</summary><div class="sisu">';
+      d.ajalugu.forEach(function (y) {
+        h += '<div class="inim"><div class="r1"><a class="n" href="/kulujagaja/' + y.id + '" style="color:inherit">' + esc(y.nimi) + '</a><span class="hall">' + esc((y.algus ? lyhikp(y.algus) + ' · ' : '') + eur(y.kokku)) + '</span>'
+          + '<button class="nupp vaike" data-ajaloost="' + y.id + '">Too tagasi</button></div></div>';
+      });
+      h += '<div class="hall" style="margin-top:6px">Ajaloos olevaid üritusi osalejad oma lingilt enam ei näe. Sina saad neid avada ja tagasi tuua.</div></div></details>';
+    }
     if (d.kustutatud && d.kustutatud.length) {
       h += '<details class="haldus" style="margin-top:6px"><summary>Kustutatud üritused (' + d.kustutatud.length + ')</summary><div class="sisu">';
       d.kustutatud.forEach(function (y) { h += '<div class="inim"><div class="r1"><span class="n">' + esc(y.nimi) + '</span><span class="hall">' + esc(aegTekst(y.kustutatud)) + '</span><button class="nupp vaike" data-taasta="' + y.id + '">Taasta</button></div></div>'; });
@@ -415,6 +423,7 @@ function nimekiri() {
       '<div class="vali"><label>Värviteema</label><select name="teema"><option value="mets">Metsaroheline ja messing (jõulud)</option><option value="meri">Meresinine</option><option value="liiv">Liiv ja türkiis</option><option value="oo">Öösinine ja kuld</option></select></div>' +
       '<div id="uus-viga"></div><button class="nupp pea lai" type="submit">Loo üritus</button></form></div></div></div></div></div>';
     app.innerHTML = h;
+    $$('[data-ajaloost]').forEach(function (b) { b.onclick = function () { b.disabled = true; api('/admin/yritused/' + b.dataset.ajaloost + '/ajalugu', { json: { arhiiv: false } }).then(function () { toast('Üritus toodi ajaloost tagasi'); nimekiri(); }); }; });
     $$('[data-taasta]').forEach(function (b) { b.onclick = function () { b.disabled = true; api('/admin/yritused/' + b.dataset.taasta + '/taasta', { json: {} }).then(function () { toast('Üritus taastatud'); nimekiri(); }); }; });
     $('#uus').onsubmit = function (e) {
       e.preventDefault();
@@ -433,7 +442,7 @@ function nimekiri() {
 function sissepaas() {
   if (seanss()) return laadi();
   api('/kutse/' + S.voti).then(function (k) {
-    if (!k.ok) return aegunud();
+    if (!k.ok) return k.arhiiv ? arhiivis(k.nimi) : aegunud();
     document.body.dataset.teema = k.yritus.teema || 'mets';
     document.title = k.yritus.nimi;
     var kaas = kaasHtml(k.yritus, '');
@@ -465,6 +474,7 @@ function sissepaas() {
         var j = b.dataset.inimene ? { inimene_id: Number(b.dataset.inimene) } : { rahakott: b.dataset.valik };
         api('/kutse/' + S.voti + '/ava', { json: j }).then(function (r) {
           if (r.aegunud) return aegunud();
+          if (r.arhiiv) return arhiivis(r.nimi);
           if (!r.ok) { $$('[data-valik],[data-inimene]').forEach(function (x) { x.disabled = false; }); $('#sisse-viga').innerHTML = '<div class="viga">' + esc(r.veateade) + '</div>'; return; }
           salv('kj:' + S.voti, r.token);
           laadi();
@@ -472,6 +482,11 @@ function sissepaas() {
       };
     });
   });
+}
+// Korraldaja viis ürituse ajalukku — osaleja näeb ainult lõputeadet (andmed jäävad korraldajale)
+function arhiivis(nimi) {
+  document.title = nimi || 'Kulujagaja';
+  app.innerHTML = '<div class="sisse"><div class="kaas muster"><div class="ornament">❦</div><div class="sisu"><h1>' + esc(nimi || 'Üritus') + '</h1></div></div><div class="keha"><div class="kaart"><p style="font-size:16px">🎉 See üritus on lõppenud ja viidud ajalukku.</p><p class="hall" style="margin-top:8px">Aitäh osalemast! Kui sul on veel küsimusi kulude või maksete kohta, võta ühendust korraldajaga.</p></div></div></div>';
 }
 function aegunud() {
   salv('kj:' + S.voti, null);
@@ -493,6 +508,7 @@ function ootab(nimi) {
 // ══ ÜRITUSE VAADE ═════════════════════════════════════════════════════════
 function laadi(vaikselt) {
   return api('/yritus').then(function (d) {
+    if (!ADMIN && d.arhiiv) return arhiivis(d.nimi);
     if (!ADMIN && (d.aegunud || d._status === 401)) return aegunud();
     if (!ADMIN && d.ootel === true) return ootab(d.nimi);
     if (!d.ok) { if (!vaikselt) app.innerHTML = '<div class="lai"><div class="viga" style="margin-top:20px">' + esc(d.veateade || 'Viga') + '</div></div>'; else toast(d.veateade || 'Viga'); return; }
@@ -900,6 +916,9 @@ function haldusHtml() {
     '<div style="margin-top:14px;border-top:1px solid var(--hele);padding-top:12px"><b>Kaanepilt</b><div class="hall" style="margin:4px 0 8px">Lai pilt sobib kõige paremini (nt 1600×600).' + (hd.pilv_seadistatud ? '' : ' Pildihoidla pole seadistatud.') + '</div><input type="file" id="kaas-fail" accept="image/*"' + (hd.pilv_seadistatud ? '' : ' disabled') + '></div>' +
     (y.admin_inimene_id && minuRk() ? '<div style="margin-top:14px;border-top:1px solid var(--hele);padding-top:12px">' + minaHtml().replace('<div class="kaart">', '<div>') + '</div>' : '') +
     '</div></details>';
+  h += (y.arhiveeritud
+      ? '<div class="hoiatus" style="margin:4px 0 8px">🗄 See üritus on ajaloos — osalejad oma lingilt seda enam ei näe.</div><button class="nupp lai" id="ajalugu-nupp" data-arhiiv="0" style="margin-top:4px">Too ajaloost tagasi</button>'
+      : '<button class="nupp lai" id="ajalugu-nupp" data-arhiiv="1" style="margin-top:4px">🗄 Vii ajalukku…</button><div class="hall" style="margin:4px 0 10px">Lõppenud üritus kaob nimekirjast ja osalejad ei näe seda enam. Andmed jäävad, saad igal ajal tagasi tuua.</div>');
   h += '<button class="nupp ohtlik lai" id="kustuta-yritus" style="margin-top:4px">Kustuta üritus…</button>';
   return h;
 }
@@ -1038,6 +1057,12 @@ function seoHaldus() {
       });
     };
   });
+  if ($('#ajalugu-nupp')) $('#ajalugu-nupp').onclick = function () {
+    var viia = this.dataset.arhiiv === '1';
+    var tee = function () { api('/admin/yritused/' + S.yid + '/ajalugu', { json: { arhiiv: viia } }).then(function (r) { if (!r.ok) return toast(r.veateade || 'Viga'); toast(viia ? 'Üritus viidi ajalukku' : 'Üritus toodi tagasi'); if (viia) location = '/kulujagaja-admin'; else laadi(); }); };
+    if (!viia) return tee();
+    kysi('Viid „' + S.data.yritus.nimi + '“ ajalukku? Üritus kaob nimekirjast ja osalejad ei näe seda oma lingilt enam. Andmed jäävad ja saad selle igal ajal tagasi tuua.', 'Vii ajalukku').then(function (ok) { if (ok) tee(); });
+  };
   $('#kustuta-yritus').onclick = function () {
     var l = lehtAva('<h3>Kustuta „' + esc(d.yritus.nimi) + '“?</h3>', '<p>Üritus kaob nimekirjast ja kõigi osalejate lingid lakkavad töötamast.</p><p class="hall" style="margin-top:8px">Andmed jäävad alles — vajadusel saad ürituse taastada ürituste nimekirja alt „Kustutatud üritused“.</p>' +
       '<div class="vali" style="margin-top:14px"><label>Kinnituseks kirjuta ürituse nimi: <b>' + esc(d.yritus.nimi) + '</b></label><input id="ku-nimi" autocomplete="off"></div><div id="ku-viga"></div><button class="nupp lai" id="ku-ok" style="background:var(--miinus);border-color:var(--miinus);color:#fff" disabled>Kustuta üritus</button>');

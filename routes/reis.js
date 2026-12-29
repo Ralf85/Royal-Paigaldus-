@@ -162,6 +162,8 @@ async function looTabelid() {
     -- Perede jagamine (28.12.2026): reisi omanik. NULL = Royal admin (kõik senised reisid jäävad adminile).
     ALTER TABLE reis_reisid ADD COLUMN IF NOT EXISTS omanik VARCHAR(20);
     CREATE TABLE IF NOT EXISTS reis_lubatud (worker_id INTEGER PRIMARY KEY, lisatud TIMESTAMPTZ DEFAULT NOW());
+    -- Reisija seotud Royal kontoga (29.12.2026): siis näeb inimene reisi oma Reisiplaanis jaotises „Reisid, kus oled reisija“.
+    ALTER TABLE reis_inimesed ADD COLUMN IF NOT EXISTS worker_id INTEGER REFERENCES workers(id) ON DELETE SET NULL;
   `);
   // Esimene reis kohe valmis (ainult siis, kui ühtegi reisi veel pole).
   const n = await pool.query('SELECT COUNT(*)::int AS n FROM reis_reisid');
@@ -289,7 +291,9 @@ router.get('/admin/reisid', noudaAdmin, async (req, res) => {
       (SELECT COUNT(*)::int FROM reis_kulud k WHERE k.reis_id=r.id AND NOT kustutatud) AS kulusid
     FROM reis_reisid r WHERE ${OMANIK_SQL}=$1 ORDER BY r.algus DESC`, [req.reisKas]);
   const ids = r.rows.map(x => x.id);
-  const i = await pool.query(`SELECT id, reis_id, nimi, voti, aktiivne, viimati, push IS NOT NULL AS teavitused, COALESCE(faktid,false) AS faktid FROM reis_inimesed WHERE reis_id = ANY($1::int[]) ORDER BY id`, [ids]);
+  const i = await pool.query(`SELECT i.id, i.reis_id, i.nimi, i.voti, i.aktiivne, i.viimati, i.push IS NOT NULL AS teavitused, COALESCE(i.faktid,false) AS faktid,
+      i.worker_id, w.nimi AS konto_nimi
+    FROM reis_inimesed i LEFT JOIN workers w ON w.id=i.worker_id WHERE i.reis_id = ANY($1::int[]) ORDER BY i.id`, [ids]);
   res.json({ ok: true, korraldaja: req.reisKas === 'admin' ? 'admin' : 'konto', reisid: r.rows.map(x => ({ ...x, inimesed: i.rows.filter(y => y.reis_id === x.id) })) });
 });
 router.post('/admin/reisid', noudaAdmin, async (req, res) => {
@@ -336,12 +340,47 @@ router.post('/admin/inimesed/:id(\\d+)/fakti-proov', noudaAdmin, async (req, res
   res.json(await saadaPush(i, f.pealkiri, f.tekst) ? { ok: true } : { ok: false, veateade: 'Teadet ei saanud saata.' });
 });
 
-// Kas mul on Reisiplaan (töötaja/pereliikme lehe plaat)? Enne reisija võtme kontrolli.
+// ── REISIJA SIDUMINE KONTOGA (ainult Royal admin — pere korraldaja ei näe Royal kontode nimekirja) ──
+router.get('/admin/kontod', noudaAdmin, async (req, res) => {
+  if (req.reisKas !== 'admin') return res.status(403).json({ ok: false, veateade: 'Ainult admin saab reisijaid kontodega siduda' });
+  const r = await pool.query(`SELECT id, nimi, COALESCE(konto_tyyp,'too') AS konto_tyyp FROM workers
+    WHERE aktiivne=true AND COALESCE(arhiveeritud,false)=false AND id <> 17 ORDER BY nimi`);
+  res.json({ ok: true, kontod: r.rows });
+});
+router.post('/admin/inimesed/:id(\\d+)/konto', noudaAdmin, async (req, res) => {
+  if (req.reisKas !== 'admin') return res.status(403).json({ ok: false, veateade: 'Ainult admin saab reisijaid kontodega siduda' });
+  const wid = req.body && req.body.worker_id ? parseInt(req.body.worker_id, 10) : null;
+  const i = (await pool.query('SELECT id, reis_id FROM reis_inimesed WHERE id=$1', [req.params.id])).rows[0];
+  if (!i) return res.status(404).json({ ok: false, veateade: 'Reisijat ei leitud' });
+  if (wid) {
+    const w = await pool.query('SELECT 1 FROM workers WHERE id=$1 AND aktiivne=true', [wid]);
+    if (!w.rows.length) return res.json({ ok: false, veateade: 'Kontot ei leitud' });
+    // üks konto = üks reisija sama reisi piires
+    await pool.query('UPDATE reis_inimesed SET worker_id=NULL WHERE reis_id=$1 AND worker_id=$2 AND id<>$3', [i.reis_id, wid, i.id]);
+  }
+  await pool.query('UPDATE reis_inimesed SET worker_id=$1 WHERE id=$2', [wid, i.id]);
+  res.json({ ok: true });
+});
+
+// Reisid, kus mina (sisse loginud konto) olen reisija — Reisiplaani lehel jaotis „Reisid, kus oled reisija“.
+// Tagastab reisija oma võtme (seda linki näeb ainult see konto ise).
+async function minuReisid(wid) {
+  const r = await pool.query(`SELECT i.voti, i.nimi AS mina, r.id, r.nimi, to_char(r.algus,'YYYY-MM-DD') AS algus, to_char(r.lopp,'YYYY-MM-DD') AS lopp, r.kaas_url
+    FROM reis_inimesed i JOIN reis_reisid r ON r.id=i.reis_id WHERE i.worker_id=$1 AND i.aktiivne ORDER BY r.algus DESC`, [wid]);
+  return r.rows;
+}
+router.get('/minu-reisid', async (req, res) => {
+  if (!req.session || !req.session.workerId) return res.status(401).json({ ok: false, veateade: 'Logi sisse' });
+  res.set('Cache-Control', 'no-store').json({ ok: true, reisid: await minuReisid(req.session.workerId) });
+});
+
+// Kas mul on Reisiplaan (töötaja/pereliikme lehe plaat)? Korraldaja ja/või reisija. Enne reisija võtme kontrolli.
 router.get('/kontroll', async (req, res) => {
   const kas = await korraldaja(req).catch(() => null);
-  if (!kas) return res.json({ ok: true, lubatud: false });
+  const reisija = req.session && req.session.workerId ? (await minuReisid(req.session.workerId).catch(() => [])).length : 0;
+  if (!kas) return res.json({ ok: true, lubatud: reisija > 0, korraldaja: false, reisija });
   const n = await pool.query(`SELECT COUNT(*)::int AS n FROM reis_reisid r WHERE ${OMANIK_SQL}=$1`, [kas]);
-  res.json({ ok: true, lubatud: true, reise: n.rows[0].n });
+  res.json({ ok: true, lubatud: true, korraldaja: true, reise: n.rows[0].n, reisija });
 });
 
 // ══ REISIJA ═══════════════════════════════════════════════════════════════

@@ -848,17 +848,17 @@
     }
 
     // REISIPLAAN — plaat kontodele, kellele admin on Reisiplaani lubanud (reis_lubatud). Ta näeb ainult oma reise.
-    var onReis = false, reisReise = 0;
+    var onReis = false, reisReise = 0, reisReisija = 0, reisKorraldaja = false;
     async function kontrolliReis() {
-      try { var v = await api('/api/reis/kontroll'); onReis = !!(v && v.lubatud); reisReise = (v && v.reise) || 0; } catch(e) { onReis = false; }
+      try { var v = await api('/api/reis/kontroll'); onReis = !!(v && v.lubatud); reisKorraldaja = !!(v && v.korraldaja); reisReise = (v && v.reise) || 0; reisReisija = (v && v.reisija) || 0; } catch(e) { onReis = false; }
     }
     function reisKaartHtml(esimeneVeerg) {
       if (!onReis) return '';
       return '<a class="emp-card reis" href="/reis-admin?kui=tootaja" style="' + (esimeneVeerg ? 'grid-column:1;' : '') + 'border-color:#0B4F55">'
         + '<div class="emp-logo reis" style="background:#0B4F55"><span style="font-size:18px">🌴</span></div>'
         + '<div class="emp-label reis" style="color:#2DD4BF">REISIPLAAN</div>'
-        + '<div class="emp-tunnid">' + (reisReise ? reisReise : '+') + '</div>'
-        + '<div class="emp-tunnid-sub">' + (reisReise ? (reisReise === 1 ? 'reis' : 'reisi') : 'loo reis') + '</div></a>';
+        + '<div class="emp-tunnid">' + ((reisReise + reisReisija) || '+') + '</div>'
+        + '<div class="emp-tunnid-sub">' + (reisReise + reisReisija ? ((reisReise + reisReisija) === 1 ? 'reis' : 'reisi') : 'loo reis') + '</div></a>';
     }
 
     // POKKERIKELL (peredele) — plaat kontodele, kellele admin on lubanud (kell_lubatud). Oma turniirikellad, /kell.

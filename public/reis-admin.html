@@ -24,11 +24,12 @@
 <body>
 <a class="tagasi" id="tagasi" href="/admin">← Admin</a>
 <h1>🌴 Reisiplaan</h1>
+<div id="reisija"></div>
 <div id="sisu">Laadin…</div>
-<div class="kaart"><h2>Kuidas telefoni panna</h2>
+<div class="kaart" id="kuidas"><h2>Kuidas telefoni panna</h2>
   <ol><li>Saada igale reisijale tema link ja ava enda link oma iPhone’is <b>Safaris</b>.</li><li>Vajuta all <b>Jaga</b> → <b>Lisa avakuvale</b> → <b>Lisa</b>.</li><li>Ava uus ikoon „Reis“ ja luba asukoht ning teavitused.</li></ol>
   <p class="hall" style="margin-top:8px">Link on nagu võti: kes selle saab, pääseb reisi juurde. Kui telefon kaob, vajuta „Uus link“.</p></div>
-<div class="kaart"><details><summary>+ Uus reis</summary><form id="uus" style="margin-top:12px"></form></details></div>
+<div class="kaart" id="uusKaart"><details><summary>+ Uus reis</summary><form id="uus" style="margin-top:12px"></form></details></div>
 <div id="teade" role="status" hidden></div>
 <script>
 // Korraldaja võti: töötaja/pereliikme lehelt tulles (?kui=tootaja) tema enda konto, muidu admini sisselogimine.
@@ -41,9 +42,10 @@ if (KUI_TOOTAJA) { var tg = document.getElementById('tagasi'); tg.href = '/toota
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); };
 var $ = function (i) { return document.getElementById(i); }, tt;
 function teade(t) { $('teade').textContent = t; $('teade').hidden = false; clearTimeout(tt); tt = setTimeout(function () { $('teade').hidden = true; }, 3000); }
-async function api(tee, m, json) {
+async function api(tee, m, json, luba401) {
   try {
     var r = await fetch('/api/reis/admin' + tee, { method:m || 'GET', headers:{ 'x-session-token':token(), 'Content-Type':'application/json' }, body:json ? JSON.stringify(json) : undefined });
+    if (r.status === 401 && luba401) return { ok:false, _s:401 };
     if (r.status === 401) { location = KUI_TOOTAJA ? '/?tagasi=' + encodeURIComponent(location.pathname + location.search) : '/admin-login?tagasi=' + encodeURIComponent(location.pathname + location.search); return { ok:false }; }
     return await r.json();
   } catch (e) { return { ok:false, veateade:'Ühendus puudub' }; }
@@ -55,8 +57,37 @@ function vorm(r) {
     + (r.id ? '' : '<label class="lai">Reisijad<input name="inimesed" value="' + (KUI_TOOTAJA ? '' : 'Ralf, Liis') + '" placeholder="Nimed komaga, nt Mari, Jaan"></label>') + '<button class="pea lai">Salvesta</button>';
 }
 $('uus').innerHTML = vorm({ valuutad:'EUR' });
+// „Reisid, kus oled reisija“ — admin on reisija sidunud selle kontoga (töötaja/pereliikme kontoga leht)
+var kontod = null, korraldaja = '';
+async function laeReisija() {
+  if (!KUI_TOOTAJA) return [];
+  try {
+    var r = await fetch('/api/reis/minu-reisid', { headers:{ 'x-session-token':token() } });
+    if (r.status === 401) return null;
+    var d = await r.json(); return d.ok ? d.reisid : [];
+  } catch (e) { return []; }
+}
+function reisijaHtml(list) {
+  if (!list || !list.length) return '';
+  return '<div class="kaart"><h2>🧳 Reisid, kus oled reisija</h2><p class="hall">Siin saad lisada kulusid, tšekke, kohti ja pilte.</p>'
+    + list.map(function (x) {
+      return '<div class="isik"><b>' + esc(x.nimi) + '</b> <span class="hall">' + kp(x.algus) + ' – ' + kp(x.lopp) + ' · sina: ' + esc(x.mina) + '</span>'
+        + '<div class="nupud"><a class="nupp pea" href="/reis/' + esc(x.voti) + '">Ava reis</a></div></div>';
+    }).join('') + '</div>';
+}
 async function lae() {
-  var d = await api('/reisid'); if (!d.ok) { if (d.veateade) $('sisu').textContent = d.veateade; return; }
+  var mina = await laeReisija();
+  $('reisija').innerHTML = reisijaHtml(mina);
+  var d = await api('/reisid', 'GET', null, true);
+  if (d._s === 401) {
+    // Pole korraldaja — näitame ainult reisija vaadet (või sisselogimist, kui reise pole)
+    if (mina && mina.length) { $('sisu').innerHTML = ''; $('kuidas').hidden = true; $('uusKaart').hidden = true; return; }
+    location = KUI_TOOTAJA ? '/?tagasi=' + encodeURIComponent(location.pathname + location.search) : '/admin-login?tagasi=' + encodeURIComponent(location.pathname + location.search);
+    return;
+  }
+  if (!d.ok) { if (d.veateade) $('sisu').textContent = d.veateade; return; }
+  korraldaja = d.korraldaja || '';
+  if (korraldaja === 'admin' && !kontod) { var k = await api('/kontod'); kontod = k.ok ? k.kontod : []; }
   reisid = d.reisid;
   $('sisu').innerHTML = reisid.map(function (r) {
     return '<div class="kaart"><h2>' + esc(r.nimi) + '</h2><p class="hall">' + kp(r.algus) + ' – ' + kp(r.lopp) + ' · ' + r.kulusid + ' kulu · ' + r.kokku.toFixed(2).replace('.', ',') + ' €</p>'
@@ -64,7 +95,11 @@ async function lae() {
         return '<div class="isik"><b>' + esc(i.nimi) + '</b> <span class="hall">' + (!i.aktiivne ? '🔒 link suletud' : i.viimati ? 'kasutas ' + new Date(i.viimati).toLocaleString('et-EE', { dateStyle:'short', timeStyle:'short' }) : 'pole veel avanud') + ' · ' + (i.teavitused ? '🔔 teavitused lubatud' : '🔕 teavitused lubamata') + '</span><div class="nupud">'
           + (i.aktiivne ? '<button class="pea" data-a="kopeeri" data-v="' + i.voti + '">Kopeeri link</button><button data-a="saada" data-v="' + i.voti + '">Saada</button><a class="nupp" target="_blank" href="/reis/' + i.voti + '">Ava</a><button class="ohtlik" data-a="sulge" data-i="' + i.id + '">Sulge link</button>' : '')
           + '<button data-a="faktid" data-i="' + i.id + '" data-on="' + (i.faktid ? '' : '1') + '">Hommikune fakt: ' + (i.faktid ? 'sees ✓' : 'väljas') + '</button><button data-a="proov" data-i="' + i.id + '" data-n="' + esc(i.nimi) + '">Saada proovifakt</button>'
-          + '<button class="ohtlik" data-a="uus" data-i="' + i.id + '">Uus link</button></div></div>';
+          + '<button class="ohtlik" data-a="uus" data-i="' + i.id + '">Uus link</button></div>'
+          + (kontod ? '<label style="display:block;margin-top:8px">Konto (reis tema Reisiplaanis)<select data-konto="' + i.id + '" style="font:inherit;font-size:15px;width:100%;border:1.5px solid #D3E4E4;border-radius:11px;padding:8px;margin-top:3px;background:#fff;color:#0A2E33">'
+            + '<option value="">— sidumata (ainult link) —</option>' + kontod.map(function (k) { return '<option value="' + k.id + '"' + (k.id === i.worker_id ? ' selected' : '') + '>' + esc(k.nimi) + (k.konto_tyyp === 'pere' ? ' (pereliige)' : '') + '</option>'; }).join('')
+            + '</select></label>' : '')
+          + '</div>';
       }).join('') + '<div class="nupud"><button data-a="isik" data-i="' + r.id + '">+ Lisa reisija</button></div>'
       + '<details style="margin-top:14px"><summary>Muuda reisi</summary><form data-r="' + r.id + '" style="margin-top:12px">' + vorm(r) + '</form></details></div>';
   }).join('') || '<div class="kaart">Reise veel pole.</div>';
@@ -79,6 +114,11 @@ document.onclick = async function (e) {
   if (a === 'proov') { if (!confirm('Saadan proovifakti kohe: ' + b.dataset.n + '?')) return; d = await api('/inimesed/' + i + '/fakti-proov', 'POST', {}); }
   if (a === 'isik') { var n = prompt('Reisija nimi'); if (!n) return; d = await api('/reisid/' + i + '/inimesed', 'POST', { nimi:n }); }
   teade(d.ok ? 'Tehtud' : d.veateade); lae();
+};
+document.onchange = async function (e) {
+  var sel = e.target.closest && e.target.closest('select[data-konto]'); if (!sel) return;
+  var d = await api('/inimesed/' + sel.dataset.konto + '/konto', 'POST', { worker_id: sel.value ? Number(sel.value) : null });
+  teade(d.ok ? (sel.value ? 'Seotud — reis on nüüd tema Reisiplaanis' : 'Sidumine eemaldatud') : d.veateade);
 };
 document.onsubmit = async function (e) {
   e.preventDefault(); var f = e.target, o = {}; new FormData(f).forEach(function (v, k) { o[k] = v; });

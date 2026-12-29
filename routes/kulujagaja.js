@@ -250,6 +250,9 @@ async function looTabelid() {
     CREATE INDEX IF NOT EXISTS kj_yritused_omanik ON kj_yritused(omanik);
     -- Kontod, kes võivad ise üritusi luua (admin lubab: Admin → Eraelu → Inimesed ja eraelu õigused)
     CREATE TABLE IF NOT EXISTS kj_lubatud (worker_id INTEGER PRIMARY KEY, lisatud TIMESTAMPTZ DEFAULT NOW());
+    -- AJALUGU (29.12.2026): korraldaja viib lõppenud ürituse ajalukku — kaob põhinimekirjast, osalejad näevad oma lingilt
+    -- ainult teadet „üritus on lõppenud“. Andmed jäävad, korraldaja saab avada ja tagasi tuua.
+    ALTER TABLE kj_yritused ADD COLUMN IF NOT EXISTS arhiveeritud TIMESTAMPTZ;
   `);
 }
 // Lühikood: nimi (ilma täpitähtedeta) + 6 juhuslikku märki. Ära arvata ei saa (~2 miljardit varianti nime kohta).
@@ -330,13 +333,14 @@ const kesNimi = req => req.kjKas === 'admin' || !req.kjKas ? 'Admin' : (req.kjKo
 async function tuvasta(req, res, next) {
   const tok = String(req.headers['x-kj-seanss'] || '');
   if (/^[a-f0-9]{64}$/.test(tok)) {
-    const r = await pool.query(`SELECT s.id AS seanss_id, s.kinnitatud, s.tagasi_lykatud, s.yritus_id, i.id, i.nimi, i.rahakott_id
+    const r = await pool.query(`SELECT s.id AS seanss_id, s.kinnitatud, s.tagasi_lykatud, s.yritus_id, i.id, i.nimi, i.rahakott_id, yy.arhiveeritud, yy.nimi AS yritus_nimi
       FROM kj_seansid s JOIN kj_inimesed i ON i.id=s.inimene_id
       LEFT JOIN kj_kutsed k ON k.id=s.kutse_id
       JOIN kj_yritused yy ON yy.id=s.yritus_id AND yy.kustutatud IS NULL
       WHERE s.token=$1 AND s.loodud > NOW() - INTERVAL '${SEANSS_PAEVI} days' AND (s.kutse_id IS NULL OR k.aktiivne)`, [tok]);
     if (!r.rows.length) return res.status(401).json({ ok: false, aegunud: true, veateade: 'See ligipääs ei kehti enam. Küsi korraldajalt uus kutse.' });
     const s = r.rows[0];
+    if (s.arhiveeritud) return res.status(403).json({ ok: false, arhiiv: true, nimi: s.yritus_nimi, veateade: 'See üritus on lõppenud ja viidud ajalukku.' });
     if (s.tagasi_lykatud) return res.status(403).json({ ok: false, tagasi: true, veateade: 'Liitumise taotlus lükati tagasi.' });
     if (!s.kinnitatud) return res.status(403).json({ ok: false, ootel: true, nimi: s.nimi, veateade: 'Ootab kinnitust.' });
     pool.query(`UPDATE kj_seansid SET viimati=NOW() WHERE id=$1 AND viimati < NOW() - INTERVAL '10 minutes'`, [s.seanss_id]).catch(() => {});
@@ -390,7 +394,7 @@ async function noudaAdmin(req, res, next) {
 async function laeToorandmed(yid, db) {
   db = db || pool;
   const [y, rk, inim, kulud, osad, plaanid, maksed, tsekiread] = await Promise.all([
-    db.query(`SELECT id, nimi, to_char(algus,'YYYY-MM-DD') AS algus, to_char(lopp,'YYYY-MM-DD') AS lopp, reziim, teema, kaas_url, kaas_y, valuuta, olek, admin_inimene_id, omanik FROM kj_yritused WHERE id=$1`, [yid]),
+    db.query(`SELECT id, nimi, to_char(algus,'YYYY-MM-DD') AS algus, to_char(lopp,'YYYY-MM-DD') AS lopp, reziim, teema, kaas_url, kaas_y, valuuta, olek, admin_inimene_id, omanik, arhiveeritud FROM kj_yritused WHERE id=$1`, [yid]),
     db.query('SELECT id, nimi, tyyp, lubab_liitumist, varv, jarjekord, pilt_url FROM kj_rahakotid WHERE yritus_id=$1 ORDER BY jarjekord, id', [yid]),
     db.query('SELECT id, nimi, rahakott_id, email, iban, iban_saaja, jarjekord, lahkunud FROM kj_inimesed WHERE yritus_id=$1 ORDER BY jarjekord, id', [yid]),
     db.query(`SELECT k.id, k.kid, k.nimetus, k.summa, k.valuuta, to_char(k.kuupaev,'YYYY-MM-DD') AS kuupaev, k.maksja_inimene_id, k.maksja_rahakott_id,
@@ -495,7 +499,7 @@ async function vaade(yid, kj, req) {
 
   const v = {
     ok: true, admin: kj.admin, avalik_url: avalikUrl(req),
-    yritus: { id: y.id, nimi: y.nimi, algus: y.algus, lopp: y.lopp, reziim: y.reziim, reziim_nimi: REZIIMID[y.reziim], teema: y.teema, kaas_url: y.kaas_url, kaas_y: y.kaas_y, olek: y.olek, valuuta: y.valuuta, admin_inimene_id: kj.admin ? y.admin_inimene_id : undefined },
+    yritus: { id: y.id, nimi: y.nimi, algus: y.algus, lopp: y.lopp, reziim: y.reziim, reziim_nimi: REZIIMID[y.reziim], teema: y.teema, kaas_url: y.kaas_url, kaas_y: y.kaas_y, olek: y.olek, valuuta: y.valuuta, admin_inimene_id: kj.admin ? y.admin_inimene_id : undefined, arhiveeritud: kj.admin ? y.arhiveeritud : undefined },
     mina: minu ? { id: minu.id, nimi: minu.nimi, rahakott_id: minuRk, email: minu.email, iban: minu.iban, iban_saaja: minu.iban_saaja } : null,
     rahakotid: t.rahakotid.map(r => Object.assign({}, r, { liikmed: t.inimesed.filter(i => i.rahakott_id === r.id && !i.lahkunud).map(i => i.id), saldo: seis.saldod[r.id] })),
     inimesed: t.inimesed.map(i => ({ id: i.id, nimi: i.nimi, rahakott_id: i.rahakott_id, iban_jagatud: !!i.iban, lahkunud: !!i.lahkunud })),
@@ -524,8 +528,9 @@ async function vaade(yid, kj, req) {
 // ══ AVALIK: KUTSE AVAMINE ═════════════════════════════════════════════════
 router.get('/kutse/:voti', async (req, res) => {
   if (!onVoti(req.params.voti)) return res.json({ ok: false, aegunud: true });
-  const k = (await pool.query(`SELECT k.*, y.nimi AS yritus_nimi, y.kaas_url, y.kaas_y, y.teema, y.reziim, y.olek FROM kj_kutsed k JOIN kj_yritused y ON y.id=k.yritus_id AND y.kustutatud IS NULL WHERE k.voti=$1`, [req.params.voti])).rows[0];
+  const k = (await pool.query(`SELECT k.*, y.nimi AS yritus_nimi, y.kaas_url, y.kaas_y, y.teema, y.reziim, y.olek, y.arhiveeritud FROM kj_kutsed k JOIN kj_yritused y ON y.id=k.yritus_id AND y.kustutatud IS NULL WHERE k.voti=$1`, [req.params.voti])).rows[0];
   if (!k || !k.aktiivne) return res.json({ ok: false, aegunud: true });
+  if (k.arhiveeritud) return res.json({ ok: false, arhiiv: true, nimi: k.yritus_nimi });
   const v = { ok: true, tyyp: k.tyyp, yritus: { nimi: k.yritus_nimi, kaas_url: k.kaas_url, kaas_y: k.kaas_y, teema: k.teema, olek: k.olek } };
   if (k.tyyp === 'isik') {
     const i = (await pool.query('SELECT id, nimi, rahakott_id FROM kj_inimesed WHERE id=$1', [k.inimene_id])).rows[0];
@@ -550,8 +555,9 @@ router.get('/kutse/:voti', async (req, res) => {
 router.post('/kutse/:voti/ava', async (req, res) => {
   if (!onVoti(req.params.voti)) return res.json({ ok: false, aegunud: true, veateade: 'Kutse ei kehti' });
   const tulemus = await tehing(async (c) => {
-    const k = (await c.query(`SELECT k.*, y.reziim, y.nimi AS yritus_nimi FROM kj_kutsed k JOIN kj_yritused y ON y.id=k.yritus_id AND y.kustutatud IS NULL WHERE k.voti=$1 FOR UPDATE OF k`, [req.params.voti])).rows[0];
+    const k = (await c.query(`SELECT k.*, y.reziim, y.nimi AS yritus_nimi, y.arhiveeritud FROM kj_kutsed k JOIN kj_yritused y ON y.id=k.yritus_id AND y.kustutatud IS NULL WHERE k.voti=$1 FOR UPDATE OF k`, [req.params.voti])).rows[0];
     if (!k || !k.aktiivne) return { ok: false, aegunud: true, veateade: 'See kutse on aegunud või tühistatud. Küsi korraldajalt uus.' };
+    if (k.arhiveeritud) return { ok: false, arhiiv: true, nimi: k.yritus_nimi, veateade: 'See üritus on lõppenud ja viidud ajalukku.' };
     const token = crypto.randomBytes(32).toString('hex');
     if (k.tyyp === 'pere') {
       // Pere link: nime valik ei anna kohe ligipääsu — kinnitab admin või juba tuvastatud pereliige.
@@ -620,9 +626,12 @@ router.get('/admin/yritused', noudaAdmin, async (req, res) => {
   const r = await pool.query(`SELECT y.id, y.nimi, to_char(y.algus,'YYYY-MM-DD') AS algus, to_char(y.lopp,'YYYY-MM-DD') AS lopp, y.reziim, y.olek, y.kaas_url, y.kaas_y, y.teema,
       (SELECT COUNT(*)::int FROM kj_inimesed WHERE yritus_id=y.id) AS inimesi,
       (SELECT COALESCE(SUM(summa),0)::int FROM kj_kulud WHERE yritus_id=y.id AND NOT tyhistatud) AS kokku
-    FROM kj_yritused y WHERE y.kustutatud IS NULL AND ${OMANIK_SQL}=$1 ORDER BY y.id DESC`, [req.kjKas]);
+    FROM kj_yritused y WHERE y.kustutatud IS NULL AND y.arhiveeritud IS NULL AND ${OMANIK_SQL}=$1 ORDER BY y.id DESC`, [req.kjKas]);
+  const arhiiv = await pool.query(`SELECT y.id, y.nimi, to_char(y.algus,'YYYY-MM-DD') AS algus, to_char(y.lopp,'YYYY-MM-DD') AS lopp, y.olek, y.arhiveeritud,
+      (SELECT COALESCE(SUM(summa),0)::int FROM kj_kulud WHERE yritus_id=y.id AND NOT tyhistatud) AS kokku
+    FROM kj_yritused y WHERE y.kustutatud IS NULL AND y.arhiveeritud IS NOT NULL AND ${OMANIK_SQL}=$1 ORDER BY y.arhiveeritud DESC`, [req.kjKas]);
   const k = await pool.query(`SELECT id, nimi, kustutatud FROM kj_yritused WHERE kustutatud IS NOT NULL AND ${OMANIK_SQL}=$1 ORDER BY kustutatud DESC`, [req.kjKas]);
-  res.json({ ok: true, yritused: r.rows, kustutatud: k.rows, reziimid: REZIIMID, korraldaja: req.kjKas === 'admin' ? 'admin' : 'konto', nimi: kesNimi(req) });
+  res.json({ ok: true, yritused: r.rows, ajalugu: arhiiv.rows, kustutatud: k.rows, reziimid: REZIIMID, korraldaja: req.kjKas === 'admin' ? 'admin' : 'konto', nimi: kesNimi(req) });
 });
 // Ürituse kustutamine (pehme). Kinnituseks tuleb saata ürituse täpne nimi.
 router.delete('/admin/yritused/:id(\\d+)', noudaAdmin, async (req, res) => {
@@ -632,6 +641,14 @@ router.delete('/admin/yritused/:id(\\d+)', noudaAdmin, async (req, res) => {
   if (String(req.body && req.body.nimi || '').trim() !== y.nimi) return res.json({ ok: false, veateade: 'Kirjuta kinnituseks ürituse nimi täpselt: ' + y.nimi });
   await pool.query('UPDATE kj_yritused SET kustutatud=NOW() WHERE id=$1', [yid]);
   await logi(pool, yid, kesNimi(req), 'kustutatud', `Üritus „${y.nimi}“ kustutati (lingid ei tööta, andmed jäid alles)`);
+  res.json({ ok: true });
+});
+// Vii ajalukku / too ajaloost tagasi. { arhiiv: true|false }
+router.post('/admin/yritused/:id(\\d+)/ajalugu', noudaAdmin, async (req, res) => {
+  const yid = Number(req.params.id), viia = jah(req.body && req.body.arhiiv);
+  const r0 = await pool.query(`UPDATE kj_yritused SET arhiveeritud=${viia ? 'NOW()' : 'NULL'} WHERE id=$1 AND kustutatud IS NULL RETURNING nimi`, [yid]);
+  if (!r0.rowCount) return res.status(404).json({ ok: false, veateade: 'Üritust ei leitud' });
+  await logi(pool, yid, kesNimi(req), viia ? 'ajalukku' : 'ajaloost', viia ? `Üritus viidi ajalukku (osalejad lingilt enam ei näe)` : `Üritus toodi ajaloost tagasi`);
   res.json({ ok: true });
 });
 router.post('/admin/yritused/:id(\\d+)/taasta', noudaAdmin, async (req, res) => {
