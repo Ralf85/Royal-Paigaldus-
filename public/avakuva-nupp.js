@@ -173,7 +173,15 @@
       paigaldus = null;
       return;
     }
-    if (ios || avakuval) { tagaVoti().then(function () { juhis(); }); return; }
+    if (ios && !avakuval && tootajaReziim() && !/[?&]avakuva=[a-f0-9]{40}/.test(location.search)) {
+      // iPhone loeb ikooni aadressi manifestist lehe LAADIMISEL — seepärast laeme lehe võtmega uuesti ja avame juhise
+      tagaVoti().then(function (ok) {
+        if (ok) { var q = new URLSearchParams(location.search); q.set('avakuvale', '1'); location.replace(location.pathname + '?' + q.toString() + location.hash); }
+        else juhis();
+      });
+      return;
+    }
+    if (avakuval) { tagaVoti().then(function () { juhis(); }); return; }
     juhis();
   }
   window.avakuvaleLisa = lisa;   // lehed võivad seda ka oma nupust kutsuda

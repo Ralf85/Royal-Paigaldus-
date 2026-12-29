@@ -24,6 +24,12 @@ function manifest(req, res) {
   // Isiklik link (/kj/<võti>, /reis/<võti>) on ise id — iga link saab oma ikooni; muidu mooduli + vaate järgi.
   const id = start.split('#')[0];
   const ik = n => `/icons/${m.ikoon}-${n}.png`;
+  // Pere köögi otseteed (Android: ikooni pikk vajutus) — nagu varasemas pere-manifest.json-is
+  const otseteed = req.params.moodul === 'pere' ? [
+    { name: 'Lisa poenimekirja', short_name: 'Lisa', url: '/pere?lisa=1', icons: [{ src: ik(192), sizes: '192x192' }] },
+    { name: 'Poodi', short_name: 'Poodi', url: '/pere?vaade=poodi', icons: [{ src: ik(192), sizes: '192x192' }] },
+    { name: 'Mis täna süüa?', short_name: 'Söök', url: '/pere?vaade=sook', icons: [{ src: ik(192), sizes: '192x192' }] }
+  ] : undefined;
   res.set('Content-Type', 'application/manifest+json; charset=utf-8').set('Cache-Control', 'no-cache').send(JSON.stringify({
     name: m.nimi, short_name: m.lyhike, description: m.kirjeldus,
     id, start_url: start, scope: '/', display: 'standalone', orientation: 'portrait',
@@ -32,7 +38,8 @@ function manifest(req, res) {
       { src: ik(192), sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: ik(512), sizes: '512x512', type: 'image/png', purpose: 'any' },
       { src: ik(512), sizes: '512x512', type: 'image/png', purpose: 'maskable' }
-    ]
+    ],
+    shortcuts: otseteed
   }));
 }
 module.exports = { manifest, MOODULID };
