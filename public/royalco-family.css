@@ -266,3 +266,45 @@ body.rf-eraelu .io-selgitus, body.rf-eraelu .io-markus { font-size: 13.5px; }
 }
 /* Avakuva äpp: iOS hägustab riba kohe olekuriba all — päise tekst sellest veidi allapoole */
 @media (max-width: 999px) and (display-mode: standalone) { .rf-pais { padding-top: calc(var(--rf-ohutus) + 6px); } }
+
+
+/* ══ ARVUTI: TIHE MÕÕT (30.12.2026, Ralf: Eraelu ja vahelehed „liiga massiivsed“) ══
+   Sama loogika mis telefonis: väiksemad pinnad, kirjad ja vahed. Telefoni see plokk ei puuduta.
+   Raam on sama mis tööpoolel (admin.html): menüü 236 px, päis 56 px, menüürida 33 px, lüliti samas kohas, sisu ekraani keskel. */
+@media (min-width: 1000px) {
+  .rf-koos { --rf-kylg: 236px; } body.rf-koos { padding-left: 236px !important; }
+  .rf-kylg { width: 236px; padding: 18px 0 12px; }
+  .rf-kylg .rf-logo { margin: 0 16px 17px; } .rf-logo svg { width: 25px; height: 17px; margin-bottom: -2px; } .rf-logo b { font-size: 26px; } .rf-logo small { font-size: 10px; margin-top: 4px; gap: 9px; } .rf-logo small::before, .rf-logo small::after { width: 18px; }
+  .rf-kylg .rf-vahetus { margin: 0 12px 14px; border-radius: 10px; } .rf-vahetus button { min-height: 32px; font-size: 11.5px; border-radius: 9px; }
+  .rf-kylg nav { padding: 10px; } .rf-kylg nav a { min-height: 33px; gap: 11px; padding: 0 10px; font-size: 13.5px; border-radius: 8px; margin-bottom: 0; } .rf-kylg nav a .rf-ik { width: 18px; height: 18px; }
+
+  .rf { --rf-pais: 56px; }
+  .rf-pais { min-height: 56px; padding: 0 20px; } .rf-pais .rf-tagasi { height: 38px; font-size: 14.5px; gap: 8px; } .rf-tagasi .rf-ik { width: 19px; height: 19px; }
+  .rf-pais.kodune .rf-pais-nimi b { font-size: 18px; }
+  .rf-ava, .rf-pais.kodune .rf-ava { width: 34px; height: 34px; font-size: 14px; }
+  .rf-ruut { width: 36px; height: 36px; border-radius: 9px; } .rf-ruut .rf-ik { width: 19px; height: 19px; } .rf-ruut .rf-tapp { top: 5px; right: 5px; }
+  .rf-nupp, .rf-pais .rf-nupp { min-height: 36px; padding: 0 13px; font-size: 13.5px; border-radius: 9px; gap: 7px; } .rf-nupp .rf-ik { width: 17px; height: 17px; }
+
+  .rf-sisu { padding: 20px 20px 36px; max-width: 1180px; margin-left: auto; margin-right: auto; }
+  .rf-banner { min-height: 66px; padding: 9px 18px; gap: 14px; border-radius: 13px; margin-bottom: 16px; } .rf-banner > .rf-ik { width: 32px; height: 32px; }
+  .rf-banner h1 { font-size: 23px; } .rf-banner p { font-size: 13.5px; margin-top: 1px; } .rf-banner .rf-nupp { min-height: 38px; padding: 0 16px; font-size: 14px; }
+  .rf-h2 { font-size: 18px; margin-bottom: 9px; }
+  .rf-kaart { border-radius: 13px; }
+  .rf-tyhi { padding: 24px 18px; font-size: 14px; } .rf-tyhi .rf-ik { width: 42px; height: 42px; margin-bottom: 8px; } .rf-tyhi b { font-size: 18px; }
+  details.rf-voldik { border-radius: 11px; } details.rf-voldik > summary { min-height: 42px; padding: 0 14px; font-size: 14px; } details.rf-voldik > summary .rf-ik { width: 18px; height: 18px; }
+  .rf-vali { font-size: 13px; margin-bottom: 9px; } .rf-vali input, .rf-vali select, .rf-vali textarea { min-height: 38px; margin-top: 4px; padding: 7px 11px; font-size: 14px; border-radius: 9px; }
+  .rf-lyliti { min-height: 36px; font-size: 13.5px; } .rf-lyliti i { width: 38px; height: 22px; } .rf-lyliti i::after { width: 16px; height: 16px; } .rf-lyliti input:checked + i::after { transform: translateX(16px); }
+  .rf-menyy button, .rf-menyy a { min-height: 36px; font-size: 14px; gap: 10px; border-radius: 8px; } .rf-menyy .rf-ik { width: 18px; height: 18px; } .rf-kate.hyppik .rf-menyy { padding: 5px; min-width: 210px; border-radius: 11px; }
+  .rf-aken { max-width: 500px; padding: 0 18px 18px; border-radius: 14px; } .rf-aken-pea { min-height: 46px; } .rf-aken-pea b { font-size: 18px; }
+
+  .rf-kodu, body.rf-eraelu .eraelu-avaleht, body.rf-eraelu .inimesed-vaade { padding: 20px 20px 36px; } .rf-kodu, body.rf-eraelu .eraelu-avaleht, body.rf-eraelu .inimesed-vaade { width: 100%; max-width: 1180px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+  .rf-tere { min-height: 84px; padding: 10px 22px; border-radius: 14px; } .rf-tere h1 { font-size: 28px; padding-right: 160px; } .rf-tere p { font-size: 14.5px; margin-top: 3px; padding-right: 160px; } .rf-tere > svg { width: 108px; height: 64px; right: 22px; }
+  .rf-kodu h2 { font-size: 18px; margin: 18px 2px 9px; }
+  .rf-plaadid, .rf-plaadid.vabaaeg { gap: 11px; }
+  .rf-plaat { min-height: 76px; padding: 10px 16px; border-radius: 13px; grid-template-columns: 30px minmax(0,1fr) auto; grid-template-rows: auto; column-gap: 14px; align-items: center; }
+  .vabaaeg .rf-plaat { grid-template-columns: 26px minmax(0,1fr) auto; grid-template-rows: auto; align-items: center; min-height: 58px; padding: 8px 14px; column-gap: 12px; }
+  .rf-plaat > .rf-ik:first-child, .vabaaeg .rf-plaat > .rf-ik:first-child { width: 28px; height: 28px; grid-column: auto; align-self: center; margin-left: 0; } .vabaaeg .rf-plaat > .rf-ik:first-child { width: 25px; height: 25px; }
+  .rf-plaat-nimi b { font-size: 17.5px; } .vabaaeg .rf-plaat-nimi b { font-size: 15.5px; white-space: normal; } .rf-plaat-nimi small { font-size: 13px; margin-top: 2px; } .rf-plaat .rf-lopp .rf-ik { width: 17px; height: 17px; }
+  .rf-arv { min-width: 20px; height: 20px; font-size: 12px; line-height: 20px; padding: 0 6px; vertical-align: 2px; }
+  .rf-plaat:hover { transform: none; filter: brightness(1.08); }
+}

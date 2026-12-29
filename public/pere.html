@@ -223,6 +223,40 @@
     .roog { padding: 10px 12px; } .roog .nimi { font-size: 15.5px; } #leht h3 { font-size: 18px; } label.silt { font-size: 13px; margin: 9px 0 3px; } .vali { min-height: 44px; padding: 9px 12px; }
     #toast { bottom: calc(70px + var(--ohutsoon)); font-size: 13.5px; }
   }
+
+  /* ── Arvuti: tihe mõõt (vt royalco-family.css lõpp) ── */
+  @media (min-width: 1000px) {
+    .sees-leht { max-width: 1180px; margin: 0 auto; padding: 16px 20px 84px; }
+    .rf-banner.pere { min-height: 60px; padding: 8px 18px; margin-bottom: 12px; } .rf-banner.pere > .rf-ik { width: 30px; height: 30px; } .rf-banner.pere h1 { font-size: 22px; } .rf-banner.pere p { font-size: 13px; margin-top: 0; }
+    input, select, textarea { font-size: 14px; }
+    .tabid, .riba { width: calc(100% - 320px); } .tabid { border-radius: 10px; margin-bottom: 10px; } .tabid button { font-size: 13.5px; min-height: 34px; border-radius: 8px; }
+    .ikoon-nupp { width: 36px; height: 36px; font-size: 15px; border-radius: 9px; }
+    .kaart { padding: 12px 14px; border-radius: 12px; margin-bottom: 10px; } .kaart h2 { font-size: 16px; margin-bottom: 6px; } .abi { font-size: 12.5px; }
+    .nupp { min-height: 36px; padding: 6px 13px; font-size: 13.5px; border-radius: 9px; } .nupp .rf-ik { width: 17px; height: 17px; vertical-align: -4px; } .nupp.sinine { line-height: 1.3; } .nupud .nupp { padding: 6px 10px; font-size: 13.5px; }
+    .link { font-size: 13px; min-height: 32px; } .kiip { min-height: 32px; padding: 4px 11px; font-size: 13px; }
+    #v-nimekiri:not(.peidus) { grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; } #v-nimekiri > .parem { top: calc(64px + var(--rf-riba)); }
+    #ostaKaart { padding: 7px 8px 7px 16px; } #ostaKaart .suur { font-size: 20px; } #ostaKaart .nupp { flex-basis: 150px; min-height: 38px; font-size: 14.5px; }
+    #tavalisedKast { padding: 0; } #tavalisedKast summary { min-height: 40px; padding: 0 14px; font-size: 14px; } #tavalisedKast .tav-sisu { padding: 0 12px 8px; }
+    #teavitusKaart { padding: 2px 14px; } #teavitusNupp { min-height: 40px; font-size: 13.5px; } #teavitusNupp i { width: 38px; height: 22px; } #teavitusNupp i::after { width: 16px; height: 16px; } #teavitusNupp[aria-checked="true"] i::after { transform: translateX(16px); }
+    .grupp { margin-bottom: 6px; } .grupp-pea { font-size: 11px; margin: 11px 4px 5px; }
+    .rida { min-height: 38px; margin-bottom: 4px; border-radius: 9px; } .rida .linnuke { width: 42px; min-height: 38px; font-size: 12px; } .rida .linnuke::before { width: 19px; height: 19px; border-width: 1.5px; } .rida .sisu { padding: 5px 0; }
+    .rida .nimi { font-size: 14.5px; } .rida .lisa { font-size: 12px; margin-top: 0; } .rida .kogus { font-size: 13px; padding: 6px 4px 6px 10px; } .rida .kust { width: 36px; height: 36px; } .rida .kust .rf-ik { width: 17px; height: 17px; }
+    body.poes .rida { min-height: 46px; } body.poes .rida .linnuke { width: 50px; font-size: 15px; } body.poes .rida .linnuke::before { width: 25px; height: 25px; } body.poes .rida .nimi { font-size: 16px; }
+    .kokku-pane { font-size: 13.5px; min-height: 36px; padding: 6px 4px; }
+    #lisariba { padding: 9px 20px; } #lisariba .sees { box-sizing: border-box; max-width: 1140px; width: 100%; margin: 0 auto; padding-right: 320px; } #lisariba input { min-height: 40px; border-radius: 10px; padding: 0 13px; } #lisariba button { padding: 0 20px; min-height: 40px; }
+    #v-varu:not(.peidus), #v-sook:not(.peidus) { grid-template-columns: 320px minmax(0, 1fr); gap: 0 18px; }
+    .varu-rida { display: flex; align-items: center; gap: 14px; padding: 5px 6px 5px 12px; margin-bottom: 4px; border-radius: 9px; } .varu-rida .yl { flex: 1; min-width: 0; } .varu-rida .nimi { font-size: 14.5px; font-weight: 600; } .varu-rida .kogus { font-size: 12.5px; }
+    .olekud { flex: 0 0 270px; margin-top: 0; } .olekud button { min-height: 30px; font-size: 12.5px; border-radius: 7px; }
+    .roog { padding: 9px 12px; border-radius: 11px; margin-bottom: 6px; } .roog .nimi { font-size: 15px; margin: 2px 0; } .roog .info { font-size: 12.5px; } .roog .kohandus { font-size: 12px; }
+    .kat-ruudud button { padding: 6px 2px; font-size: 12.5px; border-radius: 9px; } .kat-ruudud button span { font-size: 17px; margin-bottom: 1px; }
+    .samm button { width: 34px; height: 34px; font-size: 16px; border-radius: 8px; } .samm b { font-size: 15px; } .samm-suur { font-size: 19px; min-height: 26vh; }
+    .koostis-rida { padding: 6px 0; font-size: 13.5px; } .sammud { font-size: 13.5px; } .markus { font-size: 12.5px; padding: 8px 11px; } .hinne button { font-size: 19px; padding: 5px; }
+    #leht { max-width: 520px; padding: 14px 18px 18px; border-radius: 14px; } #leht h3 { font-size: 18px; } label.silt { font-size: 13px; margin: 9px 0 4px; } .vali { min-height: 38px; padding: 7px 11px; border-radius: 9px; } .mark { font-size: 13.5px; padding: 6px 0; } .mark input[type=checkbox] { width: 18px; height: 18px; }
+    #toast { bottom: 76px; left: calc(50% + 118px); font-size: 13.5px; padding: 9px 13px; }
+  }
+  @media (min-width: 1000px) and (max-width: 1239px) {
+    #v-nimekiri:not(.peidus) { grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; } .tabid, .riba { width: calc(100% - 276px); } #lisariba .sees { width: 100%; padding-right: 276px; } #v-sook:not(.peidus), #v-varu:not(.peidus) { grid-template-columns: 280px minmax(0, 1fr); gap: 0 16px; } .olekud { flex-basis: 230px; }
+  }
 </style>
 <script src="/avakuva-nupp.js" data-moodul="pere" data-konto="1" data-riba="ei"></script>
 <script src="/royalco-family.js"></script>

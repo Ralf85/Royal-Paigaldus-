@@ -52,6 +52,17 @@
     .halda { gap:7px; padding-bottom:9px; } .halda .rf-nupp { font-size:14px; } .halda select { min-height:44px; } .lisa-isik { margin:7px 0; }
     .rf-aken form .rf-nupp { min-height:46px !important; font-size:15.5px !important; } .rf-voldik ol { font-size:14px; }
   }
+
+  /* ── Arvuti: tihe mõõt (vt royalco-family.css lõpp) ── */
+  @media (min-width:1000px) {
+    .reis { grid-template-columns:minmax(0,.7fr) minmax(0,1fr); gap:14px; margin-bottom:16px; }
+    .reisikaart { min-height:0; padding:16px 18px; border-radius:13px; } .reisikaart .nimi { padding-bottom:14px; gap:10px; } .reisikaart .nimi > .rf-ik { width:32px; height:32px; margin-right:4px; } .reisikaart h2 { font-size:21px; } .reisikaart p { font-size:13.5px; margin-top:2px; }
+    .reisikaart .rf-nupp.pea { min-height:36px; font-size:13.5px; padding:0 18px; } .reisikaart .teisejarguline { min-height:36px; }
+    .reisijad { padding:12px 16px 8px; } .isik { padding-top:4px; } .isik summary { min-height:42px; gap:10px; } .isik .taht { width:28px; height:28px; border-radius:8px; font-size:13px; } .isik .kes b { font-size:14.5px; } .isik .kes small { font-size:12px; }
+    .halda { gap:7px 12px; padding-bottom:10px; } .halda .nupud { grid-template-columns:auto auto auto 36px; gap:6px; } .halda .rf-nupp { padding:0 12px; min-height:32px; font-size:13px; } .halda .rf-ruut { width:36px; height:32px; } .halda select { min-height:34px; font-size:13.5px; border-radius:8px; }
+    .seo { font-size:13px; padding:6px 0; } .lisa-isik { margin:6px 0; } .rf-voldik ol { font-size:13.5px; } #teade { font-size:13.5px; padding:9px 14px; }
+  }
+  @media (min-width:1000px) and (max-width:1239px) { .halda { grid-template-columns:minmax(0,1fr); } }
 </style>
 <script src="/avakuva-nupp.js" data-moodul="reis" data-konto="1" data-kui="reisKui" data-riba="ei"></script>
 <script src="/royalco-family.js"></script>
