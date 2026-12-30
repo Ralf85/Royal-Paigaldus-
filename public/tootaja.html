@@ -63,7 +63,7 @@
     }
 
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; transition: background 0.2s, color 0.2s; }
-    .topbar { background: var(--bg2); border-bottom: 0.5px solid var(--border); padding: 0 20px; height: 56px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+    .topbar { background: var(--bg2); border-bottom: 0.5px solid var(--border); padding: var(--rf-ohutus, 0px) 20px 0; height: calc(56px + var(--rf-ohutus, 0px)); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; position: sticky; top: var(--rf-riba, 0px); z-index: 100; }
     .brand { display: flex; align-items: center; gap: 10px; }
     .brand-logo { width: 32px; height: 32px; background: linear-gradient(135deg, #c9a84c, #f0d080); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
     .brand-name { font-size: 13px; font-weight: 700; color: #c9a84c; }
@@ -292,13 +292,13 @@
 
     /* ── MODALID JA VORMID ─────────────────────────────────── */
     .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--overlay); z-index: 200; overflow-y: auto; }
-    .modal-overlay.avatud { display: flex; align-items: flex-start; justify-content: center; padding: 20px 16px; }
+    .modal-overlay.avatud { display: flex; align-items: flex-start; justify-content: center; padding: calc(20px + var(--serv-top, env(safe-area-inset-top, 0px))) 16px calc(20px + var(--serv-bottom, env(safe-area-inset-bottom, 0px))); }
     .modal-sisu { background: var(--bg2); border: 0.5px solid var(--border); border-radius: 16px; width: 100%; max-width: 520px; overflow: hidden; margin-top: 20px; }
     .modal-hdr { padding: 16px 20px; border-bottom: 0.5px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
     .modal-hdr-tekst { font-size: 15px; font-weight: 700; color: var(--text); }
     .modal-sulge { background: none; border: none; color: var(--text3); font-size: 20px; cursor: pointer; padding: 0 4px; }
     .modal-sulge:hover { color: var(--text2); }
-    .m-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--overlay); z-index: 200; align-items: flex-start; justify-content: center; padding: 20px 16px; overflow-y: auto; }
+    .m-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--overlay); z-index: 200; align-items: flex-start; justify-content: center; padding: calc(20px + var(--serv-top, env(safe-area-inset-top, 0px))) 16px calc(20px + var(--serv-bottom, env(safe-area-inset-bottom, 0px))); overflow-y: auto; }
     .m-box { background: var(--bg2); border: 0.5px solid var(--border); border-radius: 16px; width: 100%; max-width: 520px; overflow: hidden; margin-top: 20px; }
     .m-hdr { padding: 16px 20px; border-bottom: 0.5px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
     .m-vorm { padding: 14px 16px; border-bottom: 0.5px solid var(--border2); background: var(--tint); }
@@ -466,7 +466,7 @@
 
   <!-- Numpad modal -->
   <div id="numpadModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:var(--overlay);z-index:300;align-items:flex-end;justify-content:center">
-    <div style="background:var(--bg2);border-radius:20px 20px 0 0;width:100%;max-width:520px;padding:20px 16px 32px">
+    <div style="background:var(--bg2);border-radius:20px 20px 0 0;width:100%;max-width:520px;padding:20px 16px calc(32px + var(--rf-all, 0px))">
       <div style="text-align:center;margin-bottom:16px">
         <div style="font-size:11px;color:var(--text3);margin-bottom:6px">KULU (€)</div>
         <div id="numpad-display" style="font-size:36px;font-weight:700;color:var(--text);letter-spacing:2px;min-height:48px">0</div>
