@@ -78,6 +78,24 @@
   .rida .kust:active { background: rgba(239,68,68,0.15); }
   body.poes .rida .kust { display: none; }   /* poes kustutamist pole — et midagi kogemata ära ei kaoks */
   .rida.ostetud .nimi { text-decoration: line-through; color: var(--tekst3); }
+  /* Lohistamine osakonda: vajuta ja hoia rida, lohista õige osakonna peale */
+  #nimekiri .rida { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  #nimekiri .rida.lohe-allikas { opacity: .35; }
+  .lohe-kummitus { position: fixed; z-index: 60; pointer-events: none; max-width: 70vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: var(--bg2); border: 1.5px solid var(--roheline); color: var(--tekst); border-radius: 22px; padding: 8px 14px; font-size: 15px; font-weight: 600;
+    box-shadow: 0 10px 28px rgba(0,0,0,.6); transform: translate(-50%, -100%); }
+  #loheDokk { position: fixed; left: 0; right: 0; bottom: 0; z-index: 55; background: rgba(10,14,16,.97); border-top: 1px solid var(--piir);
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); display: none; }
+  body.lohistan #loheDokk { display: block; }
+  body.lohistan { overscroll-behavior: none; }
+  #loheDokk .pea { font-size: 12px; color: var(--tekst3); text-align: center; margin: 0 0 8px; letter-spacing: .3px; }
+  #loheDokk .ruudud { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  #loheDokk .siht { min-height: 44px; border-radius: 10px; background: var(--bg3); border: 1px solid var(--piir); color: var(--tekst); font-size: 12.5px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; text-align: center; padding: 4px 6px; line-height: 1.15; }
+  #loheDokk .siht.praegu { opacity: .45; }
+  #loheDokk .siht.ule, .grupp.ule .grupp-pea { background: rgba(75,226,131,.2); border-color: var(--roheline); color: var(--roheline); }
+  .grupp.ule .grupp-pea { border-radius: 8px; padding: 2px 6px; }
+  @media (min-width: 900px) { #loheDokk .ruudud { grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 1100px; margin: 0 auto; } }
   .ootel-silt { display: inline-block; font-size: 11px; color: var(--oranz); font-weight: 700; margin-left: 6px; }
   body.poes .rida { min-height: 66px; padding-right: 14px; }
   body.poes .rida .linnuke { width: 66px; font-size: 21px; } body.poes .rida .linnuke::before { width: 36px; height: 36px; }
@@ -371,6 +389,7 @@
   </form>
 </div>
 
+<div id="loheDokk" aria-hidden="true"><p class="pea">Lase lahti õige osakonna peal</p><div class="ruudud" id="loheRuudud"></div></div>
 <div id="kate" class="peidus"><div id="leht"></div></div>
 <div id="toast" class="peidus"><span id="toastTekst"></span><button id="toastNupp"></button></div>
 
@@ -822,9 +841,9 @@
     var osta = koik.filter(function (r) { return !r.ostetud; }), ost = koik.filter(function (r) { return r.ostetud; });
     $('ostaVeel').innerHTML = osta.length ? 'Osta veel <span>' + osta.length + '</span>' : 'Kõik ostetud <span>✓</span>';
     var grupid = {};
-    osta.forEach(function (r) { (grupid[r.kategooria || 'Muu'] = grupid[r.kategooria || 'Muu'] || []).push(r); });
+    osta.forEach(function (r) { var kk = PERE.KATEGOORIAD.indexOf(r.kategooria) >= 0 ? r.kategooria : 'Muu'; (grupid[kk] = grupid[kk] || []).push(r); });
     var html = PERE.KATEGOORIAD.filter(function (k) { return grupid[k]; }).map(function (k) {
-      return '<div class="grupp"><div class="grupp-pea">' + esc(k) + '</div>' + grupid[k].sort(function (a, b) { return String(a.loodud).localeCompare(String(b.loodud)); }).map(function (r) { return rea(r, ootel); }).join('') + '</div>';
+      return '<div class="grupp" data-sihtkat="' + esc(k) + '"><div class="grupp-pea">' + esc(k) + '</div>' + grupid[k].sort(function (a, b) { return String(a.loodud).localeCompare(String(b.loodud)); }).map(function (r) { return rea(r, ootel); }).join('') + '</div>';
     }).join('');
     $('nimekiri').innerHTML = html || '<div class="kaart tsentris"><div class="suur-ikoon">🧺</div><div class="abi">Nimekiri on tühi. Kirjuta all näiteks „piim 2 l“ ja vajuta Enter.<br>Mitu rida korraga: kleebi need lahtrisse.</div></div>';
     ost.sort(function (a, b) { return String(b.ostetud_aeg).localeCompare(String(a.ostetud_aeg)); });
@@ -861,6 +880,84 @@
     var m = e.target.closest('[data-muuda]'); if (m && !document.body.classList.contains('poes')) return muudaRida(m.dataset.muuda);
     if (m && document.body.classList.contains('poes')) return margiOstetuks(m.dataset.muuda);
   });
+
+  // ── Lohistamine osakonda ────────────────────────────────────────────────
+  // Vajuta ja hoia rida (~0,4 s), telefon värahtab, all avaneb osakondade riba. Lohista rida õige osakonna peale
+  // (riba ruut või nimekirja osakonna pealkiri) ja lase lahti. Rakendus jätab selle meelde (pere_opitud):
+  // järgmine kord läheb sama nimega toode ise õigesse osakonda.
+  var lohe = null, vaigistaKlikk = false;
+  function loheKoristus() {
+    if (!lohe) return;
+    clearTimeout(lohe.taimer);
+    if (lohe.kummitus) lohe.kummitus.remove();
+    if (lohe.rida) lohe.rida.classList.remove('lohe-allikas');
+    document.querySelectorAll('.ule').forEach(function (x) { x.classList.remove('ule'); });
+    document.body.classList.remove('lohistan');
+    lohe = null;
+  }
+  function loheAktiveeri() {
+    var r = olek.read[lohe.id]; if (!r) return loheKoristus();
+    lohe.aktiivne = true;
+    // Väike silt sõrmest kõrgemal, et sõrm ega silt ei kataks osakonda, mille peale lohistad
+    var k = document.createElement('div');
+    k.className = 'lohe-kummitus'; k.textContent = r.nimi;
+    k.style.left = lohe.x + 'px'; k.style.top = (lohe.y - 34) + 'px';
+    document.body.appendChild(k); lohe.kummitus = k;
+    lohe.rida.classList.add('lohe-allikas');
+    $('loheRuudud').innerHTML = PERE.KATEGOORIAD.map(function (kat) {
+      return '<div class="siht' + (kat === r.kategooria ? ' praegu' : '') + '" data-sihtkat="' + esc(kat) + '">' + esc(kat) + '</div>';
+    }).join('');
+    document.body.classList.add('lohistan');
+    if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) {}
+  }
+  function loheSiht(x, y) {
+    var el = document.elementFromPoint(x, y);
+    return el && el.closest('[data-sihtkat]');
+  }
+  $('nimekiri').addEventListener('pointerdown', function (e) {
+    if (document.body.classList.contains('poes') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (e.target.closest('.linnuke, .kust')) return;
+    var rida = e.target.closest('.rida'); if (!rida || !rida.dataset.id) return;
+    loheKoristus();
+    lohe = { id: rida.dataset.id, rida: rida, x: e.clientX, y: e.clientY, aktiivne: false };
+    lohe.taimer = setTimeout(loheAktiveeri, 420);
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!lohe) return;
+    if (!lohe.aktiivne) {
+      if (Math.abs(e.clientX - lohe.x) > 9 || Math.abs(e.clientY - lohe.y) > 9) loheKoristus();   // kerib, ei lohista
+      return;
+    }
+    e.preventDefault();
+    lohe.kummitus.style.left = e.clientX + 'px';
+    lohe.kummitus.style.top = (e.clientY - 34) + 'px';
+    var s = loheSiht(e.clientX, e.clientY);
+    document.querySelectorAll('.ule').forEach(function (x) { if (x !== s) x.classList.remove('ule'); });
+    if (s) s.classList.add('ule');
+    // ekraani serva lähedal keri nimekirja
+    var h = window.innerHeight, dokk = $('loheDokk').getBoundingClientRect().top;
+    if (e.clientY < 90) window.scrollBy(0, -14); else if (e.clientY > dokk - 40 && e.clientY < dokk) window.scrollBy(0, 14);
+  }, { passive: false });
+  // iPhone: pärast pikka vajutust ei tohi leht kerima hakata
+  document.addEventListener('touchmove', function (e) { if (lohe && lohe.aktiivne) e.preventDefault(); }, { passive: false });
+  document.addEventListener('pointerup', function (e) {
+    if (!lohe) return;
+    if (!lohe.aktiivne) return loheKoristus();
+    var s = loheSiht(e.clientX, e.clientY), id = lohe.id;
+    vaigistaKlikk = true; setTimeout(function () { vaigistaKlikk = false; }, 400);
+    loheKoristus();
+    var r = olek.read[id];
+    if (!s || !r) return;
+    var kat = s.dataset.sihtkat;
+    if (kat === r.kategooria || PERE.KATEGOORIAD.indexOf(kat) < 0) return;
+    olek.opitud = olek.opitud || {}; olek.opitud[PERE.norm(r.nimi)] = kat;   // server jätab selle ka meelde
+    lisaToiming({ tyyp: 'muuda', id: id, valjad: { kategooria: kat } });
+    toast(r.nimi + ' → ' + kat + '. Järgmine kord läheb ise sinna.');
+  });
+  document.addEventListener('pointercancel', function () { if (lohe && !lohe.aktiivne) loheKoristus(); });
+  window.addEventListener('blur', loheKoristus);
+  $('nimekiri').addEventListener('contextmenu', function (e) { if (e.target.closest('.rida')) e.preventDefault(); });
+  document.addEventListener('click', function (e) { if (vaigistaKlikk) { e.stopPropagation(); e.preventDefault(); vaigistaKlikk = false; } }, true);
 
   // Kiire lisamine: Enter või „Lisa“, sisestus jääb fookusesse; mitu rida kleepides
   function leiaOstmata(nimi) {

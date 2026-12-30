@@ -85,19 +85,27 @@
 
   // ── Kategooriad ─────────────────────────────────────────────────────────
   var KATEGOORIAD = ['Puu- ja köögiviljad', 'Piimatooted ja munad', 'Liha ja kala', 'Leib ja saiad', 'Kuivained ja konservid',
-    'Külmutatud', 'Joogid', 'Maiustused ja snäkid', 'Majapidamine', 'Hügieen', 'Lastele', 'Muu'];
+    'Külmutatud', 'Joogid', 'Maiustused ja snäkid', 'Majapidamine', 'Hügieen', 'Lastele', 'Kodu ja sisustus', 'Ehituskaubad', 'Muu'];
   var KAT_SONAD = [
     ['Piimatooted ja munad', ['piim', 'keefir', 'kefiir', 'hapukoor', 'koor', 'jogurt', 'kohupiim', 'juust', 'või', 'muna', 'rjaženka', 'petipiim', 'mozzarella', 'skyr']],
     ['Puu- ja köögiviljad', ['kartul', 'porgand', 'sibul', 'küüslauk', 'tomat', 'kurk', 'paprika', 'kapsas', 'salat', 'õun', 'banaan', 'apelsin', 'mandariin', 'sidrun', 'laim', 'pirn', 'viinamar', 'maasik', 'mustika', 'vaarik', 'kiivi', 'avokaado', 'brokkoli', 'lillkapsas', 'suvikõrvits', 'seen', 'till', 'petersell', 'rohelin', 'peet', 'kaalikas', 'redis', 'spinat', 'mango', 'ananass', 'arbuus', 'melon', 'herne', 'mais', 'oad', 'ingver', 'porrulauk', 'seller']],
     ['Liha ja kala', ['hakkliha', 'kana', 'sealiha', 'veis', 'liha', 'sink', 'vorst', 'viiner', 'peekon', 'karbonaad', 'kotlet', 'kala', 'lõhe', 'forell', 'tursk', 'räim', 'kilu', 'heering', 'tuunikala', 'krevet', 'kalkun', 'pelmeen', 'šašlõkk', 'ribi']],
     ['Leib ja saiad', ['leib', 'sai', 'röstsai', 'sepik', 'kukkel', 'saiake', 'croissant', 'tortilla', 'lavaš', 'kaneelisai', 'baguette', 'näkileib', 'lahtileib', 'pitsapõhi']],
-    ['Kuivained ja konservid', ['makaron', 'pasta', 'spagett', 'riis', 'tatar', 'kaerahelbed', 'helbed', 'jahu', 'suhkur', 'sool', 'pipar', 'õli', 'äädikas', 'ketšup', 'majonees', 'sinep', 'konserv', 'purustatud tomat', 'tomatipasta', 'tomatipüree', 'puljong', 'maitseaine', 'müsli', 'mesi', 'moos', 'kuskuss', 'nuudl', 'riivsai', 'oliiv', 'kaste', 'pähkl', 'rosin', 'kakao', 'kohv', 'tee']],
+    ['Kuivained ja konservid', ['makaron', 'pasta', 'spagett', 'riis', 'tatar', 'kaerahelbed', 'helbed', 'jahu', 'suhkur', 'sool', 'pipar', 'õli', 'äädikas', 'ketšup', 'majonees', 'sinep', 'konserv', 'purustatud tomat', 'tomatipasta', 'tomatipüree', 'puljong', 'maitseaine', 'müsli', 'mesi', 'moos', 'kuskuss', 'nuudl', 'riivsai', 'oliiv', 'kaste', 'pähkl', 'rosin', 'kakao', 'kohv', 'tee', 'toiduvärv']],
     ['Külmutatud', ['külmutatud', 'jäätis', 'kalapulk', 'friikartul', 'külm.', 'sügavkülm']],
     ['Joogid', ['mahl', 'vesi', 'limonaad', 'õlu', 'siider', 'vein', 'karastusjook', 'mineraalvesi', 'kokteil', 'smuuti', 'kali']],
     ['Maiustused ja snäkid', ['šokolaad', 'kommi', 'komm', 'küpsis', 'krõps', 'kook', 'tort', 'vahvl', 'popkorn', 'batoon', 'närimiskumm']],
-    ['Majapidamine', ['tualettpaber', 'wc paber', 'majapidamispaber', 'prügikot', 'nõudepesu', 'pesupulber', 'pesuvahend', 'käsn', 'fooli', 'küpsetuspaber', 'toidukile', 'patarei', 'küünal', 'salvrät', 'pesugeel', 'loputusvahend']],
+    ['Majapidamine', ['tualettpaber', 'wc paber', 'majapidamispaber', 'prügikot', 'nõudepesu', 'pesupulber', 'pesuvahend', 'käsn', 'fooli', 'küpsetuspaber', 'toidukile', 'patarei', 'küünal', 'salvrät', 'pesugeel', 'loputusvahend',
+      'vanish', 'ariel', 'persil', 'fairy', 'domestos', 'cif', 'katlakivi', 'plekieemaldaja', 'valgendaja', 'puhastusvahend', 'puhastusvaht',
+      'vaibapuhastus', 'klaasipuhastus', 'wc puhastus', 'pesukapsl', 'nõudepesumasina', 'prügikott', 'tolmuimeja kott', 'lambipirn']],
     ['Hügieen', ['šampoon', 'seep', 'hambapasta', 'hambahari', 'deodorant', 'dušigeel', 'palsam', 'vatipulk', 'side', 'tampoon', 'raseerija', 'kreem', 'niisutav']],
-    ['Lastele', ['mähk', 'mähkme', 'lapsetoit', 'püree', 'niisked salvrätikud', 'imiku', 'beebi']]
+    ['Lastele', ['mähk', 'mähkme', 'lapsetoit', 'püree', 'niisked salvrätikud', 'imiku', 'beebi']],
+    ['Kodu ja sisustus', ['ikea', 'jysk', 'riiul', 'riiulijagaja', 'hoiukarp', 'karp', 'korv', 'padi', 'tekk', 'voodipesu', 'rätik', 'käterätik',
+      'kardin', 'vaip', 'nagi', 'riidepuu', 'lamp', 'laualamp', 'peegel', 'pildiraam', 'vaas', 'kauss', 'taldrik', 'klaasid', 'tass', 'kruus', 'pann', 'pott', 'kahvel', 'lusikas', 'nuga']],
+    ['Ehituskaubad', ['ehitus', 'liist', 'ukseliist', 'põrandaliist', 'kruvi', 'nael', 'tüübel', 'polt', 'mutter', 'seib', 'värv', 'krunt', 'lakk', 'pahtel',
+      'silikoon', 'hermeetik', 'montaaživaht', 'lihvpaber', 'maalriteip', 'teip', 'krohv', 'plaatimissegu', 'vuugitäide', 'kipsplaat', 'saematerjal', 'prussid',
+      'vineer', 'ehitusliim', 'puiduliim', 'pintsel', 'värvirull', 'segisti', 'pistikupesa', 'lüliti', 'kaabel', 'pikendusjuhe', 'uksehing', 'käepide',
+      'tihend', 'isolatsioon', 'kivivill', 'tsement', 'betoon', 'liiv', 'killustik', 'kile', 'aluskate', 'laminaat', 'parkett', 'plaat']]
   ];
   // opitud: { 'normaliseeritud nimi': 'Kategooria' } (pere enda parandused lähevad eelisjärjekorda)
   function kategooria(nimi, opitud) {
