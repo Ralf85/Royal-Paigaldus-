@@ -335,6 +335,17 @@
   </div>
 
   <script>
+    // Inimese PIN-i või Face ID-ga sisenemine lõpetab samas brauseris admini seansi — muidu jääks „← Admin“ riba
+    // ja admini õigused järgmisele kasutajale lahti. Admin vaatab teise inimese vaadet „Vaheta roll“ kaudu.
+    async function logiAdminValja() {
+      try {
+        ['vahetatudAdminist', 'adminRiba', 'kjKui', 'reisKui', 'vkKui', 'kellKui'].forEach(function (k) { sessionStorage.removeItem(k); });
+        var a = localStorage.getItem('adminToken'); if (!a) return;
+        localStorage.removeItem('adminToken');
+        await Promise.race([fetch('/api/auth/logout', { method: 'POST', headers: { 'x-session-token': a }, keepalive: true }), new Promise(function (ok) { setTimeout(ok, 2500); })]);
+      } catch (e) {}
+    }
+
     // Modaali ava/sulge
     function avaKast() {
       document.getElementById('kontaktNupp').classList.remove('avatud');
@@ -395,6 +406,7 @@
         body: JSON.stringify({ valjakutseId, response: vastus })
       }).then(r => r.json());
       if (r.ok) {
+        await logiAdminValja();
         localStorage.setItem('workerToken', r.token);
         window.location = sihtLeht();
       } else {
@@ -482,6 +494,7 @@
         body: JSON.stringify({ pin })
       }).then(r => r.json());
       if (r.ok) {
+        await logiAdminValja();
         localStorage.setItem('workerToken', r.token);
         window.location = sihtLeht();
       } else {
