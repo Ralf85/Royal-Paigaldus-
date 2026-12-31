@@ -3024,7 +3024,8 @@ function rfAdminVaade(v) {
     RF.menyy(this, [
       { tekst: 'Inimesed ja õigused', ikoon: 'inimesed', tee: avaInimesed },
       { tekst: 'Vaheta roll', ikoon: 'edasi', tee: function () { vrAvaModal(); } },
-      { tekst: 'Logi välja', ikoon: 'sulge', ohtlik: true, tee: function () { välju(); } }
+      { tekst: 'Logi välja', ikoon: 'sulge', ohtlik: true, tee: function () { välju(); } },
+      { tekst: 'Logi admin kõigist seadmetest välja', ikoon: 'sulge', ohtlik: true, tee: function () { valjuKoikjalt(); } }
     ], 'Ralf · admin');
   };
 }

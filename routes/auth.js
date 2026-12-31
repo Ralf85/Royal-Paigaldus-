@@ -90,6 +90,22 @@ router.post('/logout', async (req, res) => {
   }
 });
 
+// Lõpeta admini sisselogimine KÕIGIS seadmetes (nt kaotatud telefon või võõrasse seadmesse unustatud admin).
+// Töötajate ja pereliikmete sisselogimised jäävad alles; „Vaheta roll“ ajutised (kuni 12 h) vaated lõpevad samuti.
+router.post('/admin-koik-valja', async (req, res) => {
+  if (!req.session || !req.session.isAdmin) return res.status(403).json({ ok: false, veateade: 'Ainult admin' });
+  try {
+    const r = await pool.query('DELETE FROM admin_sessions');
+    await pool.query(`DELETE FROM worker_sessions WHERE loodud < NOW() - INTERVAL '179 days'`);
+    await pool.query(`INSERT INTO audit_log (worker_id, tegevus, details, ip_aadress) VALUES (NULL, $1, $2, $3)`,
+      ['ADMIN_KOIK_VALJA', JSON.stringify({ seansse: r.rowCount }), req.ip]).catch(() => {});
+    res.json({ ok: true, seansse: r.rowCount });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ ok: false, veateade: 'Serveri viga' });
+  }
+});
+
 // ── AVAKUVA VÕTI (telefoni avakuva ikoon ilma PIN-ita) ──
 // Sisse loginud töötaja/pereliige saab mooduli avakuvale lisamisel isikliku võtme, mis läheb ikooni aadressi.
 // iPhone'i avakuva äpil on Safarist eraldi mälu — esimesel avamisel vahetatakse võti sessiooniks (POST /avakuva-sisene).

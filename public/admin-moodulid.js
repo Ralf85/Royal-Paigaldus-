@@ -424,8 +424,20 @@ function ftLaadiZip(objektId) {
   laadiFailServerist('/api/pildid/admin/zip/' + objektId, 'pildid.zip', { teade: '⏳ Pakin fotosid ZIP-i — suurema hulga puhul võib see võtta aega…' });
 }
 
-function välju() {
+async function välju() {
+  // Seanss lõpetatakse ka serveris, et vana võti enam ei kehtiks
+  const voti = localStorage.getItem('adminToken');
   localStorage.removeItem('adminToken');
+  try { if (voti) await Promise.race([fetch('/api/auth/logout', { method: 'POST', headers: { 'x-session-token': voti }, keepalive: true }), new Promise(ok => setTimeout(ok, 2500))]); } catch (e) {}
+  window.location = '/admin-login';
+}
+async function valjuKoikjalt() {
+  if (!confirm('Login admini välja KÕIGIST seadmetest, ka siit. Pead oma telefonis ja arvutis admini PIN-i uuesti sisestama. Töötajad jäävad sisse logituks. Kas jätkan?')) return;
+  let r = null;
+  try { r = await fetch('/api/auth/admin-koik-valja', { method: 'POST', headers: { 'x-session-token': localStorage.getItem('adminToken') || '' } }).then(x => x.json()); } catch (e) {}
+  if (!r || !r.ok) { alert('Ei õnnestunud: ' + ((r && r.veateade) || 'ühenduse viga') + '. Keegi ei logitud välja, proovi uuesti.'); return; }
+  localStorage.removeItem('adminToken');
+  alert('Valmis. Lõpetatud admini sisselogimisi: ' + r.seansse + '.');
   window.location = '/admin-login';
 }
 
