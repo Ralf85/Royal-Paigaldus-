@@ -308,3 +308,17 @@ body.rf-eraelu .io-selgitus, body.rf-eraelu .io-markus { font-size: 13.5px; }
   .rf-arv { min-width: 20px; height: 20px; font-size: 12px; line-height: 20px; padding: 0 6px; vertical-align: 2px; }
   .rf-plaat:hover { transform: none; filter: brightness(1.08); }
 }
+
+/* ── Inimesed ja õigused: iga inimene on üks avatav rida ── */
+.inimesed-vaade { --m: #5eead4; --mb: #14806c; }
+body.rf-eraelu .inimesed-vaade { max-width: 760px; margin-left: auto; margin-right: auto; }
+.io-juhis { color: var(--rf-hall); font-size: 14px; line-height: 1.45; margin: 0 0 12px; }
+.inimesed-vaade .rf-h2 { margin-top: 6px; }
+details.rf-voldik.io-isik > summary { padding-top: 8px; padding-bottom: 8px; }
+.io-nimi { flex: 1; min-width: 0; } .io-nimi b { display: block; font-size: 15px; } .io-nimi small { display: block; color: var(--rf-hall); font-weight: 400; font-size: 13px; margin-top: 1px; } .io-nimi small.io-sinu { color: #ffd29b; }
+.io-muud { margin-top: 18px; } .io-muud .io-isik { background: var(--rf-pind2); }
+.io-lylitid { display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--rf-joon); padding-top: 4px; }
+.io-lai { grid-column: 1 / -1; padding: 2px 0 8px; } .io-lai .io-kelle { margin: 0; } .io-lai .io-juhis { margin: 6px 0 0; font-size: 13px; }
+.io-isik .io-tyyp { margin: 8px 0 0; min-height: 40px; }
+.io-uusvorm .rf-nupp { width: 100%; justify-content: center; }
+@media (min-width: 1000px) { .io-lylitid { grid-template-columns: 1fr 1fr; column-gap: 32px; } .io-lylitid > .rf-lyliti:first-child { grid-column: 1 / -1; } }

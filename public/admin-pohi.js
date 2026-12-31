@@ -3051,55 +3051,61 @@ function ioApi(url, opts) {
 }
 function ioEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function ioViga(t) { var e = document.getElementById('io-viga'); if (!e) return; e.textContent = t || ''; e.hidden = !t; }
+var IO_MOODULID = [['pere', 'Pere köök'], ['kulujagaja', 'Kulujagaja'], ['reis', 'Reisiplaan'], ['padel', 'Padel'], ['viktoriin', 'Viktoriin'], ['kell', 'Pokkerikell']];
+var ioAndmed = null;
 async function ioLaadi() {
-  var tb = document.getElementById('io-read'); if (!tb) return;
-  try {
-    var r = await ioApi('/api/admin/inimesed');
-    if (!r.ok) { tb.innerHTML = '<tr><td colspan="10" class="io-tyhi">' + ioEsc(r.veateade || 'Ei saanud laadida') + '</td></tr>'; return; }
-    if (!r.inimesed.length) { tb.innerHTML = '<tr><td colspan="10" class="io-tyhi">Kontosid pole</td></tr>'; return; }
-    var lkd = r.leibkonnad || [];
-    tb.innerHTML = r.inimesed.map(function (p) {
-      var pere = p.konto_tyyp === 'pere';
-      var too = pere ? '—' : (p.ettevotteid ? p.ettevotteid + ' ettevõtet' : 'ettevõtteta') + (p.too_ajalugu ? ' · tööajalugu' : '');
-      // Pereliikmeks saab teha ainult ettevõtteta ja tööajaloota konto — üks konto, mitu rolli: töötaja jääb töötajaks.
-      var vahetus = pere
-        ? '<button type="button" class="io-tyyp" onclick="ioTyyp(' + p.id + ',\'too\')">tee töötajaks</button>'
-        : (!p.ettevotteid && !p.too_ajalugu ? '<button type="button" class="io-tyyp" onclick="ioTyyp(' + p.id + ',\'pere\')">tee pereliikmeks</button>' : '');
-      function kast(m) { return '<td><input type="checkbox" ' + (p[m] ? 'checked' : '') + ' onchange="ioOigus(' + p.id + ',\'' + m + '\',this)" aria-label="' + m + '"></td>'; }
-      var lk = p.leibkonna_omanik
-        ? '<span title="Köögi omanik — omaniku köök jääb tema juurde">' + ioEsc(p.leibkond) + ' <span class="io-omanik">omanik</span></span>'
-        : '<select class="io-lk" onchange="ioLeibkond(' + p.id + ',this)" data-vana="' + (p.leibkond_id || '') + '"><option value="">' + (p.pere && !p.leibkond_id ? 'Loob ise oma köögi' : '—') + '</option>'
-          + lkd.map(function (l) { return '<option value="' + l.id + '"' + (l.id === p.leibkond_id ? ' selected' : '') + '>' + ioEsc(l.nimi) + (l.id === r.minu_leibkond_id ? ' (sinu)' : '') + '</option>'; }).join('')
-          + '<option value="uus">+ Uus leibkond…</option></select>';
-      return '<tr><td>' + ioEsc(p.nimi) + '</td><td><span class="io-silt ' + (pere ? 'pere' : 'too') + '">' + (pere ? 'Pereliige' : 'Töötaja') + '</span>' + vahetus + '</td><td>' + too + '</td>'
-        + '<td class="io-lk-td">' + lk + '</td>'
-        + kast('padel') + kast('viktoriin') + kast('pere') + kast('kulujagaja') + kast('reis') + kast('kell') + '</tr>';
-    }).join('');
-  } catch (e) { tb.innerHTML = '<tr><td colspan="10" class="io-tyhi">Ühenduse viga</td></tr>'; }
+  var el = document.getElementById('io-read'); if (!el) return;
+  var r = await ioApi('/api/admin/inimesed').catch(function () { return { ok: false, veateade: 'Ühenduse viga' }; });
+  if (!r.ok) { el.innerHTML = '<div class="rf-kaart rf-tyhi">' + ioEsc(r.veateade || 'Ei saanud laadida') + '</div>'; return; }
+  ioAndmed = r;
+  // Lahti olnud read jäävad pärast muudatust lahti
+  var lahti = {}; el.querySelectorAll('details[open]').forEach(function (d) { lahti[d.dataset.io] = true; });
+  function kasutab(p) { return p.konto_tyyp === 'pere' || p.leibkond_id || IO_MOODULID.some(function (m) { return p[m[0]]; }); }
+  function rida(p) { return ioRida(p, r, lahti['i' + p.id]); }
+  var era = r.inimesed.filter(kasutab), muud = r.inimesed.filter(function (p) { return !kasutab(p); });
+  el.innerHTML = '<h2 class="rf-h2">Kasutavad Eraelu</h2>' + (era.map(rida).join('') || '<div class="rf-kaart rf-tyhi">Veel mitte keegi</div>')
+    + (muud.length ? '<details class="rf-voldik io-muud" data-io="muud"' + (lahti.muud ? ' open' : '') + '><summary>Näevad ainult tööd (' + muud.length + ')</summary><div>' + muud.map(rida).join('') + '</div></details>' : '');
+}
+function ioRida(p, r, lahti) {
+  var pere = p.konto_tyyp === 'pere';
+  var naeb = IO_MOODULID.filter(function (m) { return p[m[0]]; }).map(function (m) { return m[1]; });
+  var sinu = p.leibkond_id && p.leibkond_id === r.minu_leibkond_id;
+  // Pere köök: kelle nimekiri. Ilma leibkonnata inimene loob esimesel avamisel ise oma köögi, mida teised ei näe.
+  var kelle = '';
+  if (p.pere) {
+    kelle = p.leibkonna_omanik
+      ? '<div class="io-kelle">Oma nimekiri: <b>' + ioEsc(p.leibkond) + '</b></div>'
+      : '<label class="rf-vali io-kelle">Kelle nimekirja ta Pere köögis näeb?<select onchange="ioLeibkond(' + p.id + ',this)" data-vana="' + (p.leibkond_id || '') + '">'
+        + '<option value="">Oma nimekiri (teised ei näe)</option>'
+        + (r.leibkonnad || []).map(function (l) { return '<option value="' + l.id + '"' + (l.id === p.leibkond_id ? ' selected' : '') + '>Ühine: ' + ioEsc(l.nimi) + (l.id === r.minu_leibkond_id ? ' (sinu pere)' : '') + '</option>'; }).join('')
+        + '</select></label>'
+        + (p.leibkond_id ? '' : '<p class="io-juhis">Loob oma nimekirja ise, kui avab Pere köögi esimest korda.</p>');
+  }
+  var kokku = naeb.length ? naeb.map(function (n) { return n === 'Pere köök' && p.leibkond_id && !p.leibkonna_omanik ? n + ' (ühine: ' + p.leibkond + ')' : n; }).join(', ') : 'Ainult töö';
+  if (pere && !naeb.length) kokku = 'Ei näe veel midagi';
+  var tyyp = pere ? '<button type="button" class="io-tyyp" onclick="ioTyyp(' + p.id + ',\'too\')">Tee töötajaks</button>'
+    : (!p.ettevotteid && !p.too_ajalugu ? '<button type="button" class="io-tyyp" onclick="ioTyyp(' + p.id + ',\'pere\')">Tee pereliikmeks</button>' : '');
+  return '<details class="rf-voldik io-isik" data-io="i' + p.id + '"' + (lahti ? ' open' : '') + '><summary><span class="io-nimi"><b>' + ioEsc(p.nimi) + '</b><small' + (sinu ? ' class="io-sinu"' : '') + '>' + ioEsc(kokku) + '</small></span>'
+    + '<span class="io-silt ' + (pere ? 'pere' : 'too') + '">' + (pere ? 'Pereliige' : 'Töötaja') + '</span></summary><div><div class="io-lylitid">'
+    + IO_MOODULID.map(function (m) { return '<label class="rf-lyliti">' + m[1] + '<input type="checkbox" role="switch"' + (p[m[0]] ? ' checked' : '') + ' onchange="ioOigus(' + p.id + ',\'' + m[0] + '\',this)"><i></i></label>' + (m[0] === 'pere' && kelle ? '<div class="io-lai">' + kelle + '</div>' : ''); }).join('')
+    + '</div>' + tyyp + '</div></details>';
 }
 async function ioOigus(id, moodul, el) {
   ioViga('');
-  if (moodul === 'pere' && !el.checked) {
-    var sel = el.closest('tr').querySelector('.io-lk');
-    if (sel && sel.value && !confirm('Võtad Pere köögi ära? Inimene eemaldatakse ka leibkonnast „' + sel.options[sel.selectedIndex].text + '“ (köögi andmed jäävad perele alles).')) { el.checked = true; return; }
-  }
+  var p = ioAndmed && ioAndmed.inimesed.find(function (x) { return x.id === id; });
+  if (moodul === 'pere' && !el.checked && p && p.leibkond_id && !p.leibkonna_omanik && !confirm('Võtad Pere köögi ära? ' + p.nimi + ' ei näe enam nimekirja „' + p.leibkond + '“ (nimekiri jääb perele alles).')) { el.checked = true; return; }
   var r = await ioApi('/api/admin/inimesed/' + id + '/oigus', { method: 'PUT', body: JSON.stringify({ moodul: moodul, lubatud: el.checked }) }).catch(function () { return { ok: false, veateade: 'Ühenduse viga' }; });
   if (!r.ok) { el.checked = !el.checked; ioViga(r.veateade); return; }
-  if (moodul === 'pere') ioLaadi();
+  ioLaadi();
 }
-// Leibkond = milline Pere köök. Valimine annab ka Pere köögi linnukese; „—“ eemaldab leibkonnast.
+// Kelle nimekiri: tühi = oma (eemaldatakse ühisest, Pere köögi luba jääb alles), muidu valitud leibkonna ühine nimekiri.
 async function ioLeibkond(id, sel) {
   ioViga('');
-  var v = sel.value, keha;
-  if (v === 'uus') {
-    var nimi = prompt('Uue leibkonna nimi (nt Rogovid)'); if (!nimi || !nimi.trim()) { sel.value = sel.dataset.vana; return; }
-    keha = { uus: nimi.trim() };
-  } else if (v) keha = { leibkond_id: Number(v) };
-  else {
-    if (!confirm('Eemaldan inimese leibkonnast? Ta ei näe enam selle pere kööki (pere andmed jäävad alles).')) { sel.value = sel.dataset.vana; return; }
-    keha = {};
-  }
-  var r = await ioApi('/api/admin/inimesed/' + id + '/leibkond', { method: 'PUT', body: JSON.stringify(keha) }).catch(function () { return { ok: false, veateade: 'Ühenduse viga' }; });
+  var v = sel.value, p = ioAndmed && ioAndmed.inimesed.find(function (x) { return x.id === id; }), nimi = p ? p.nimi : 'Inimene';
+  var kysi = v ? nimi + ' hakkab nägema ja muutma ühist nimekirja „' + sel.options[sel.selectedIndex].text.replace(/^Ühine: /, '') + '“. Kas sobib?'
+    : nimi + ' saab oma nimekirja ega näe enam nimekirja „' + (p ? p.leibkond : '') + '“. Ühine nimekiri jääb alles. Kas sobib?';
+  if (!confirm(kysi)) { sel.value = sel.dataset.vana; return; }
+  var r = await ioApi('/api/admin/inimesed/' + id + '/leibkond', { method: 'PUT', body: JSON.stringify(v ? { leibkond_id: Number(v) } : {}) }).catch(function () { return { ok: false, veateade: 'Ühenduse viga' }; });
   if (!r.ok) { sel.value = sel.dataset.vana; ioViga(r.veateade); return; }
   ioLaadi();
 }
