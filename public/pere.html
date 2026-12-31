@@ -621,6 +621,26 @@
       } catch (x) { $('pinViga').textContent = 'Võrguühendus puudub'; }
     });
   }
+  // Admin vaatab „Vaheta roll“ kaudu teise inimese vaadet (ainult selles vahekaardis, vt tootaja.html ja admin-riba.js)
+  function onRollivaade() { try { return sessionStorage.getItem('vahetatudAdminist') === '1' && !!localStorage.getItem('workerToken'); } catch (e) { return false; } }
+  // Siis tuleb leht selle inimese kontoga, mitte admini omaga. Teiste köökide sisu admin ei näe — näitame ainult, milline nimekiri tal on.
+  async function rollivaade() {
+    TOKEN = localStorage.getItem('adminToken') || '';
+    var a = TOKEN ? await api('/mina') : null, minuLk = a && a.ok && a.liige && a.leibkond ? a.leibkond.id : null;
+    TOKEN = localStorage.getItem('workerToken');
+    var r = await api('/mina');
+    if (r._vork) { naitaAlgus('<div class="suur-ikoon">📡</div><h2>Võrguühendus puudub</h2><p class="abi">Ava leht uuesti, kui levi on tagasi.</p>'); return; }
+    if (!r.ok) { naitaAlgus('<div class="suur-ikoon">🔒</div><h2>Selle inimese vaade on aegunud</h2><p class="abi">Vajuta üleval „Vaheta roll“ ja vali ta uuesti.</p>'); return; }
+    RF.algus({ moodul: 'pere', konto: 'tootaja', nimi: r.konto.nimi });
+    if (r.liige && minuLk && r.leibkond.id === minuLk) { mina = r; laeVahemalu(r.konto.kasutaja); mina = r; avaApp(); return; }
+    mina = { konto: r.konto, liige: null };
+    var nimi = esc(r.konto.nimi || 'See inimene');
+    naitaAlgus(r.liige
+      ? '<div class="suur-ikoon">🔒</div><h2>' + nimi + ': oma nimekiri</h2><p class="abi" style="margin-top:6px">Tema köök on „' + esc(r.leibkond.nimi) + '“. Ta ei näe sinu pere nimekirja ja sina ei näe tema oma.</p>'
+      : r.saab_luua
+        ? '<div class="suur-ikoon">🧺</div><h2>' + nimi + ': nimekiri veel loomata</h2><p class="abi" style="margin-top:6px">Ta ei näe sinu pere nimekirja. Kui ta avab Pere köögi oma telefonis, saab ta seal ise oma köögi luua.</p>'
+        : '<div class="suur-ikoon">🔒</div><h2>' + nimi + ' ei näe Pere kööki</h2><p class="abi" style="margin-top:6px">Luba saad anda: Eraelu → Inimesed ja õigused.</p>');
+  }
   async function valiToken() {
     // Admin (Ralf) eelistatud, siis töötaja konto. Kontrollime, et token kehtib.
     var list = [localStorage.getItem('adminToken'), localStorage.getItem('workerToken')].filter(Boolean);
@@ -643,6 +663,7 @@
     return null;
   }
   async function kaivita() {
+    if (onRollivaade() && !KUTSE) return rollivaade();
     var r = TOKEN ? await api('/mina') : await valiToken();
     if (r && r._vork || r && r.vork) {
       // Võrguta avamine: viimati teadaolev konto ja nimekiri vahemälust
