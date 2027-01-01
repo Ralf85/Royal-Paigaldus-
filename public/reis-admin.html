@@ -87,10 +87,19 @@
 <div id="teade" role="status" hidden></div>
 <script>
 // Korraldaja võti: töötaja/pereliikme lehelt tulles (?kui=tootaja) tema enda konto, muidu admini sisselogimine.
+// ?kui=admin (admini menüüst): alati admini vaade — kui admini seanss puudub, küsitakse admini sisselogimist.
+// Varem jäi sama vahekaardi mälu („reisKui“) või töötaja PIN-iga sisselogimine admini vaate ette ja admin ei pääsenud sisse.
+var KUI_ADMIN = /[?&]kui=admin\b/.test(location.search);
 var KUI_TOOTAJA = (function () {
   var q = /[?&]kui=tootaja\b/.test(location.search);
-  try { if (q) sessionStorage.setItem('reisKui', 'tootaja'); return q || sessionStorage.getItem('reisKui') === 'tootaja' || (!localStorage.getItem('adminToken') && !!localStorage.getItem('workerToken')); } catch (e) { return q; }
+  try {
+    var admin = !!localStorage.getItem('adminToken'), rollivahetus = sessionStorage.getItem('vahetatudAdminist') === '1';
+    if (KUI_ADMIN) { sessionStorage.removeItem('reisKui'); return false; }
+    if (q) sessionStorage.setItem('reisKui', 'tootaja');
+    return q || (sessionStorage.getItem('reisKui') === 'tootaja' && (rollivahetus || !admin)) || (!admin && !!localStorage.getItem('workerToken'));
+  } catch (e) { return q; }
 })();
+if (KUI_ADMIN) { try { if (!localStorage.getItem('adminToken')) location.replace('/admin-login?tagasi=' + encodeURIComponent('/reis-admin?kui=admin')); } catch (e) {} }
 function token() { try { return localStorage.getItem(KUI_TOOTAJA ? 'workerToken' : 'adminToken') || ''; } catch (e) { return ''; } }
 var minuNimi = '';
 function raam() { RF.algus({ moodul: 'reis', konto: token() ? (KUI_TOOTAJA ? 'tootaja' : 'admin') : null, nimi: minuNimi }); }

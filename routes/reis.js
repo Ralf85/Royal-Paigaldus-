@@ -164,6 +164,21 @@ async function looTabelid() {
     CREATE TABLE IF NOT EXISTS reis_lubatud (worker_id INTEGER PRIMARY KEY, lisatud TIMESTAMPTZ DEFAULT NOW());
     -- Reisija seotud Royal kontoga (29.12.2026): siis näeb inimene reisi oma Reisiplaanis jaotises „Reisid, kus oled reisija“.
     ALTER TABLE reis_inimesed ADD COLUMN IF NOT EXISTS worker_id INTEGER REFERENCES workers(id) ON DELETE SET NULL;
+    -- Infonurk (01.01.2027): reisijate ühised infokillud (pühad, hinnad, ilm, dokumendid …), valikulise kuupäevavahemikuga.
+    CREATE TABLE IF NOT EXISTS reis_info (
+      id SERIAL PRIMARY KEY,
+      reis_id INTEGER NOT NULL REFERENCES reis_reisid(id) ON DELETE CASCADE,
+      inimene_id INTEGER REFERENCES reis_inimesed(id) ON DELETE SET NULL,
+      tekst VARCHAR(1000) NOT NULL,
+      kategooria VARCHAR(20) NOT NULL DEFAULT 'muu',
+      algus DATE, lopp DATE,
+      link VARCHAR(300) NOT NULL DEFAULT '',
+      tahtis BOOLEAN NOT NULL DEFAULT false,
+      kustutatud BOOLEAN NOT NULL DEFAULT false,
+      loodud TIMESTAMPTZ DEFAULT NOW(),
+      muudetud TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS reis_info_reis_idx ON reis_info(reis_id);
   `);
   // Esimene reis kohe valmis (ainult siis, kui ühtegi reisi veel pole).
   const n = await pool.query('SELECT COUNT(*)::int AS n FROM reis_reisid');
@@ -411,8 +426,55 @@ async function laeAndmed(reisId) {
       WHERE p.reis_id=$1 AND NOT p.kustutatud ORDER BY p.id`, [reisId])
   ]);
   const olemas = new Set(kulud.rows.concat(kohad.rows).map(x => x.kid)); // kustutatud kirje pilte ei näidata
-  return { kulud: kulud.rows, kohad: kohad.rows, pildid: pildid.rows.filter(x => olemas.has(x.kirje_kid)) };
+  return { kulud: kulud.rows, kohad: kohad.rows, pildid: pildid.rows.filter(x => olemas.has(x.kirje_kid)), info: await laeInfo(reisId) };
 }
+
+// ── INFONURK ─────────────────────────────────────────────────────────────
+const INFO_KAT = ['tahtis', 'pyhad', 'hinnad', 'ilm', 'tervis', 'dokumendid', 'transport', 'soovitus', 'muu'];
+const INFO_VALJAD = `x.id, x.tekst, x.kategooria, to_char(x.algus,'YYYY-MM-DD') AS algus, to_char(x.lopp,'YYYY-MM-DD') AS lopp, x.link, x.tahtis, x.loodud, i.nimi AS kes`;
+async function laeInfo(reisId) {
+  const r = await pool.query(`SELECT ${INFO_VALJAD} FROM reis_info x LEFT JOIN reis_inimesed i ON i.id=x.inimene_id
+    WHERE x.reis_id=$1 AND NOT x.kustutatud ORDER BY x.tahtis DESC, x.algus NULLS LAST, x.loodud DESC`, [reisId]);
+  return r.rows;
+}
+function infoVorm(b) {
+  const t = tekst(b.tekst, 1000);
+  if (!t) return { viga: 'Kirjuta infokild' };
+  let algus = b.algus ? puhasKuupaev(b.algus) : null, lopp = b.lopp ? puhasKuupaev(b.lopp) : null;
+  if (!algus && lopp) { algus = lopp; }
+  if (algus && lopp && lopp < algus) [algus, lopp] = [lopp, algus];
+  let link = String(b.link || '').trim().slice(0, 300);
+  if (link && !/^https:\/\/[^\s<>"']+$/i.test(link)) { if (/^[a-z0-9.-]+\.[a-z]{2,}(\/[^\s<>"']*)?$/i.test(link)) link = 'https://' + link; else return { viga: 'Link peab algama https://' }; }
+  return { tekst: t, kategooria: INFO_KAT.includes(b.kategooria) ? b.kategooria : 'muu', algus, lopp: lopp || null, link, tahtis: jah(b.tahtis) };
+}
+router.get('/info', async (req, res) => res.json({ ok: true, info: await laeInfo(req.mina.reis_id) }));
+router.post('/info', async (req, res) => {
+  const v = infoVorm(req.body || {});
+  if (v.viga) return res.json({ ok: false, veateade: v.viga });
+  const n = await pool.query('SELECT COUNT(*)::int AS n FROM reis_info WHERE reis_id=$1 AND NOT kustutatud', [req.mina.reis_id]);
+  if (n.rows[0].n >= 300) return res.json({ ok: false, veateade: 'Infonurk on täis (300 kirjet)' });
+  await pool.query(`INSERT INTO reis_info (reis_id, inimene_id, tekst, kategooria, algus, lopp, link, tahtis) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [req.mina.reis_id, req.mina.id, v.tekst, v.kategooria, v.algus, v.lopp, v.link, v.tahtis]);
+  res.json({ ok: true, info: await laeInfo(req.mina.reis_id) });
+});
+router.put('/info/:id(\\d+)', async (req, res) => {
+  const b = req.body || {};
+  const r = await pool.query('SELECT * FROM reis_info WHERE id=$1 AND reis_id=$2 AND NOT kustutatud', [req.params.id, req.mina.reis_id]);
+  if (!r.rows.length) return res.status(404).json({ ok: false, veateade: 'Ei leitud' });
+  if (Object.keys(b).length === 1 && 'tahtis' in b) {
+    await pool.query('UPDATE reis_info SET tahtis=$1, muudetud=NOW() WHERE id=$2', [jah(b.tahtis), req.params.id]);
+  } else {
+    const v = infoVorm(b);
+    if (v.viga) return res.json({ ok: false, veateade: v.viga });
+    await pool.query('UPDATE reis_info SET tekst=$1, kategooria=$2, algus=$3, lopp=$4, link=$5, tahtis=$6, muudetud=NOW() WHERE id=$7',
+      [v.tekst, v.kategooria, v.algus, v.lopp, v.link, v.tahtis, req.params.id]);
+  }
+  res.json({ ok: true, info: await laeInfo(req.mina.reis_id) });
+});
+router.delete('/info/:id(\\d+)', async (req, res) => {
+  await pool.query('UPDATE reis_info SET kustutatud=true, muudetud=NOW() WHERE id=$1 AND reis_id=$2', [req.params.id, req.mina.reis_id]);
+  res.json({ ok: true, info: await laeInfo(req.mina.reis_id) });
+});
 
 router.get('/andmed', async (req, res) => {
   const m = req.mina, tz = String(req.query.tz || '');

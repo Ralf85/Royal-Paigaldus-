@@ -37,7 +37,7 @@
   var MOODULID = RF.moodulid = [
     { kood: 'pere', nimi: 'Pere köök', alam: 'Ostunimekiri, menüüd ja retseptid', grupp: 'iga', admin: '/pere', konto: '/pere', kontroll: '/api/pere/kontroll' },
     { kood: 'kulujagaja', nimi: 'Kulujagaja', alam: 'Jaga ühiseid kulusid', grupp: 'iga', admin: '/kulujagaja-admin', konto: '/kulujagaja-admin?kui=tootaja', kontroll: '/api/kulujagaja/kontroll' },
-    { kood: 'reis', nimi: 'Reisiplaan', alam: 'Planeeri järgmine seiklus', grupp: 'iga', admin: '/reis-admin', konto: '/reis-admin?kui=tootaja', kontroll: '/api/reis/kontroll' },
+    { kood: 'reis', nimi: 'Reisiplaan', alam: 'Planeeri järgmine seiklus', grupp: 'iga', admin: '/reis-admin?kui=admin', konto: '/reis-admin?kui=tootaja', kontroll: '/api/reis/kontroll' },
     { kood: 'padel', nimi: 'Padel', grupp: 'vaba', admin: '/padel-admin', konto: '/padel', kontroll: '/api/padel/kontroll' },
     { kood: 'kell', nimi: 'Pokkerikell', grupp: 'vaba', admin: '/pokker', konto: '/kell?kui=tootaja', kontroll: '/api/kell/kontroll' },
     { kood: 'viktoriin', nimi: 'Viktoriin', grupp: 'vaba', admin: '/viktoriin?kui=admin', konto: '/viktoriin?kui=tootaja', kontroll: '/api/viktoriin/kontroll' },
